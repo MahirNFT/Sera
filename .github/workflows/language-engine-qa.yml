@@ -25,7 +25,13 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - run: python3 android-native/scripts/check_locales.py
       - run: npm ci
       - run: node --import tsx --test tests/language-engine.test.ts
       - run: npm run typecheck
       - run: npm test
+
+  native-visual:
+    uses: ./.github/workflows/messaging-native-visual.yml
+    with:
+      live_calling: true
