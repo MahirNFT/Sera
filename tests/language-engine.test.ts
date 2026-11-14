@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { translate, type Key } from "../lib/i18n";
-import { isLocale, locales } from "../lib/locales";
+import { isLocale, locales, preferredLocale } from "../lib/locales";
 
 const root = "android-native/app/src/main/res";
 const resources = (folder: string) => {
@@ -36,4 +36,12 @@ test("web interface dictionary has explicit Afaan Oromoo translations for every 
 test("only the three supported UI locales are accepted", () => {
   assert.deepEqual(locales.map(l => l.code), ["en", "am", "om"]);
   for (const value of ["ar", "ti", "so", "aa", "fr", null]) assert.equal(isLocale(value), false);
+});
+
+test("explicit locale wins over browser preference and unsupported locales fall back safely", () => {
+  assert.equal(preferredLocale("am", ["om-ET", "en-US"]), "am");
+  assert.equal(preferredLocale(null, ["om-ET", "en-US"]), "om");
+  assert.equal(preferredLocale(null, ["fr-FR", "am-ET"]), "am");
+  assert.equal(preferredLocale("ar", ["fr-FR"]), "en");
+  assert.equal(preferredLocale(null, []), "en");
 });
