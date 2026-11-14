@@ -118,10 +118,7 @@ internal fun SeraNavigationDrawer(
             NavigationDrawerItem(label = { Text(stringResource(R.string.create_post)) }, selected = false,
                 icon = { Icon(Icons.Outlined.AddCircleOutline, contentDescription = null) },
                 onClick = onCompose)
-            NavigationDrawerItem(label={Text(stringResource(R.string.language))},selected=false,icon={Icon(Icons.Outlined.Language,null)},onClick=onLanguage)
             NavigationDrawerItem(label={Text(stringResource(R.string.settings))},selected=selected=="Settings",icon={Icon(Icons.Outlined.Settings,null)},onClick={onNavigate("Settings")})
-            Spacer(Modifier.height(10.dp))
-            SeraDrawerUpdateCard(updateStatus,updateVersion,updateProgress,updateNotice,updateChecking,updateCanInstall,updatePermission,onCheckUpdates,onInstallUpdate)
             HorizontalDivider(Modifier.padding(vertical=8.dp))
             NavigationDrawerItem(label = { Text(stringResource(R.string.sign_out_short)) }, selected = false,
                 icon = { Icon(Icons.Outlined.Logout, contentDescription = null) },
@@ -136,7 +133,7 @@ internal fun SeraNavigationDrawer(
 
 /** Installed version is always the running APK's BuildConfig, never a server claim. */
 @Composable
-private fun SeraDrawerUpdateCard(status:String,version:String?,progress:Int?,notice:String,checking:Boolean,canInstall:Boolean,permission:Boolean,onCheck:()->Unit,onInstall:()->Unit) {
+internal fun SeraDrawerUpdateCard(status:String,version:String?,progress:Int?,notice:String,checking:Boolean,canInstall:Boolean,permission:Boolean,onCheck:()->Unit,onInstall:()->Unit) {
     val colors=MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=colors.surfaceVariant.copy(alpha=.42f),border=BorderStroke(1.dp,colors.outlineVariant)){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
