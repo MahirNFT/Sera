@@ -1,5 +1,7 @@
 package et.sera.nativeapp
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -45,13 +47,13 @@ internal fun SeraNativePasswordRecovery(onBack: () -> Unit) {
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick = onBack) { Text("← Back to sign in") }
-        Text("Recover your account", style = MaterialTheme.typography.headlineMedium)
-        Text("Enter the email address associated with SERA. We'll request a secure recovery message.",
+        TextButton(onClick = onBack) { Text(stringResource(R.string.auth_back_signin)) }
+        Text(stringResource(R.string.auth_recover), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.auth_recover_hint),
             style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(
             value = email, onValueChange = { email = it.take(254) },
-            label = { Text("Email address") },
+            label = { Text(stringResource(R.string.email_address)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true, modifier = Modifier.fillMaxWidth()
         )
@@ -66,9 +68,9 @@ internal fun SeraNativePasswordRecovery(onBack: () -> Unit) {
             },
             enabled = !busy && email.contains("@") && email.substringAfter("@").contains("."),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) { Text(if (busy) "Requesting…" else "Send recovery email") }
+        ) { Text(stringResource(if(busy)R.string.auth_requesting else R.string.auth_send_recovery)) }
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodyMedium)
-        Text("The recovery link may open a browser until secure Android deep-link handling is configured.",
+        Text(stringResource(R.string.auth_recovery_browser),
             style = MaterialTheme.typography.bodySmall)
     }
 }

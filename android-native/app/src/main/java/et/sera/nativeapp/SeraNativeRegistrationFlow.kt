@@ -1,5 +1,7 @@
 package et.sera.nativeapp
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -70,21 +72,21 @@ fun SeraNativeRegistrationFlow(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         TextButton(onClick = { if (emailPending) emailPending = false else onBack() },
-            contentPadding = PaddingValues(0.dp)) { Text("←  Back", color = authTeal) }
+            contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.auth_back), color = authTeal) }
         if (emailPending) {
             Surface(color = Color(0xFF163D40), shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("ONE MORE STEP", fontSize = 10.sp, letterSpacing = 1.5.sp,
+                    Text(stringResource(R.string.auth_one_step), fontSize = 10.sp, letterSpacing = 1.5.sp,
                         color = Color(0xFF91E8D9), fontWeight = FontWeight.Bold)
-                    Text("Your future starts here.", fontSize = 23.sp,
+                    Text(stringResource(R.string.auth_future), fontSize = 23.sp,
                         fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Secure your professional identity with email verification.",
+                    Text(stringResource(R.string.auth_verify_identity),
                         fontSize = 13.sp, color = Color(0xFFCAE4E0))
                 }
             }
-            Text("Check your inbox", fontSize = 31.sp, fontWeight = FontWeight.Bold, color = authInk)
-            Text("We received your account request for:", color = authGray)
+            Text(stringResource(R.string.auth_check_inbox), fontSize = 31.sp, fontWeight = FontWeight.Bold, color = authInk)
+            Text(stringResource(R.string.auth_request_received), color = authGray)
             Text(email.trim(), fontWeight = FontWeight.SemiBold, color = authInk)
             Surface(
                 color = Color(0xFFE2F6F0),
@@ -93,13 +95,11 @@ fun SeraNativeRegistrationFlow(
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("✓   Registration request received", color = authTeal, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Open your confirmation email, follow the verification link, then return to the SERA app to sign in. You can check your Spam or Promotions folder too.",
+                    Text(stringResource(R.string.auth_verify_instructions),
                         color = authInk,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Text(
-                        "Email delivery is handled by the configured mail provider; a successful request does not guarantee immediate delivery.",
+                    Text(stringResource(R.string.auth_delivery_notice),
                         color = authGray,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -129,74 +129,74 @@ fun SeraNativeRegistrationFlow(
                 border = BorderStroke(1.dp, authTeal)
             ) {
                 if (resendBusy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("Resend confirmation email", color = authTeal)
+                else Text(stringResource(R.string.auth_resend), color = authTeal)
             }
             Button(
                 onClick = { onSignIn(email.trim()) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = authTeal),
                 shape = RoundedCornerShape(16.dp)
-            ) { Text("I've verified my email — Sign in") }
+            ) { Text(stringResource(R.string.auth_verified_signin)) }
         } else {
             Surface(color = Color(0xFF163D40), shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("JOIN THE SERA COMMUNITY", fontSize = 10.sp, letterSpacing = 1.4.sp,
+                    Text(stringResource(R.string.auth_join), fontSize = 10.sp, letterSpacing = 1.4.sp,
                         color = Color(0xFF9AE8DB), fontWeight = FontWeight.Bold)
-                    Text("Build a profile.\nOpen new doors.", fontSize = 27.sp,
+                    Text(stringResource(R.string.auth_build_profile), fontSize = 27.sp,
                         lineHeight = 33.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("People, ideas, projects and opportunities — together.",
+                    Text(stringResource(R.string.auth_together),
                         fontSize = 13.sp, color = Color(0xFFD1E8E4))
                 }
             }
-            Text("Create your account", fontSize = 25.sp, color = authInk,
+            Text(stringResource(R.string.create_account), fontSize = 25.sp, color = authInk,
                 fontWeight = FontWeight.Bold)
-            Text("Start with the essentials. You can complete your profile later.",
+            Text(stringResource(R.string.auth_essentials),
                 color = authGray, fontSize = 13.sp)
             OutlinedTextField(
                 value = name, onValueChange = { if (it.length <= 100) name = it },
-                label = { Text("Full name") }, singleLine = true,
+                label = { Text(stringResource(R.string.auth_full_name)) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)
             )
             OutlinedTextField(
                 value = email, onValueChange = { if (it.length <= 254) email = it },
-                label = { Text("Email address") },
+                label = { Text(stringResource(R.string.email_address)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)
             )
             OutlinedTextField(
                 value = password, onValueChange = { if (it.length <= 128) password = it },
-                label = { Text("Password") },
-                supportingText = { Text("Minimum 12 characters, use a unique password") },
+                label = { Text(stringResource(R.string.password)) },
+                supportingText = { Text(stringResource(R.string.auth_password_hint)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true, modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = confirm, onValueChange = { if (it.length <= 128) confirm = it },
-                label = { Text("Confirm password") },
+                label = { Text(stringResource(R.string.auth_confirm_password)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true, modifier = Modifier.fillMaxWidth()
             )
-            Text("YOUR PROFESSIONAL PATH", color = authGray, fontSize = 11.sp,
+            Text(stringResource(R.string.auth_professional_path), color = authGray, fontSize = 11.sp,
                 letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
-            Text("How will you use SERA?", color = authInk, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.auth_how_use), color = authInk, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilterChip(
                     selected = journey == "candidate",
                     onClick = { journey = "candidate" },
-                    label = { Text("Professional") },
+                    label = { Text(stringResource(R.string.auth_professional)) },
                     modifier = Modifier.weight(1f)
                 )
                 FilterChip(
                     selected = journey == "employer",
                     onClick = { journey = "employer" },
-                    label = { Text("Employer") },
+                    label = { Text(stringResource(R.string.auth_employer)) },
                     modifier = Modifier.weight(1f)
                 )
             }
-            Text("Preferred language", color = authInk, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.auth_preferred_language), color = authInk, fontWeight = FontWeight.SemiBold)
             var languageMenu by remember { mutableStateOf(false) }
             Box {
                 OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) {
@@ -213,7 +213,7 @@ fun SeraNativeRegistrationFlow(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it })
-                Text("I agree to SERA's Terms and have read the Privacy Notice.",
+                Text(stringResource(R.string.auth_terms_agree),
                     style = MaterialTheme.typography.bodySmall, color = authInk)
             }
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
@@ -254,18 +254,17 @@ fun SeraNativeRegistrationFlow(
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.size(21.dp), strokeWidth = 2.dp, color = Color.White)
                     Spacer(Modifier.width(10.dp))
-                    Text("Creating account…")
-                } else Text("Create account  →", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.auth_creating))
+                } else Text(stringResource(R.string.create_account), fontWeight = FontWeight.Bold)
             }
-            Text(
-                "Your account is created securely through SERA's authentication service. Verification may be required before sign-in.",
+            Text(stringResource(R.string.auth_secure_account),
                 style = MaterialTheme.typography.bodySmall,
                 color = authGray,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
             TextButton(onClick = { onSignIn(email.trim()) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Already have an account? Sign in", color = authTeal)
+                Text(stringResource(R.string.auth_already), color = authTeal)
             }
         }
     }
