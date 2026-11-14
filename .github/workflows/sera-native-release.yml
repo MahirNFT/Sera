@@ -209,6 +209,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Publish signed APK to GitHub Releases
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
