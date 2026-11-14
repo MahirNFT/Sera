@@ -273,7 +273,7 @@ internal fun SeraMessagingWrapper(modifier:Modifier,palette:SeraChatPalette,over
     var dragging by remember{mutableStateOf(false)}
     val target=seraMessagingHeightFraction(keyboardVisible,if(dragging)dragFraction else restingFraction)
     val settledFraction by animateFloatAsState(target,if(dragging||keyboardVisible)tween(0) else spring(dampingRatio=.9f,stiffness=450f),label="messaging sheet height")
-    val animatedFraction=if(dragging||keyboardVisible)target else settledFraction
+    val animatedFraction=if(dragging||keyboardVisible)target else settledFraction.coerceIn(.60f,1f)
     LaunchedEffect(keyboardVisible){if(keyboardVisible)dragging=false}
     BoxWithConstraints(modifier.fillMaxSize().then(if(overlayOnPage)Modifier else Modifier.background(palette.quote)).imePadding()){
         // Full height by default; the underlying destination remains mounted for intentional collapse.
@@ -1022,12 +1022,13 @@ private class InboxController(
                 val body = draft.trim()
                 val file=attachment
                 if ((body.isBlank() && file == null && album.isEmpty()) || sending || checkingFile || queued!=null || !thread.textLoaded) return@SeraNativeComposer
-                if(file==null&&album.isEmpty()){enqueueText(conversation.id,body);return@SeraNativeComposer}
+                if(file==null&&album.isEmpty()){if(thread.textQueue.size<100)haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove);enqueueText(conversation.id,body);return@SeraNativeComposer}
                 sending = true
                 scope.launch {
                     val p=NativePending(UUID.randomUUID().toString(),body,reply?.id,file,album)
                     val saved=withContext(Dispatchers.IO){runCatching{check(outbox!=null);outbox.save(userId,conversation.id,p)}}
                     if(saved.isSuccess){
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         runCatching{savedDrafts?.clear(userId,conversation.id)}
                         if(selected?.id==conversation.id){draft="";attachment=null;album=emptyList();reply=null;queued=p;sendFailed=false;error=""}
                     }else error="Secure message storage is unavailable. Your draft was retained."
