@@ -54,7 +54,6 @@ internal fun SeraFloatingDock(
     val colors=MaterialTheme.colorScheme
     val dockActive=colors.primary
     val dockIdle=colors.onSurfaceVariant
-    val haptics=androidx.compose.ui.platform.LocalHapticFeedback.current
     Box(Modifier.fillMaxWidth().testTag("sera_dock_root").navigationBarsPadding().padding(horizontal=12.dp),contentAlignment=Alignment.BottomCenter){
     Surface(
         color = colors.surface.copy(alpha=.96f),
@@ -95,7 +94,7 @@ internal fun SeraFloatingDock(
                             role = Role.Tab,
                             interactionSource = interaction,
                             indication = ripple(bounded = true)
-                        ) { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onNavigate(section) }
+                        ) { onNavigate(section) }
                         .padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
