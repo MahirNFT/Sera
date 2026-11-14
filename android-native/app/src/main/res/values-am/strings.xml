@@ -47,4 +47,9 @@
 <string name="composer_notice">ልጥፎች ከመታየታቸው በፊት ለደህንነት ይገመገማሉ። ረቂቆች እስኪታተሙ ድረስ በዚህ መሣሪያ ይቀመጣሉ።</string>
 <string name="profile_identity">የሙያ ማንነትዎ</string>
 <string name="profile_pending">መገለጫ ማርትዕ፣ ሲቪ መስቀል እና ፖርትፎሊዮ ማስተዳደር ከመተግበሪያው ጋር እየተገናኙ ነው።</string>
+<string name="connection_unavailable">ግንኙነት አልተገኘም</string>
+<string name="saved_session_safe">የተቀመጠው የመግቢያ ሁኔታዎ ደህና ነው። ለመቀጠል እንደገና ይገናኙ።</string>
+<string name="sign_in_instead">በምትኩ ይግቡ</string>
+<string name="connecting_securely">በደህንነት በመገናኘት ላይ…</string>
+<string name="preparing_workspace">የሥራ ቦታዎን በማዘጋጀት ላይ</string>
 </resources>
