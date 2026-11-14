@@ -2,7 +2,6 @@ package et.sera.nativeapp
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 
 // Translate at the presentation boundary; signaling state, filter keys and tests stay stable.
 private fun voiceResource(value:String):Int?=when(value){
@@ -75,4 +74,4 @@ private fun voiceResource(value:String):Int?=when(value){
     val resource=voiceResource(value)
     return if(resource!=null)stringResource(resource) else value
 }
-internal fun Context.voiceText(value:String):String=voiceResource(value)?.let{getString(it)}?:value
+internal fun Context.voiceText(value:String):String=voiceResource(value)?.let{seraString(it)}?:value

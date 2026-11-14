@@ -75,7 +75,7 @@ internal object SeraActivityPush{
         val access=runCatching{SessionStore(context).actionAccess(owner)}.getOrNull()?:return
         val preview=runCatching{
             val request=Request.Builder().url("https://sera.hisabtech.com/api/native/activity-preview?owner=$owner&conversation=$target&message=$event&kind=$kind")
-                .header("Authorization","Bearer $access").header("Accept-Language",context.resources.configuration.locales[0].language).build()
+                .header("Authorization","Bearer $access").header("Accept-Language",SeraLocalePreferences.current(context)).build()
             client.newCall(request).execute().use{response->
                 if(response.code!=200||SeraPush.owner(context)!=owner)return
                 JSONObject(response.body?.string().orEmpty())
@@ -97,12 +97,12 @@ internal object SeraActivityPush{
         fun post(image:Bitmap?,silent:Boolean)=synchronized(this){
             if(SeraPush.owner(context)!=owner||!SeraMessageAlerts.enabled(context,owner))return@synchronized
             if(silent&&manager(context).activeNotifications.none{it.tag==key&&it.id==1&&it.notification.extras.getString("sera_activity_event")==event})return@synchronized
-            val public=NotificationCompat.Builder(context,SeraPush.CHANNEL).setSmallIcon(R.drawable.ic_sera_notification).setContentTitle("Sera").setContentText(context.getString(R.string.sera_notification_activity)).build()
+            val public=NotificationCompat.Builder(context,SeraPush.CHANNEL).setSmallIcon(R.drawable.ic_sera_notification).setContentTitle("Sera").setContentText(context.seraString(R.string.sera_notification_activity)).build()
             val builder=NotificationCompat.Builder(context,SeraNotificationSounds.channelFor(context,kind)).setSmallIcon(R.drawable.ic_sera_notification)
                 .setColor(ContextCompat.getColor(context,R.color.sera_teal)).setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setCategory(if(kind=="missed_call")NotificationCompat.CATEGORY_MISSED_CALL else NotificationCompat.CATEGORY_MESSAGE)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).setWhen(at).setNumber(count).setOnlyAlertOnce(silent).setAutoCancel(true).setContentIntent(pi)
-                .addAction(android.R.drawable.ic_menu_view,context.getString(R.string.sera_notification_open),pi)
+                .addAction(android.R.drawable.ic_menu_view,context.seraString(R.string.sera_notification_open),pi)
             if(image!=null)builder.setLargeIcon(image)
             val notification=builder.build();notification.extras.putString("sera_activity_event",event)
             manager(context).notify(key,1,notification)

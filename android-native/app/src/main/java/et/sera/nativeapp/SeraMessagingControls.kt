@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -95,7 +94,7 @@ private fun parseClock(s:String):Int?=if(s.matches(Regex("([01][0-9]|2[0-3]):[0-
       HorizontalDivider()
       SeraPresenceSettings(token,userId)
      }
-     ControlSection(androidx.compose.ui.res.stringResource(R.string.sera_notification_privacy),stringResource(R.string.sera_cc_preview_desc)){
+     ControlSection(stringResource(R.string.sera_notification_privacy),stringResource(R.string.sera_cc_preview_desc)){
       listOf("full" to R.string.sera_notification_full,"sender" to R.string.sera_notification_sender,"hidden" to R.string.sera_notification_hidden).forEach{(mode,label)->
        Surface(shape=RoundedCornerShape(14.dp),color=if(previewMode==mode)MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.35f)){
         Row(Modifier.fillMaxWidth().padding(end=12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -105,7 +104,7 @@ private fun parseClock(s:String):Int?=if(s.matches(Regex("([01][0-9]|2[0-3]):[0-
        }
       }
       ControlNotificationPreview(previewMode)
-      Text(androidx.compose.ui.res.stringResource(R.string.sera_notification_lock),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(stringResource(R.string.sera_notification_lock),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
      }
      if(error.isNotBlank())Surface(color=MaterialTheme.colorScheme.errorContainer,shape=RoundedCornerShape(16.dp)){Column(Modifier.fillMaxWidth().padding(14.dp)){Text(error,color=MaterialTheme.colorScheme.onErrorContainer);if(!loaded)TextButton(onClick={reload++}){Text(stringResource(R.string.sera_cc_retry))}}}
     }
@@ -126,16 +125,16 @@ private fun parseClock(s:String):Int?=if(s.matches(Regex("([01][0-9]|2[0-3]):[0-
 @Composable private fun ControlNotificationPreview(mode:String){
  val scheme=MaterialTheme.colorScheme
  val hidden=mode=="hidden"
- val body=when(mode){"full"->androidx.compose.ui.res.stringResource(R.string.sera_control_sample_message);"sender"->androidx.compose.ui.res.stringResource(R.string.sera_notification_sent);else->androidx.compose.ui.res.stringResource(R.string.sera_notification_private)}
+ val body=when(mode){"full"->stringResource(R.string.sera_control_sample_message);"sender"->stringResource(R.string.sera_notification_sent);else->stringResource(R.string.sera_notification_private)}
  Surface(shape=RoundedCornerShape(18.dp),color=scheme.tertiaryContainer,modifier=Modifier.fillMaxWidth()){
   Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-   Text(androidx.compose.ui.res.stringResource(R.string.sera_control_live_preview),style=MaterialTheme.typography.labelLarge,color=scheme.onTertiaryContainer)
-   Text(androidx.compose.ui.res.stringResource(R.string.sera_control_example),style=MaterialTheme.typography.labelSmall,color=scheme.onTertiaryContainer)
+   Text(stringResource(R.string.sera_control_live_preview),style=MaterialTheme.typography.labelLarge,color=scheme.onTertiaryContainer)
+   Text(stringResource(R.string.sera_control_example),style=MaterialTheme.typography.labelSmall,color=scheme.onTertiaryContainer)
    Surface(shape=RoundedCornerShape(14.dp),color=scheme.surface){
     Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
      Surface(shape=CircleShape,color=Color(0xFF7C3AED),modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Text(if(hidden)"S" else "H",color=Color.White,style=MaterialTheme.typography.titleMedium)}}
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-      Text(if(hidden)"Sera" else androidx.compose.ui.res.stringResource(R.string.sera_control_sample_sender),style=MaterialTheme.typography.titleSmall,color=scheme.onSurface)
+      Text(if(hidden)"Sera" else stringResource(R.string.sera_control_sample_sender),style=MaterialTheme.typography.titleSmall,color=scheme.onSurface)
       Text(body,style=MaterialTheme.typography.bodySmall,color=scheme.onSurface)
       Text("Sera",style=MaterialTheme.typography.labelSmall,color=scheme.onSurfaceVariant)
      }

@@ -1,6 +1,5 @@
 package et.sera.nativeapp
 
-import androidx.compose.ui.res.stringResource
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke

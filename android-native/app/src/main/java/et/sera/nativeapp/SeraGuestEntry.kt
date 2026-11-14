@@ -1,6 +1,5 @@
 package et.sera.nativeapp
 
-import androidx.compose.ui.res.stringResource
 
 import android.content.Context
 import kotlinx.coroutines.launch

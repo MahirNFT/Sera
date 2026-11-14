@@ -34,9 +34,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
-import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.setContent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -71,6 +68,7 @@ class MainActivity : AppCompatActivity() {
         // Android 12+ and earlier versions show the same static S mark first.
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        SeraLocalePreferences.migrateLegacy(this)
         callback.value = intent?.data?.takeIf { isSeraOAuthCallback(it) }
         pushKind.value = SeraActivityPush.launchDestination(intent)?:seraLaunchDestination(intent)
         SeraPush.channel(this)
@@ -85,6 +83,7 @@ class MainActivity : AppCompatActivity() {
             isAppearanceLightNavigationBars = !playIntro
         }
         setContent {
+          SeraLocaleScope {
             var introVisible by remember { mutableStateOf(playIntro) }
             var destinationReady by remember { mutableStateOf(false) }
             Box(Modifier.fillMaxSize()) {
@@ -108,6 +107,7 @@ class MainActivity : AppCompatActivity() {
                     onComplete = { introVisible = false }
                 )
             }
+          }
         }
     }
     override fun onResume(){super.onResume();SeraMessageAlerts.setForeground(true)}
@@ -524,7 +524,7 @@ internal fun SeraApp(
                 locales.forEach { (code, name) ->
                     TextButton(onClick = {
                         showLanguagePicker = false
-                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
+                        SeraLocalePreferences.select(context, code)
                     }, modifier = Modifier.fillMaxWidth()) { Text(name) }
                 }
                 HorizontalDivider()

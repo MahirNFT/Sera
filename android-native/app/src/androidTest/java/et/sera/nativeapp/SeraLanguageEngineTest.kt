@@ -1,8 +1,6 @@
 package et.sera.nativeapp
 
 import android.content.res.Configuration
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ActivityScenario
 import org.junit.Assert.assertSame
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,14 +25,14 @@ class SeraLanguageEngineTest {
     }
     @Test fun localeSwitchKeepsMainActivityAlive() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val previous = AppCompatDelegate.getApplicationLocales()
+        val previous = SeraLocalePreferences.explicit(instrumentation.targetContext)
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         try {
             var original: MainActivity? = null
             scenario.onActivity { original = it }
             for ((code, expected) in listOf("am" to "መልዕክቶች", "om" to "Ergaawwan", "en" to "Messages")) {
                 scenario.onActivity {
-                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
+                    SeraLocalePreferences.select(it, code)
                 }
                 instrumentation.waitForIdleSync()
                 // Configuration delivery may be asynchronous on Android 13+.
@@ -43,14 +41,14 @@ class SeraLanguageEngineTest {
                 while (!matched && android.os.SystemClock.elapsedRealtime() < deadline) {
                     scenario.onActivity {
                         assertSame(original, it)
-                        matched = it.getString(R.string.messages) == expected
+                        matched = SeraLocalePreferences.localizedContext(it).getString(R.string.messages) == expected
                     }
                     if (!matched) Thread.sleep(100)
                 }
                 assertEquals(true, matched)
             }
         } finally {
-            scenario.onActivity { AppCompatDelegate.setApplicationLocales(previous) }
+            scenario.onActivity { if (previous == null) SeraLocalePreferences.followDevice(it) else SeraLocalePreferences.select(it, previous) }
             scenario.close()
         }
     }
