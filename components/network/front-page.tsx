@@ -21,7 +21,8 @@ type MarketingCopy = {
   createAccount: string;
   switchToDark: string;
   switchToLight: string;
-  heroEyebrow: string;
+  heroOrbitWords: [string, string, string];
+  heroImageAlt: string;
   heroTitle: string;
   heroAccent: string;
   heroBody: string;
@@ -66,7 +67,8 @@ const copy: Record<MarketingLocale, MarketingCopy> = {
     createAccount: "Create account",
     switchToDark: "Dark mode",
     switchToLight: "Light mode",
-    heroEyebrow: "YOUR WORK · YOUR PEOPLE · YOUR NEXT CHAPTER",
+    heroOrbitWords: ["Your work", "Your people", "Your next chapter"],
+    heroImageAlt: "An Ethiopian professional smiling as she uses her phone.",
     heroTitle: "A career is more than",
     heroAccent: "a title.",
     heroBody:
@@ -162,7 +164,8 @@ const copy: Record<MarketingLocale, MarketingCopy> = {
     createAccount: "መለያ ፍጠር",
     switchToDark: "የጨለማ ገጽታ",
     switchToLight: "የብርሃን ገጽታ",
-    heroEyebrow: "ሥራዎ · ሰዎችዎ · ቀጣዩ ምዕራፍዎ",
+    heroOrbitWords: ["ሥራዎ", "ሰዎችዎ", "ቀጣዩ ምዕራፍዎ"],
+    heroImageAlt: "በሙያዊ ልብስ ስልኳን እየተጠቀመች ፈገግ የምትል ኢትዮጵያዊት ባለሙያ።",
     heroTitle: "ሙያዎ ከሥራ መደብ",
     heroAccent: "በላይ ነው።",
     heroBody:
@@ -236,7 +239,8 @@ const copy: Record<MarketingLocale, MarketingCopy> = {
     createAccount: "Herrega bani",
     switchToDark: "Haala dukkanaa",
     switchToLight: "Haala ifaa",
-    heroEyebrow: "HOJII KEE · NAMOOTA KEE · CARAA ITTI AANU",
+    heroOrbitWords: ["Hojiin kee", "Namoota kee", "Carraa itti aanu"],
+    heroImageAlt: "Ogeettii Itoophiyaa uffata ogummaa uffatte bilbila ishee fayyadamaa seeqxu.",
     heroTitle: "Ogummaan kee maqaa hojii",
     heroAccent: "tokkoo caala.",
     heroBody:
@@ -407,7 +411,6 @@ export function NetworkFrontPage({ locale = "en" }: { locale?: MarketingLocale }
       <main id="main-content" className="sm-content" tabIndex={-1}>
         <section className="sm-hero" aria-labelledby="sm-hero-title">
           <div className="sm-hero-copy">
-            <p className="sm-eyebrow"><span />{text.heroEyebrow}</p>
             <h1 id="sm-hero-title">
               {text.heroTitle} <span>{text.heroAccent}</span>
             </h1>
@@ -422,13 +425,24 @@ export function NetworkFrontPage({ locale = "en" }: { locale?: MarketingLocale }
             </div>
             <p className="sm-member-note">{text.memberNote}</p>
           </div>
-          <aside className="sm-hero-aside" aria-label={text.asideEyebrow}>
-            <p className="sm-aside-eyebrow">{text.asideEyebrow}</p>
-            <h2>{text.asideTitle}</h2>
-            <p className="sm-aside-body">{text.asideBody}</p>
-            <div className="sm-aside-rule" aria-hidden="true"><span /></div>
-            <p className="sm-aside-tagline">{text.footerTagline}</p>
-          </aside>
+          <figure className="sm-hero-visual">
+            <div className="sm-hero-visual-glow" aria-hidden="true" />
+            <Image
+              className="sm-hero-portrait"
+              src="/sera-signature/sera-hero-professional.webp"
+              alt={text.heroImageAlt}
+              fill
+              preload
+              sizes="(max-width: 680px) 100vw, (max-width: 950px) 42vw, 40vw"
+            />
+            <div className="sm-hero-orbits" aria-hidden="true">
+              {text.heroOrbitWords.map((word, index) => (
+                <span className={`sm-hero-orbit sm-hero-orbit-${index + 1}`} key={word}>
+                  {word}
+                </span>
+              ))}
+            </div>
+          </figure>
           <p className="sm-hero-index">
             <span>01</span><span className="sm-index-line" />
             {locale === "am"

@@ -1,4 +1,4 @@
-/* Sera Signature marketing experience. The public landing page stays text-led. */
+/* Sera Signature marketing experience: clear, responsive, and brand-led. */
 body:has(.sera-marketing-page) {
   padding-bottom: 0;
   background: #f3f6f5;
@@ -367,39 +367,25 @@ html[data-sera-theme="dark"] .sm-button {
 
 .sm-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(270px, 0.72fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(300px, 0.88fr);
+  grid-template-areas: "copy visual" "index index";
   align-items: center;
-  column-gap: clamp(54px, 10vw, 148px);
-  row-gap: 45px;
+  column-gap: clamp(34px, 6vw, 84px);
+  row-gap: 34px;
   padding: clamp(70px, 9vw, 122px) 0 48px;
 }
 
 .sm-hero-copy {
+  grid-area: copy;
   max-width: 760px;
 }
 
-.sm-eyebrow,
-.sm-section-eyebrow,
-.sm-aside-eyebrow {
+.sm-section-eyebrow {
   color: var(--sm-teal-deep);
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.1em;
   line-height: 1.55;
-}
-
-.sm-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  margin-bottom: 25px !important;
-}
-
-.sm-eyebrow > span {
-  width: 22px;
-  height: 2px;
-  flex: 0 0 auto;
-  background: var(--sm-teal);
 }
 
 .sm-hero h1 {
@@ -460,58 +446,101 @@ html[data-sera-theme="dark"] .sm-button {
   line-height: 1.6;
 }
 
-.sm-hero-aside {
+.sm-hero-visual {
+  grid-area: visual;
+  position: relative;
+  isolation: isolate;
   min-width: 0;
-  padding: 8px 0 8px clamp(24px, 4vw, 48px);
-  border-left: 1px solid var(--sm-line);
-}
-
-.sm-aside-eyebrow {
-  max-width: 280px;
-  color: var(--sm-muted);
-  font-size: 10px;
-  letter-spacing: 0.09em;
-}
-
-.sm-hero-aside h2 {
-  margin-top: 22px !important;
-  color: var(--sm-ink);
-  font-size: clamp(26px, 3vw, 35px);
-  font-weight: 700;
-  letter-spacing: -0.06em;
-  line-height: 1.2;
-}
-
-.sm-aside-body {
-  max-width: 330px;
-  margin-top: 14px !important;
-  color: var(--sm-muted);
-  font-size: 15px;
-  line-height: 1.75;
-}
-
-.sm-aside-rule {
   width: 100%;
-  height: 1px;
-  margin: 30px 0 14px;
-  background: var(--sm-line);
+  height: clamp(410px, 43vw, 560px);
+  margin: 0;
+  overflow: visible;
 }
 
-.sm-aside-rule span {
-  display: block;
-  width: 34px;
-  height: 2px;
-  background: var(--sm-purple);
-  transform: translateY(-1px);
+.sm-hero-visual-glow {
+  position: absolute;
+  z-index: -1;
+  inset: 9% 5% 1%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--sm-teal) 24%, transparent), transparent 68%),
+    radial-gradient(ellipse at 76% 23%, color-mix(in srgb, var(--sm-purple) 14%, transparent), transparent 58%);
+  filter: blur(10px);
 }
 
-.sm-aside-tagline {
-  color: var(--sm-purple);
-  font-size: 13px;
-  font-weight: 700;
+.sm-hero-portrait {
+  z-index: 0;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 20px 30px color-mix(in srgb, var(--sm-ink) 16%, transparent));
+}
+
+.sm-hero-orbits {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sm-hero-orbit {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  max-width: 58%;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--sm-teal) 34%, var(--sm-line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sm-surface) 90%, transparent);
+  color: var(--sm-ink);
+  font-size: clamp(10px, 1vw, 12px);
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--sm-ink) 9%, transparent);
+  animation: sm-hero-orbit-float 7s ease-in-out infinite;
+}
+
+.sm-hero-orbit::before {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--sm-teal);
+  content: "";
+}
+
+.sm-hero-orbit-1 {
+  top: 18%;
+  right: 0;
+  animation-delay: -1.2s;
+}
+
+.sm-hero-orbit-2 {
+  top: 51%;
+  left: -1%;
+  animation-delay: -3.4s;
+}
+
+.sm-hero-orbit-3 {
+  right: 0;
+  bottom: 12%;
+  animation-delay: -5.1s;
+}
+
+@keyframes sm-hero-orbit-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
 }
 
 .sm-hero-index {
+  grid-area: index;
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -824,8 +853,11 @@ html[data-sera-theme="dark"] .sm-journey {
     grid-column: 2;
   }
   .sm-hero {
-    grid-template-columns: minmax(0, 1.25fr) minmax(230px, 0.72fr);
-    column-gap: 44px;
+    grid-template-columns: minmax(0, 1.08fr) minmax(280px, 0.92fr);
+    column-gap: clamp(24px, 4vw, 44px);
+  }
+  .sm-hero-visual {
+    height: clamp(390px, 44vw, 470px);
   }
   .sm-section-heading {
     gap: 32px;
@@ -883,8 +915,14 @@ html[data-sera-theme="dark"] .sm-journey {
   }
   .sm-hero {
     grid-template-columns: 1fr;
-    row-gap: 34px;
-    padding: 58px 0 33px;
+    grid-template-areas: "visual" "copy" "index";
+    row-gap: 20px;
+    padding: 20px 0 33px;
+  }
+  .sm-hero-visual {
+    height: clamp(270px, 76vw, 350px);
+    max-width: 440px;
+    margin-inline: auto;
   }
   .sm-hero h1 {
     max-width: 580px;
@@ -907,19 +945,6 @@ html[data-sera-theme="dark"] .sm-journey {
   .sm-member-note {
     margin-top: 16px !important;
     font-size: 11px;
-  }
-  .sm-hero-aside {
-    padding: 2px 0 2px 19px;
-  }
-  .sm-hero-aside h2 {
-    margin-top: 13px !important;
-    font-size: 27px;
-  }
-  .sm-aside-body {
-    font-size: 14px;
-  }
-  .sm-aside-rule {
-    margin: 19px 0 10px;
   }
   .sm-hero-index {
     font-size: 9px;
@@ -1023,6 +1048,9 @@ html[data-sera-theme="dark"] .sm-journey {
   .sm-hero h1 {
     font-size: clamp(39px, 11.3vw, 48px);
     letter-spacing: -0.06em;
+  }
+  .sm-hero-visual {
+    height: clamp(255px, 70vw, 292px);
   }
   .sm-steps {
     grid-template-columns: 1fr;
