@@ -150,3 +150,7 @@ html[data-sera-theme=dark] .sera-premium-composer .sera-premium-types button[ari
   height:var(--sera-drag-height)!important;max-height:var(--sera-drag-height)!important;transition:none!important;animation:none!important;
  }
 }
+
+@media(max-width:700px){
+ :is(.sera-compose-dialog,.sera-conversation-sheet,.sera-repost-sheet,.sera-control-dialog)[data-sheet-interacted="true"]{animation:none!important}
+}
