@@ -13,6 +13,7 @@ import { initialState, isState, type State, type Lang } from "@/lib/model";
 import { usePathname } from "next/navigation";
 import {
   isLocale,
+  preferredLocale,
   contentLanguage,
   pageLanguage,
   type LocaleCode,
@@ -51,11 +52,10 @@ function readStorage() {
       else storageError = true;
     }
     const cookieChoice = document.cookie.match(/(?:^|; )sera-language=([^;]+)/)?.[1];
-    const choice = localStorage.getItem("sera-language") ?? cookieChoice;
-    if (isLocale(choice)) {
-      locale = choice;
-      lang = contentLanguage(choice);
-    }
+    const storedChoice = localStorage.getItem("sera-language");
+    const choice = isLocale(storedChoice) ? storedChoice : cookieChoice;
+    locale = preferredLocale(choice, navigator.languages.length ? navigator.languages : [navigator.language]);
+    lang = contentLanguage(locale);
   } catch {
     storageError = true;
   }
