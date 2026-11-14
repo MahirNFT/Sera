@@ -33,4 +33,27 @@
     <string name="language_page">ገጽ %1$d</string>
     <string name="language_matches">ተዛማጆች፦ %1$s</string>
     <string name="language_activity_count">እንቅስቃሴዎች፦ %1$d</string>
+    <string name="language_social">ማህበራዊ</string>
+    <string name="language_opportunities">ዕድሎች</string>
+    <string name="language_collaboration">ትብብር</string>
+    <string name="language_calls">ጥሪዎች</string>
+    <string name="language_today">ዛሬ</string>
+    <string name="language_yesterday">ትናንት</string>
+    <string name="language_earlier">ከዚያ በፊት</string>
+    <string name="language_member">የSera አባል</string>
+    <string name="language_not_available">ዕድሉ አሁን አይገኝም</string>
+    <string name="language_people_pair">%1$s እና %2$s</string>
+    <string name="language_people_more">%1$s፣ %2$s እና %3$d ሌሎች</string>
+    <string name="language_activity_like">%1$s ልጥፍዎን ወደዱ</string>
+    <string name="language_activity_comment">%1$s በልጥፍዎ ላይ አስተያየት ሰጡ</string>
+    <string name="language_activity_share">%1$s ልጥፍዎን አጋሩ</string>
+    <string name="language_activity_repost">%1$s ልጥፍዎን እንደገና አጋሩ</string>
+    <string name="language_activity_reply">%1$s ለአስተያየትዎ መለሱ</string>
+    <string name="language_activity_follow">%1$s እርስዎን መከተል ጀመሩ</string>
+    <string name="language_activity_invite">%1$s የግንኙነት ግብዣ ላኩ</string>
+    <string name="language_activity_accept">%1$s ግብዣዎን ተቀበሉ</string>
+    <string name="language_activity_space">%1$s በጋራ ቦታዎ መልዕክት ላኩ</string>
+    <string name="language_activity_missed">%1$s በማይገኙበት ጊዜ ደወሉልዎ</string>
+    <string name="language_activity_other">%1$s ከእርስዎ ጋር ተገናኙ</string>
+    <string name="language_video_call">የቪዲዮ ጥሪ</string>
 </resources>

@@ -33,4 +33,27 @@
     <string name="language_page">Fuula %1$d</string>
     <string name="language_matches">Walsimannaa: %1$s</string>
     <string name="language_activity_count">Sochiiwwan: %1$d</string>
+    <string name="language_social">Hawaasummaa</string>
+    <string name="language_opportunities">Carraawwan</string>
+    <string name="language_collaboration">Tumsa</string>
+    <string name="language_calls">Bilbiloota</string>
+    <string name="language_today">Har’a</string>
+    <string name="language_yesterday">Kaleessa</string>
+    <string name="language_earlier">Dura</string>
+    <string name="language_member">Miseensa Sera</string>
+    <string name="language_not_available">Carraan kun amma hin argamu</string>
+    <string name="language_people_pair">%1$s fi %2$s</string>
+    <string name="language_people_more">%1$s, %2$s fi namoota %3$d biroo</string>
+    <string name="language_activity_like">%1$s maxxansa kee jaallate</string>
+    <string name="language_activity_comment">%1$s maxxansa kee irratti yaada kenne</string>
+    <string name="language_activity_share">%1$s maxxansa kee qoode</string>
+    <string name="language_activity_repost">%1$s maxxansa kee irra deebi’ee maxxanse</string>
+    <string name="language_activity_reply">%1$s yaada keetiif deebii kenne</string>
+    <string name="language_activity_follow">%1$s si hordofuu jalqabe</string>
+    <string name="language_activity_invite">%1$s affeerraa walqunnamtii erge</string>
+    <string name="language_activity_accept">%1$s affeerraa kee fudhate</string>
+    <string name="language_activity_space">%1$s iddoo kee keessatti ergaa erge</string>
+    <string name="language_activity_missed">%1$s yeroo ati hin jirre siif bilbile</string>
+    <string name="language_activity_other">%1$s si waliin wal qunname</string>
+    <string name="language_video_call">Bilbila viidiyoo</string>
 </resources>

@@ -33,4 +33,27 @@
     <string name="language_page">Page %1$d</string>
     <string name="language_matches">Matches: %1$s</string>
     <string name="language_activity_count">Activities: %1$d</string>
+    <string name="language_social">Social</string>
+    <string name="language_opportunities">Opportunities</string>
+    <string name="language_collaboration">Collaboration</string>
+    <string name="language_calls">Calls</string>
+    <string name="language_today">Today</string>
+    <string name="language_yesterday">Yesterday</string>
+    <string name="language_earlier">Earlier</string>
+    <string name="language_member">Sera member</string>
+    <string name="language_not_available">Opportunity no longer available</string>
+    <string name="language_people_pair">%1$s and %2$s</string>
+    <string name="language_people_more">%1$s, %2$s and %3$d more</string>
+    <string name="language_activity_like">%1$s liked your post</string>
+    <string name="language_activity_comment">%1$s commented on your post</string>
+    <string name="language_activity_share">%1$s shared your post</string>
+    <string name="language_activity_repost">%1$s reposted your post</string>
+    <string name="language_activity_reply">%1$s replied to your comment</string>
+    <string name="language_activity_follow">%1$s started following you</string>
+    <string name="language_activity_invite">%1$s sent a connection invitation</string>
+    <string name="language_activity_accept">%1$s accepted your invitation</string>
+    <string name="language_activity_space">%1$s sent a message in your space</string>
+    <string name="language_activity_missed">%1$s called you while you were away</string>
+    <string name="language_activity_other">%1$s interacted with you</string>
+    <string name="language_video_call">Video call</string>
 </resources>

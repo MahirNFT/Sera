@@ -7,6 +7,7 @@ import androidx.compose.ui.res.stringResource
 // Translate at the presentation boundary; signaling state, filter keys and tests stay stable.
 private fun voiceResource(value:String):Int?=when(value){
     "Voice call"->R.string.sv_voice_call
+    "Video call"->R.string.language_video_call
     "Incoming voice call"->R.string.sv_incoming_call
     "Preparing call…"->R.string.sv_preparing
     "Finding secure connection…"->R.string.sv_finding
