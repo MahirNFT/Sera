@@ -531,7 +531,7 @@ internal fun SeraApp(
     val appColors=seraColorScheme(systemDark)
     MaterialTheme(
         colorScheme = appColors,
-        typography = SeraTypography,
+        typography = seraLocaleTypography(SeraTypography),
         shapes = SeraShapes
     ) {
         SeraLinkNavigation(accessToken,authenticatedUserId,onSection={section->navigateTo(when(section){"feed"->"Home";"jobs"->"Jobs";"discover"->"Search";"connections"->"Network";"settings"->"Settings";"workspace"->"Workspace";"notifications"->"Notifications";"saved"->"Saved";"messages"->"Inbox";else->"Profile"})}){
