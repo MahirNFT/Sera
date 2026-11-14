@@ -23,6 +23,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -687,10 +688,7 @@ internal fun SeraApp(
                                     .padding(top = 60.dp, bottom = bottomInset + if (expanded) 0.dp else 76.dp)
                                 Crossfade(
                                     targetState = baseTab,
-                                    animationSpec = spring(
-                                        stiffness = Spring.StiffnessMediumLow,
-                                        dampingRatio = Spring.DampingRatioNoBouncy
-                                    ),
+                                    animationSpec = tween(durationMillis = 140),
                                     label = "section transition"
                                 ) { currentTab ->
                                     pageStateHolder.SaveableStateProvider(currentTab) {
