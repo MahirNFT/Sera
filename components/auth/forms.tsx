@@ -44,14 +44,12 @@ export function PasswordField({
   newPassword?: boolean;
 }) {
   const [show, setShow] = useState(false);
-  const { lang } = useSera();
-  const copy = authCopy[lang];
+  const { lang, locale } = useSera();
+  const copy = authCopy[locale === "om" ? "om" : lang];
   return (
     <label className="auth-label">
       {confirm
-        ? lang === "am"
-          ? "የይለፍ ቃል ያረጋግጡ"
-          : "Confirm password"
+        ? (locale === "om" ? "Jecha icciitii mirkaneessi" : lang === "am" ? "የይለፍ ቃል ያረጋግጡ" : "Confirm password")
         : copy.password}
       <span className="password-input auth-input-wrap">
         <LockKeyhole className="auth-input-icon" size={17} aria-hidden="true" />
@@ -66,12 +64,8 @@ export function PasswordField({
           maxLength={128}
           placeholder={
             newPassword || confirm
-              ? lang === "am"
-                ? "ቢያንስ 12 ቁምፊዎች"
-                : "At least 12 characters"
-              : lang === "am"
-                ? "የይለፍ ቃልዎ"
-                : "Enter your password"
+              ? (locale === "om" ? "Yoo xiqqaate qubee 12" : lang === "am" ? "ቢያንስ 12 ቁምፊዎች" : "At least 12 characters")
+              : (locale === "om" ? "Jecha icciitii kee galchi" : lang === "am" ? "የይለፍ ቃልዎ" : "Enter your password")
           }
         />
         <button
@@ -93,7 +87,7 @@ export function AuthForm({
   registrationOpen?: boolean;
 }) {
   const { lang, locale, setLang } = useSera();
-  const copy = authCopy[lang];
+  const copy = authCopy[locale === "om" ? "om" : lang];
   const [state, action, pending] = useActionState<ActionState, FormData>(
     actions[mode],
     {},
@@ -105,16 +99,10 @@ export function AuthForm({
       : mode === "signin"
         ? copy.signin
         : mode === "forgot"
-          ? lang === "am"
-            ? "የይለፍ ቃልዎን ያድሱ"
-            : "A fresh start for your password"
+          ? (locale === "om" ? "Jecha icciitii kee haaromsi" : lang === "am" ? "የይለፍ ቃልዎን ያድሱ" : "A fresh start for your password")
           : mode === "verify"
-            ? lang === "am"
-              ? "ኢሜይልዎን ያረጋግጡ"
-              : "Check your inbox"
-            : lang === "am"
-              ? "አዲስ የይለፍ ቃል ይምረጡ"
-              : "Choose a new password";
+            ? (locale === "om" ? "Sanduuqa ergaa kee ilaali" : lang === "am" ? "ኢሜይልዎን ያረጋግጡ" : "Check your inbox")
+            : (locale === "om" ? "Jecha icciitii haaraa filadhu" : lang === "am" ? "አዲስ የይለፍ ቃል ይምረጡ" : "Choose a new password");
   const submit =
     mode === "signup"
       ? copy.create
@@ -123,12 +111,8 @@ export function AuthForm({
         : mode === "forgot"
           ? copy.reset
           : mode === "verify"
-            ? lang === "am"
-              ? "ኢሜይል እንደገና ላክ"
-              : "Resend verification"
-            : lang === "am"
-              ? "የይለፍ ቃል አዘምን"
-              : "Update password";
+            ? (locale === "om" ? "Mirkaneessa irra deebi’ii ergi" : lang === "am" ? "ኢሜይል እንደገና ላክ" : "Resend verification")
+            : (locale === "om" ? "Jecha icciitii haaromsi" : lang === "am" ? "የይለፍ ቃል አዘምን" : "Update password");
   const isEntry = mode === "signin" || mode === "signup";
   return (
     <section className={`auth-layout auth-mode-${mode}`}>
@@ -138,7 +122,7 @@ export function AuthForm({
         </Link>
         <div className="auth-story-content">
           <h2>
-            {lang === "am" ? (
+            {locale === "om" ? (<>Boqonnaa kee itti aanu.<br /><em>Siin jalqaba.</em></>) : lang === "am" ? (
               <>
                 ቀጣዩ ምዕራፍዎ
                 <br />
@@ -153,9 +137,7 @@ export function AuthForm({
             )}
           </h2>
           <p className="auth-story-description">
-            {lang === "am"
-              ? "ለእርስዎ የተዘጋጀ ቦታ። መገለጫዎን ያዘጋጁ፣ ምርጫዎችዎን ያስቀምጡ፣ ወደ ፊት ይቀጥሉ።"
-              : "A space for who you are — and where you want to go. Bring your profile and preferences together."}
+            {(locale === "om" ? "Iddoo eenyummaa kee fi gara deemuu barbaadduuf. Piroofaayilii fi filannoo kee walitti qabi." : lang === "am" ? "ለእርስዎ የተዘጋጀ ቦታ። መገለጫዎን ያዘጋጁ፣ ምርጫዎችዎን ያስቀምጡ፣ ወደ ፊት ይቀጥሉ።" : "A space for who you are — and where you want to go. Bring your profile and preferences together.")}
           </p>
           <div className="auth-art" aria-hidden="true">
             <div className="auth-art-orbit orbit-one" />
@@ -165,7 +147,7 @@ export function AuthForm({
             </div>
             <div className="auth-art-ticket">
               <BriefcaseBusiness size={20} />
-              <span>{lang === "am" ? "አዲስ አቅጣጫ" : "A fresh perspective"}</span>
+              <span>{(locale === "om" ? "Ilaalcha haaraa" : lang === "am" ? "አዲስ አቅጣጫ" : "A fresh perspective")}</span>
             </div>
             <div className="auth-art-profile">
               <div className="auth-art-profile-top">
@@ -177,12 +159,10 @@ export function AuthForm({
                 </span>
               </div>
               <strong>
-                {lang === "am" ? "የእርስዎ ልዩ መንገድ።" : "Uniquely you."}
+                {(locale === "om" ? "Ati adda." : lang === "am" ? "የእርስዎ ልዩ መንገድ።" : "Uniquely you.")}
               </strong>
               <span>
-                {lang === "am"
-                  ? "ችሎታዎ። ምርጫዎ። ወደፊትዎ።"
-                  : "Your skills. Your direction."}
+                {(locale === "om" ? "Dandeettii kee. Karaa kee." : lang === "am" ? "ችሎታዎ። ምርጫዎ። ወደፊትዎ።" : "Your skills. Your direction.")}
               </span>
               <div className="auth-art-lines">
                 <i />
@@ -190,7 +170,7 @@ export function AuthForm({
               </div>
               <span className="auth-art-pill">
                 <span />
-                {lang === "am" ? "የእርስዎ ቀጣይ ምዕራፍ" : "Made for your next move"}
+                {(locale === "om" ? "Tarkaanfii kee itti aanuuf qophaa’e" : lang === "am" ? "የእርስዎ ቀጣይ ምዕራፍ" : "Made for your next move")}
               </span>
             </div>
             <span className="auth-art-dot dot-a" />
@@ -200,12 +180,10 @@ export function AuthForm({
         <div className="auth-story-bottom">
           <span>
             <ShieldCheck size={16} />
-            {lang === "am"
-              ? "የግል መለያ። የእርስዎ ቁጥጥር።"
-              : "Your profile. Your space. Your control."}
+            {(locale === "om" ? "Piroofaayilii kee. Iddoo kee. To’annoo kee." : lang === "am" ? "የግል መለያ። የእርስዎ ቁጥጥር።" : "Your profile. Your space. Your control.")}
           </span>
           <Link href="/">
-            {lang === "am" ? "ወደ መነሻ" : "Back to Sera"}
+            {(locale === "om" ? "Gara Sera deebi’i" : lang === "am" ? "ወደ መነሻ" : "Back to Sera")}
             <ArrowUpLeft size={14} />
           </Link>
         </div>
@@ -221,7 +199,7 @@ export function AuthForm({
         {isEntry && (
           <nav
             className="auth-tabs"
-            aria-label={lang === "am" ? "የመለያ መዳረሻ" : "Account access"}
+            aria-label={(locale === "om" ? "Seensa akkaawuntii" : lang === "am" ? "የመለያ መዳረሻ" : "Account access")}
           >
             <Link
               href="/sign-in"
@@ -244,18 +222,14 @@ export function AuthForm({
           <h1>{heading}</h1>
           <p>
             {mode === "signup"
-              ? lang === "am"
-                ? "በቀላሉ ይጀምሩ። የቀረውን በኋላ ያክሉ።"
-                : "A few details. A space of your own."
+              ? (locale === "om" ? "Odeeffannoo muraasa. Iddoo kan kee." : lang === "am" ? "በቀላሉ ይጀምሩ። የቀረውን በኋላ ያክሉ።" : "A few details. A space of your own.")
               : mode === "signin"
-                ? lang === "am"
-                  ? "ወደ የግል ቦታዎ ይመለሱ።"
-                  : "Good to see you again. Make yourself at home."
+                ? (locale === "om" ? "Baga nagaan deebite. Akka mana keetti itti fayyadami." : lang === "am" ? "ወደ የግል ቦታዎ ይመለሱ።" : "Good to see you again. Make yourself at home.")
                 : mode === "verify"
-                  ? "Open the confirmation email to continue. Check your spam folder, or request a fresh link below."
+                  ? (locale === "om" ? "Itti fufuuf imeelii mirkaneessaa bani. Kuusaa Spam ilaali yookaan hidhaa haaraa gaafadhu." : lang === "am" ? "ለመቀጠል የማረጋገጫ ኢሜይሉን ይክፈቱ። የSpam ማህደርዎን ይፈትሹ ወይም አዲስ አገናኝ ይጠይቁ።" : "Open the confirmation email to continue. Check your spam folder, or request a fresh link below.")
                   : mode === "forgot"
-                    ? "Enter your account email. We’ll send you a link to start again."
-                    : "Choose a strong, unique password for your account."}
+                    ? (locale === "om" ? "Imeelii akkaawuntii kee galchi. Hidhaa deebisuu siif ergina." : lang === "am" ? "የመለያዎን ኢሜይል ያስገቡ። የመልሶ ማግኛ አገናኝ እንልክልዎታለን።" : "Enter your account email. We’ll send you a link to start again.")
+                    : (locale === "om" ? "Jecha icciitii cimaa fi adda ta’e filadhu." : lang === "am" ? "ጠንካራና ልዩ የይለፍ ቃል ይምረጡ።" : "Choose a strong, unique password for your account.")}
           </p>
         </div>
         <form action={action} className="auth-form" aria-busy={pending}>
@@ -280,7 +254,7 @@ export function AuthForm({
                   minLength={2}
                   maxLength={100}
                   autoComplete="name"
-                  placeholder={lang === "am" ? "ሙሉ ስምዎ" : "Your full name"}
+                  placeholder={(locale === "om" ? "Maqaa kee guutuu" : lang === "am" ? "ሙሉ ስምዎ" : "Your full name")}
                 />
               </span>
             </label>
@@ -319,9 +293,7 @@ export function AuthForm({
           {mode === "signup" && (
             <>
               <p className="auth-help auth-password-hint">
-                {lang === "am"
-                  ? "ቢያንስ 12 ቁምፊዎች። ልዩ የይለፍ ቃል ይጠቀሙ።"
-                  : "12 characters minimum. Make it unique to you."}
+                {(locale === "om" ? "Yoo xiqqaate qubee 12. Jecha icciitii adda ta’e fayyadami." : lang === "am" ? "ቢያንስ 12 ቁምፊዎች። ልዩ የይለፍ ቃል ይጠቀሙ።" : "12 characters minimum. Make it unique to you.")}
               </p>
               <div className="auth-field-grid">
                 <label className="auth-label">
@@ -351,9 +323,7 @@ export function AuthForm({
                 </label>
               </div>
               <p className="auth-help">
-                {lang === "am"
-                  ? "ኢሜይሎች በመረጡት ቋንቋ ይላካሉ፤ ለአፋርኛ እንግሊዝኛ ይጠቀማሉ። የቀጣሪ ምርጫ ማረጋገጫ አይሰጥም።"
-                  : "Account emails follow your language, with English fallback for Afar. Employer selection does not grant verified status."}
+                {(locale === "om" ? "Imeelonni akkaawuntii akka hiikni jiru afaan filatame fayyadamu; tokko tokko Ingiliffaan ta’uu malu. Qacaraa filachuun mirkaneessa hin kennu." : lang === "am" ? "ኢሜይሎች ያሉትን ትርጉሞች ይጠቀማሉ፤ አንዳንዶቹ በእንግሊዝኛ ሊሆኑ ይችላሉ። ቀጣሪ መምረጥ ማረጋገጫ አይሰጥም።" : "Account emails use available translations; some may be in English. Employer selection does not grant verified status.")}
               </p>
               <label className="auth-honeypot" aria-hidden="true">
                 Website
@@ -367,15 +337,13 @@ export function AuthForm({
                   required
                 />
                 <span>
-                  {lang === "am"
-                    ? "የመለያ ውሎችን እቀበላለሁ፣ የግላዊነት መግለጫውንም አንብቤያለሁ።"
-                    : "I agree to the account terms and have read the privacy notice."}{" "}
+                  {(locale === "om" ? "Haalota akkaawuntii irratti walii galeera; beeksisa iccitii dhuunfaa dubbiseera." : lang === "am" ? "የመለያ ውሎችን እቀበላለሁ፣ የግላዊነት መግለጫውንም አንብቤያለሁ።" : "I agree to the account terms and have read the privacy notice.")}{" "}
                   <Link href="/terms" target="_blank" rel="noopener">
-                    {lang === "am" ? "ውሎች" : "Terms"}
+                    {(locale === "om" ? "Haalota" : lang === "am" ? "ውሎች" : "Terms")}
                   </Link>
                   {" · "}
                   <Link href="/privacy" target="_blank" rel="noopener">
-                    {lang === "am" ? "ግላዊነት" : "Privacy"}
+                    {(locale === "om" ? "Iccitii dhuunfaa" : lang === "am" ? "ግላዊነት" : "Privacy")}
                   </Link>
                 </span>
               </label>
@@ -397,25 +365,23 @@ export function AuthForm({
             {pending ? (
               <LoaderCircle className="auth-spinner" size={18} />
             ) : null}
-            {pending ? (lang === "am" ? "በሂደት ላይ…" : "Working…") : submit}
+            {pending ? ((locale === "om" ? "Hojjechaa jira…" : lang === "am" ? "በሂደት ላይ…" : "Working…")) : submit}
             {!pending && <ArrowRight size={18} />}
           </button>
           <div className="auth-form-links">
             {mode === "signup" ? (
               <p>
-                {lang === "am" ? "መለያ አለዎት?" : "Already have an account?"}{" "}
+                {(locale === "om" ? "Akkaawuntii qabdaa?" : lang === "am" ? "መለያ አለዎት?" : "Already have an account?")}{" "}
                 <Link href="/sign-in">{copy.login}</Link>
               </p>
             ) : mode === "signin" ? (
               <>
                 <p>
-                  {lang === "am" ? "አዲስ ነዎት?" : "New to Sera?"}{" "}
+                  {(locale === "om" ? "Sera irratti haaraa dhaa?" : lang === "am" ? "አዲስ ነዎት?" : "New to Sera?")}{" "}
                   <Link href="/sign-up">{copy.create}</Link>
                 </p>
                 <Link href="/verify-email" className="auth-secondary-link">
-                  {lang === "am"
-                    ? "ኢሜይል እንደገና ያረጋግጡ"
-                    : "Need a new verification email?"}
+                  {(locale === "om" ? "Imeelii mirkaneessaa haaraa barbaaddaa?" : lang === "am" ? "ኢሜይል እንደገና ያረጋግጡ" : "Need a new verification email?")}
                 </Link>
               </>
             ) : (
@@ -425,26 +391,24 @@ export function AuthForm({
               </Link>
             )}
             {mode === "reset" && (
-              <Link href="/forgot-password">Request a fresh reset link</Link>
+              <Link href="/forgot-password">{locale === "om" ? "Hidhaa deebisuu haaraa gaafadhu" : lang === "am" ? "አዲስ የመልሶ ማግኛ አገናኝ ይጠይቁ" : "Request a fresh reset link"}</Link>
             )}
           </div>
         </form>
         {isEntry && <LinkedInButton mode={mode === "signup" ? "signup" : "signin"} />}
         <p className="auth-footnote">
           <LockKeyhole size={13} />
-          {lang === "am"
-            ? "የግል መለያ። መገለጫዎ በእርስዎ ቁጥጥር ስር ነው።"
-            : "Private account access · Your profile, your control"}
+          {(locale === "om" ? "Seensa akkaawuntii dhuunfaa · Piroofaayilii kee, to’annoo kee" : lang === "am" ? "የግል መለያ። መገለጫዎ በእርስዎ ቁጥጥር ስር ነው።" : "Private account access · Your profile, your control")}
         </p>
         <nav
           className="auth-policy-links"
-          aria-label={lang === "am" ? "የመለያ መረጃ" : "Account information"}
+          aria-label={(locale === "om" ? "Odeeffannoo akkaawuntii" : lang === "am" ? "የመለያ መረጃ" : "Account information")}
         >
-          <Link href="/privacy">{lang === "am" ? "ግላዊነት" : "Privacy"}</Link>
+          <Link href="/privacy">{(locale === "om" ? "Iccitii dhuunfaa" : lang === "am" ? "ግላዊነት" : "Privacy")}</Link>
           <span aria-hidden="true">·</span>
-          <Link href="/terms">{lang === "am" ? "ውሎች" : "Terms"}</Link>
+          <Link href="/terms">{(locale === "om" ? "Haalota" : lang === "am" ? "ውሎች" : "Terms")}</Link>
           <span aria-hidden="true">·</span>
-          <Link href="/contact">{lang === "am" ? "እገዛ" : "Get help"}</Link>
+          <Link href="/contact">{(locale === "om" ? "Gargaarsa argadhu" : lang === "am" ? "እገዛ" : "Get help")}</Link>
         </nav>
       </div>
     </section>
@@ -469,8 +433,8 @@ export type Profile = {
   education?: string;
 };
 export function ProfileForm({ profile }: { profile: Profile }) {
-  const { lang } = useSera();
-  const copy = authCopy[lang];
+  const { lang, locale } = useSera();
+  const copy = authCopy[locale === "om" ? "om" : lang];
   const [state, action, pending] = useActionState<ActionState, FormData>(
     saveProfile,
     {},
@@ -522,34 +486,28 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           ? [
               {
                 key: "skills",
-                label: lang === "am" ? "ችሎታዎች (አማራጭ)" : "Skills (optional)",
+                label: (locale === "om" ? "Dandeettiiwwan (filannoo)" : lang === "am" ? "ችሎታዎች (አማራጭ)" : "Skills (optional)"),
               },
               {
                 key: "experience",
-                label: lang === "am" ? "ልምድ (አማራጭ)" : "Experience (optional)",
+                label: (locale === "om" ? "Muuxannoo (filannoo)" : lang === "am" ? "ልምድ (አማራጭ)" : "Experience (optional)"),
               },
               {
                 key: "preferred_roles",
                 label:
-                  lang === "am"
-                    ? "የሚፈልጉት ሥራ (አማራጭ)"
-                    : "Preferred roles (optional)",
+                  (locale === "om" ? "Hojiiwwan filataman (filannoo)" : lang === "am" ? "የሚፈልጉት ሥራ (አማራጭ)" : "Preferred roles (optional)"),
               },
             ]
           : [
               {
                 key: "company_name",
                 label:
-                  lang === "am"
-                    ? "የድርጅት ስም (አማራጭ)"
-                    : "Organization name (optional)",
+                  (locale === "om" ? "Maqaa dhaabbataa (filannoo)" : lang === "am" ? "የድርጅት ስም (አማራጭ)" : "Organization name (optional)"),
               },
               {
                 key: "company_role",
                 label:
-                  lang === "am"
-                    ? "በድርጅቱ ያለዎት ሚና (አማራጭ)"
-                    : "Your organization role (optional)",
+                  (locale === "om" ? "Gahee kee dhaabbata keessatti (filannoo)" : lang === "am" ? "በድርጅቱ ያለዎት ሚና (አማራጭ)" : "Your organization role (optional)"),
               },
             ]),
       ].map(({ key, label }) => (
@@ -574,7 +532,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         </p>
       )}
       <button className="button" disabled={pending}>
-        {pending ? "Saving…" : copy.save}
+        {pending ? (locale === "om" ? "Olkaa’aa jira…" : lang === "am" ? "በማስቀመጥ ላይ…" : "Saving…") : copy.save}
         <ArrowRight size={16} />
       </button>
     </form>

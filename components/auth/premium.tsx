@@ -163,6 +163,64 @@ const T = {
     eTerms: "እባክዎ ውሎችንና የግላዊነት መግለጫውን ይቀበሉ።",
     secure: "ደህንነቱ የተጠበቀ መግቢያ",
   },
+  om: {
+  "signinTitle": "Baga nagaan deebite",
+  "signinSub": "Gara hawaasa ogummaa keetti baga nagaan deebite. Namoonni, yaadotaa fi carraawwan kee si eegu.",
+  "signupTitle": "Akkaawuntii kee uumi",
+  "signupSub": "Eenyummaa ogummaa kee ijaari, hojii kee qoodi, namoota gara fuulduraatti si tarkaanfachiisan waliin wal qunnami.",
+  "name": "Maqaa guutuu",
+  "namePh": "Maqaa kee guutuu",
+  "email": "Teessoo imeelii",
+  "phone": "Lakkoofsa bilbilaa",
+  "phoneOpt": "filannoo",
+  "password": "Jecha icciitii",
+  "confirm": "Jecha icciitii mirkaneessi",
+  "passwordPh": "Jecha icciitii kee galchi",
+  "newPasswordPh": "Yoo xiqqaate qubee 12",
+  "confirmPh": "Jecha icciitii kee irra deebi’ii galchi",
+  "show": "Jecha icciitii agarsiisi",
+  "hide": "Jecha icciitii dhoksi",
+  "forgot": "Jecha icciitii dagattee?",
+  "signIn": "Seeni",
+  "signingIn": "Seenaa jira…",
+  "create": "Akkaawuntii uumi",
+  "creating": "Akkaawuntii uumaa jira…",
+  "google": "Google fayyadamuun itti fufi",
+  "linkedin": "LinkedIn fayyadamuun itti fufi",
+  "connectingGoogle": "Google waliin wal qunnamaa jira…",
+  "connectingLinkedin": "LinkedIn waliin wal qunnamaa jira…",
+  "or": "yookaan",
+  "accountType": "Ani",
+  "seeker": "Ogeessa",
+  "seekerSub": "Hojii qoodi, wal qunnami",
+  "employer": "Qacaraa",
+  "employerSub": "Dandeettii barbaadi, qacari",
+  "agree": "Ani",
+  "terms": "Haalota",
+  "and": "fi",
+  "privacy": "Imaammata iccitii dhuunfaa",
+  "haveAccount": "Akkaawuntii qabdaa?",
+  "newHere": "Sera irratti haaraa dhaa?",
+  "country": "Koodii biyya",
+  "strength": [
+    "",
+    "Dadhabaa",
+    "Giddu galeessa",
+    "Gaarii",
+    "Cimaa"
+  ],
+  "closed": "Galmeen akkaawuntii yeroo ammaa hin argamu. Boodarra irra deebi’ii yaali.",
+  "pwUpdated": "Jechi icciitii kee haaromfameera. Jecha icciitii haaraatiin seeni.",
+  "signedOut": "Baateetta.",
+  "eName": "Maqaa kee guutuu galchi (yoo xiqqaate qubee 2).",
+  "eEmail": "Teessoo imeelii sirrii galchi.",
+  "ePhone": "Lakkoofsa bilbilaa sirrii galchi.",
+  "ePwRequired": "Jecha icciitii kee galchi.",
+  "ePwShort": "Yoo xiqqaate qubee 12 fayyadami.",
+  "eConfirm": "Jechoonni icciitii wal hin siman.",
+  "eTerms": "Haalotaa fi Imaammata iccitii dhuunfaa fudhadhu.",
+  "secure": "Seensa nageenya qabu"
+},
 };
 type Copy = (typeof T)["en"];
 
@@ -286,7 +344,7 @@ export function PremiumAuth({
   notice?: Notice;
 }) {
   const { lang, locale } = useSera();
-  const t: Copy = lang === "am" ? T.am : T.en;
+  const t: Copy = locale === "om" ? T.om : lang === "am" ? T.am : T.en;
   const signup = mode === "signup";
   const [state, action, pending] = useActionState<ActionState, FormData>(
     signup ? register : signIn,
@@ -585,7 +643,7 @@ export function PremiumAuth({
                   <Link href="/privacy" target="_blank" rel="noopener">
                     {t.privacy}
                   </Link>
-                  {lang === "am" ? " ተቀብያለሁ።" : "."}
+                  {locale === "om" ? " irratti walii galeera." : lang === "am" ? " ተቀብያለሁ።" : "."}
                 </span>
               </label>
               <FieldError id={id("terms")} text={err("terms")} />
