@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -40,6 +41,34 @@ class SeraMessagingWrapperTest {
         compose.onNodeWithContentDescription("Resize messages").performClick()
         compose.waitForIdle()
         assertEquals(root.top,compose.onNodeWithContentDescription("Messages sheet",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot.top,2f)
+    }
+
+    @Test fun touchDragCollapsesAndTapRestoresFullHeight() {
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.fillMaxSize().testTag("motion-root")) {
+                    SeraMessagingWrapper(
+                        Modifier.fillMaxSize(), seraChatPalette(false),
+                        overlayOnPage = true, onDismiss = {}
+                    ) { Text("Motion test inbox") }
+                }
+            }
+        }
+        val root = compose.onNodeWithTag("motion-root").fetchSemanticsNode().boundsInRoot
+        val handle = compose.onNodeWithContentDescription("Resize messages")
+        handle.performTouchInput {
+            swipe(center, center + Offset(0f, root.height * .28f), durationMillis = 400)
+        }
+        compose.waitForIdle()
+        val sheet = compose.onNodeWithContentDescription("Messages sheet", useUnmergedTree = true)
+        val collapsed = sheet.fetchSemanticsNode().boundsInRoot
+        assertTrue("Touch drag must reduce sheet height", collapsed.top > root.top + 2f)
+        assertTrue("Sheet must retain at least 60% of viewport", collapsed.height >= root.height * .60f - 2f)
+        assertEquals(root.bottom, collapsed.bottom, 2f)
+        handle.performClick()
+        compose.waitForIdle()
+        assertEquals(root.top, sheet.fetchSemanticsNode().boundsInRoot.top, 2f)
+        compose.onNodeWithText("Motion test inbox").assertExists()
     }
 
     @Test fun messagingOccupiesFullHeightWithKeyboardClosed() {
