@@ -37,9 +37,9 @@ export const amharicReviewed = process.env.SERA_AM_REVIEWED === "true";
 export const publicPages = [
   {
     path: "/",
-    title: "Sera — Your Work, Your People, Your Next Chapter",
+    title: "Sera — A Place for All You Bring to Work",
     description:
-      "Share your ideas, showcase your professional work, discover people and explore career opportunities on Sera.",
+      "Build your professional identity, share ideas and projects, discover people and explore career opportunities with Sera.",
   },
   {
     path: "/about",
@@ -126,7 +126,7 @@ export function pageMetadata(
           url: `${siteOrigin}/opengraph-image`,
           width: 1200,
           height: 630,
-          alt: "Sera — opportunities, education and practical guidance",
+          alt: "Sera — a professional network for your identity, ideas, projects and opportunities",
         },
       ],
     },

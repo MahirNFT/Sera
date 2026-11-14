@@ -58,7 +58,8 @@ export const contentLanguage = (locale: LocaleCode): "en" | "am" =>
 // Content language describes actual translated page copy, not the interface preference.
 export function pageLanguage(path: string, preference: LocaleCode): LocaleCode {
   if (path === "/am") return "am";
-  if (path === "/om" || path === "/ar" || path === "/en") return "en";
+  if (path === "/om") return "om";
+  if (path === "/ar" || path === "/en") return "en";
   if (["/","/about","/how-it-works","/help","/contact","/privacy","/terms","/opportunities","/education","/institutions","/guides","/languages"].includes(path)||path.startsWith("/guides/")) return "en";
   return contentLanguage(preference);
 }

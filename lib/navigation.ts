@@ -97,6 +97,31 @@ export function navigationGroups(role: Role | null): NavGroup[] {
     },
   ];
 }
+/** Public visitors see marketing and information pages, never member inboxes. */
+export function publicNavigationGroups(): NavGroup[] {
+  return [
+    {
+      id: "explore",
+      title: "exploreGroup",
+      items: [
+        { href: "/", key: "home", icon: "home" },
+        { href: "/jobs", key: "findJobs", icon: "employer" },
+        { href: "/guides", key: "guides", icon: "about" },
+        { href: "/education", key: "education", icon: "about" },
+      ],
+    },
+    {
+      id: "information",
+      title: "informationGroup",
+      items: [
+        { href: "/about", key: "aboutSera", icon: "about" },
+        { href: "/how-it-works", key: "howItWorks", icon: "about" },
+        { href: "/help", key: "help", icon: "help" },
+        { href: "/privacy", key: "privacyPolicy", icon: "privacy" },
+      ],
+    },
+  ];
+}
 export function navIsActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   if (href === "/privacy") return ["/privacy", "/terms"].includes(pathname);

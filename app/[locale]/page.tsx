@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { serverClient } from "@/lib/supabase/server";
-import { PublicLanding, LanguageStatus } from "@/components/public-site";
+import { currentUser } from "@/lib/supabase/server";
+import { NetworkFrontPage } from "@/components/network/front-page";
 import { locales, isLocale } from "@/lib/locales";
 import { pageMetadata, amharicReviewed } from "@/lib/seo";
 export function generateStaticParams() {
@@ -20,14 +20,14 @@ export async function generateMetadata({
   return locale === "am"
     ? pageMetadata(
         "/am",
-        "በኢትዮጵያ ዕድሎች፣ ትምህርት እና ተግባራዊ መመሪያዎች",
-        "ስለ ሥራ፣ ትምህርት እና የተማሪ ፕሮጀክቶች የሥራ መመሪያዎችን ያስሱ። ይህ ትርጉም ለኤዲቶሪያል ግምገማ በመጠባበቅ ላይ ነው።",
+        "Sera — የሙያ ታሪክዎን የሚያሳዩበት ቦታ",
+        "ሙያዊ መገለጫዎን ይገንቡ፣ ሃሳቦችንና ፕሮጀክቶችን ያጋሩ፣ ሰዎችን እና የሥራ ዕድሎችን በSera ያግኙ።",
         amharicReviewed,
       )
     : pageMetadata(
         `/${locale}`,
-        `${locales.find((l) => l.code === locale)!.name} Language Availability`,
-        "Translation availability and honest English fallback information for Sera.",
+        "Sera — Bakka hojii kee guutuu agarsiistu",
+        "Eenyummaa hojii kee ijaari, yaadotaa fi pirojektoota qoodi, namootaa fi carraawwan hojii Sera irratti argadhu.",
       );
 }
 export default async function Page({
@@ -37,9 +37,7 @@ export default async function Page({
 }) {
   const { locale } = await params;
   if (!isLocale(locale) || locale === "en") notFound();
-  return locale === "am" ? (
-    <PublicLanding language="am" />
-  ) : (
-    <LanguageStatus locale={locale} />
-  );
+  const user = await currentUser();
+  if (user?.email_confirmed_at) redirect("/feed");
+  return <NetworkFrontPage locale={locale === "am" ? "am" : "om"} />;
 }

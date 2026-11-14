@@ -9,15 +9,12 @@ import { usePathname } from "next/navigation";
 import {
   Home,
   Search,
-  Bell,
-  Mail,
   Compass,
   Bookmark,
   LayoutDashboard,
   UserRound,
   X,
   ArrowUpRight,
-  ArrowLeft,
   Check,
   LogOut,
   Sparkles,
@@ -30,18 +27,18 @@ import {
   CircleHelp,
   ShieldCheck,
   ChevronDown,
-  ArrowLeftRight,
   Star,
   Menu,
   Settings,
   UsersRound,
   Pencil,
+  ArrowLeft,
 } from "lucide-react";
 import { useSera } from "./store";
 import { LanguageSelector, TranslationNotice } from "./language-selector";
 import { Brand } from "./ui";
 import { SiteFooter } from "./footer";
-import { navigationGroups, memberNavigationGroups, navIsActive, feedAutoHideEnabled, nextFeedChrome } from "@/lib/navigation";
+import { publicNavigationGroups, memberNavigationGroups, navIsActive, feedAutoHideEnabled, nextFeedChrome } from "@/lib/navigation";
 import type { Key } from "@/lib/i18n";
 export function Shell({
   children,
@@ -54,10 +51,8 @@ export function Shell({
   verified?: boolean;
   profileName?:string;profilePhoto?:string|null;profileId?:string;profileHeadline?:string;identityVerified?:boolean;
 }) {
-  const { lang, locale, t, state, setState, notice, storageError } = useSera();
+  const { lang, locale, t, notice, storageError } = useSera();
   const pathname = usePathname();
-  const authPage = pathname === "/sign-in" || pathname === "/sign-up";
-  const backToWebsite = locale === "am" ? "ወደ ድረ ገጽ ተመለስ" : locale === "om" ? "Gara marsariitiitti deebi'i" : "Back to website";
   const privateWorkspace =
     authenticated &&
     [
@@ -81,6 +76,15 @@ export function Shell({
       "/moderation",
       "/admin/moderation",
     ].some((route) => pathname === route || pathname.startsWith(route + "/"));
+  const publicMarketingHome =
+    ["/", "/am", "/om"].includes(pathname) && !verified;
+  const authEntryPage = ["/sign-in", "/sign-up"].includes(pathname);
+  const authBackLabel =
+    locale === "am"
+      ? "ወደ ድረ-ገጹ ተመለስ"
+      : locale === "om"
+        ? "Gara marsariitichaatti deebi'i"
+        : "Back to website";
   const [open, setOpen] = useState(false);
   const [profileOpen,setProfileOpen]=useState(false);
   const profileMenu=useRef<HTMLDivElement>(null);
@@ -101,7 +105,7 @@ export function Shell({
       };
     }
     if (el.open) el.close();
-  }, [open, authPage]);
+  }, [open, authEntryPage]);
   useEffect(() => {
     const root = document.documentElement;
     delete root.dataset.navHidden;
@@ -124,7 +128,7 @@ export function Shell({
     setOpen(false);
     trigger.current?.focus();
   };
-  const groups = authenticated?memberNavigationGroups():navigationGroups(state.role);
+  const groups = authenticated ? memberNavigationGroups() : publicNavigationGroups();
   const icons: Record<string, typeof Home> = {
     home: Home,
     network:UsersRound,
@@ -149,39 +153,47 @@ export function Shell({
       <a href="#main-content" className="skip-link">
         {t("skipContent")}
       </a>
-      {authPage ? (
-        <header className="site-header sera-app-header sera-auth-header" lang={locale} dir="ltr" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)",gap:8}}>
-          <Link href="/" className="sera-auth-back" style={{display:"inline-flex",alignItems:"center",justifySelf:"start",gap:6,minHeight:44,maxWidth:"100%",color:"var(--sera-accent)",fontSize:12,fontWeight:700,lineHeight:1.25,textDecoration:"none"}}>
-            <ArrowLeft size={18} aria-hidden="true" style={{flexShrink:0}}/>
-            <span>{backToWebsite}</span>
+      {!publicMarketingHome && (
+        <>
+      <header className={`site-header sera-app-header${authEntryPage ? " sera-auth-entry-header" : ""}`} lang={authEntryPage ? locale : lang} dir="ltr">
+        {authEntryPage ? (
+          <Link href="/" className="sera-auth-back-link">
+            <ArrowLeft size={17} aria-hidden="true" />
+            <span>{authBackLabel}</span>
           </Link>
-          <Link href="/" className="sera-header-wordmark" aria-label="Sera home" style={{position:"static",transform:"none",gridColumn:2,display:"inline-flex",alignItems:"center",justifyContent:"center",minWidth:44,minHeight:44}}>
-            <img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={28}/>
+        ) : (
+          <button
+            ref={trigger}
+            type="button"
+            className="header-control hamburger"
+            aria-label={t("menu")}
+            aria-expanded={open}
+            aria-controls="navigation-drawer"
+            onClick={() => {setProfileOpen(false);setOpen(true);}}
+          >
+            <Menu size={24}/>
+          </button>
+        )}
+        {authEntryPage ? (
+          <Link href="/" className="sera-header-wordmark sera-auth-mark-link" aria-label="Sera home">
+            <span className="sera-auth-brand-mark" aria-hidden="true" />
           </Link>
-        </header>
-      ) : (
-      <header className="site-header sera-app-header" lang={lang} dir="ltr">
-        <button
-          ref={trigger}
-          type="button"
-          className="header-control hamburger"
-          aria-label={t("menu")}
-          aria-expanded={open}
-          aria-controls="navigation-drawer"
-          onClick={() => {setProfileOpen(false);setOpen(true);}}
-        >
-          <Menu size={24}/>
-        </button>
-        <Link href={authenticated ? "/feed" : "/"} className="sera-header-wordmark" aria-label="Sera home"><img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={28}/>Sera</Link>
-        <div className="header-account-controls">
-          <Link className="header-control" href={authenticated?"/discover#discover-filter":"/jobs"} aria-label="Search" title="Search"><Search size={22}/></Link>
-          {verified ? <ActivityBell /> : <Link className="header-control" href="/notifications" aria-label="Notifications" title="Notifications"><Bell size={22}/></Link>}
-          {verified?<InboxBadge/>:<Link className="header-control" href="/network/messages" aria-label="Inbox" title="Inbox"><Mail size={22}/></Link>}
-          {authenticated&&<div className="sera-profile-menu" ref={profileMenu}><button ref={profileTrigger} className="header-control sera-profile-trigger" aria-label="Profile menu" aria-expanded={profileOpen} aria-controls="sera-profile-popover" onClick={()=>setProfileOpen(v=>!v)}><MemberAvatar name={profileName} photo={profilePhoto} size={32}/></button>{profileOpen&&<div id="sera-profile-popover" className="sera-profile-popover" aria-label="Account actions"><div className="sera-profile-popover-name"><MemberAvatar name={profileName} photo={profilePhoto} size={44}/><div><strong>{profileName}{identityVerified&&<IdentityBadge/>}</strong>{profileHeadline&&<small>{profileHeadline}</small>}</div></div><Link href={profileHref} onClick={()=>setProfileOpen(false)}><UserRound size={19}/> View profile</Link><Link href="/settings?edit=1" onClick={()=>setProfileOpen(false)}><Pencil size={19}/> Edit profile</Link><Link href="/settings" onClick={()=>setProfileOpen(false)}><Settings size={19}/> Settings & privacy</Link><SignOutControl userId={profileId}/></div>}</div>}
-        </div>
+        ) : (
+          <Link href={authenticated ? "/feed" : "/"} className="sera-header-wordmark" aria-label="Sera home">Sera</Link>
+        )}
+        {authEntryPage ? (
+          <span className="sera-auth-header-balance" aria-hidden="true" />
+        ) : (
+          <div className="header-account-controls">
+            {authenticated && <Link className="header-control" href="/discover#discover-filter" aria-label="Search" title="Search"><Search size={22}/></Link>}
+            {verified && <ActivityBell />}
+            {verified && <InboxBadge />}
+            {!verified && <div className="sera-guest-header-links"><Link className="sera-guest-signin" href="/sign-in">{lang === "am" ? "ግባ" : "Sign in"}</Link><Link className="sera-guest-signup" href="/sign-up">{lang === "am" ? "መለያ ፍጠር" : "Create account"}</Link></div>}
+            {authenticated&&<div className="sera-profile-menu" ref={profileMenu}><button ref={profileTrigger} className="header-control sera-profile-trigger" aria-label="Profile menu" aria-expanded={profileOpen} aria-controls="sera-profile-popover" onClick={()=>setProfileOpen(v=>!v)}><MemberAvatar name={profileName} photo={profilePhoto} size={32}/></button>{profileOpen&&<div id="sera-profile-popover" className="sera-profile-popover" aria-label="Account actions"><div className="sera-profile-popover-name"><MemberAvatar name={profileName} photo={profilePhoto} size={44}/><div><strong>{profileName}{identityVerified&&<IdentityBadge/>}</strong>{profileHeadline&&<small>{profileHeadline}</small>}</div></div><Link href={profileHref} onClick={()=>setProfileOpen(false)}><UserRound size={19}/> View profile</Link><Link href="/settings?edit=1" onClick={()=>setProfileOpen(false)}><Pencil size={19}/> Edit profile</Link><Link href="/settings" onClick={()=>setProfileOpen(false)}><Settings size={19}/> Settings & privacy</Link><SignOutControl userId={profileId}/></div>}</div>}
+          </div>
+        )}
       </header>
-      )}
-      {!authPage && <dialog
+      {!authEntryPage && <dialog
         lang={lang}
         dir="ltr"
         ref={dialog}
@@ -285,54 +297,33 @@ export function Shell({
             })}
           </nav>
           {authenticated&&open&&<SignOutControl userId={profileId}/>}
-          {!authenticated&&<div className="drawer-actions">
-            <Link
-              className="role-switch"
-              href={
-                authenticated
-                  ? "/settings"
-                  : state.role
-                    ? `/account?role=${state.role === "employer" ? "seeker" : "employer"}`
-                    : "/account"
-              }
-              onClick={close}
-            >
-              <ArrowLeftRight size={16} />
-              <span>
-                {authenticated
-                  ? t("profile")
-                  : t(state.role ? "switch" : "chooseRole")}
-              </span>
-              <ArrowUpRight size={13} />
-            </Link>
+          {!authenticated&&<div className="drawer-actions sera-public-drawer-actions">
+            <Link className="sera-public-drawer-signin" href="/sign-in" onClick={close}>{lang === "am" ? "ግባ" : "Sign in"}</Link>
+            <Link className="sera-public-drawer-signup" href="/sign-up" onClick={close}>{lang === "am" ? "መለያ ፍጠር" : "Create account"}</Link>
           </div>}
-          {!authenticated && state.role && (
-            <button
-              className="text-button"
-              onClick={() => {
-                setState((s) => ({ ...s, role: null }));
-                close();
-              }}
-            >
-              <LogOut size={16} />
-              {t("exit")}
-            </button>
-          )}
           <p className="drawer-foot">
             {authenticated
               ? lang === "am"
                 ? "የእርስዎ የግል መገለጫ እና የሥራ ቦታ።"
                 : "Your private account, profile and workspaces."
-              : t("demoNote")}
+              : lang === "am"
+                ? "ሙያዊ የሥራ ቦታዎንና የአባል ባህሪያትን ለመጠቀም ይግቡ።"
+                : "Sign in to access your professional workspace and member features."}
           </p>
         </div>
       </dialog>}
-      <main id="main-content" className="sera-main" tabIndex={-1}>
-        <TranslationNotice />
-        {children}
-      </main>
+        </>
+      )}
+      {publicMarketingHome ? (
+        children
+      ) : (
+        <main id="main-content" className="sera-main" tabIndex={-1}>
+          <TranslationNotice />
+          {children}
+        </main>
+      )}
       {verified&&privateWorkspace&&!pathname.startsWith("/network/messages")&&!pathname.startsWith("/messages")&&<nav className="sera-mobile-dock" aria-label="Main navigation">{[{href:"/feed",label:"Home",Icon:Home},{href:"/connections",label:"Network",Icon:UsersRound},{href:"/discover",label:"Discover",Icon:Compass},{href:"/jobs",label:"Jobs",Icon:BriefcaseBusiness},{href:"/network/messages",label:"Messages",Icon:MessagesSquare}].map(({href,label,Icon})=><Link key={href} href={href} aria-label={label} aria-current={navIsActive(pathname,href)?"page":undefined}><Icon size={23} strokeWidth={1.8}/></Link>)}</nav>}
-      {!privateWorkspace && <SiteFooter />}
+      {!privateWorkspace && !publicMarketingHome && <SiteFooter />}
       <div className="toast" role="status" aria-live="polite">
         {notice && (
           <>

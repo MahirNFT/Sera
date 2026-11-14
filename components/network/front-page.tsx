@@ -1,251 +1,527 @@
+"use client";
+
+import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  BriefcaseBusiness,
-  Layers3,
-  MoveUpRight,
-  PenLine,
-  Quote,
-  Search,
-  Sparkles,
-  UsersRound,
-  Check,
-  ChevronRight,
-} from "lucide-react";
-import { NextOnSera } from "./shared";
-import { ThemeToggle } from "./theme-toggle";
-export function NetworkFrontPage() {
+import { useRouter } from "next/navigation";
+import { Moon, Sun } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { useSera } from "@/components/store";
+
+type MarketingLocale = "en" | "am" | "om";
+type Feature = { number: string; label: string; title: string; body: string };
+type JourneyStep = { number: string; title: string; body: string };
+type MarketingCopy = {
+  primaryNavigation: string;
+  languageLabel: string;
+  navPlatform: string;
+  navOpportunities: string;
+  navTeams: string;
+  navAbout: string;
+  signIn: string;
+  createAccount: string;
+  switchToDark: string;
+  switchToLight: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroAccent: string;
+  heroBody: string;
+  primaryCta: string;
+  secondaryCta: string;
+  memberNote: string;
+  asideEyebrow: string;
+  asideTitle: string;
+  asideBody: string;
+  principles: string[];
+  sectionEyebrow: string;
+  sectionTitle: string;
+  sectionBody: string;
+  features: Feature[];
+  journeyEyebrow: string;
+  journeyTitle: string;
+  journeyBody: string;
+  steps: JourneyStep[];
+  teamsEyebrow: string;
+  teamsTitle: string;
+  teamsBody: string;
+  teamsCta: string;
+  footerBody: string;
+  footerExplore: string;
+  footerAbout: string;
+  footerTeams: string;
+  footerPrivacy: string;
+  footerTerms: string;
+  footerLanguages: string;
+  footerTagline: string;
+};
+
+const copy: Record<MarketingLocale, MarketingCopy> = {
+  en: {
+    primaryNavigation: "Primary navigation",
+    languageLabel: "Choose language",
+    navPlatform: "Platform",
+    navOpportunities: "Opportunities",
+    navTeams: "For teams",
+    navAbout: "About Sera",
+    signIn: "Sign in",
+    createAccount: "Create account",
+    switchToDark: "Dark mode",
+    switchToLight: "Light mode",
+    heroEyebrow: "YOUR WORK · YOUR PEOPLE · YOUR NEXT CHAPTER",
+    heroTitle: "A career is more than",
+    heroAccent: "a title.",
+    heroBody:
+      "Sera brings your professional story, ideas, projects, people and opportunities into one place—so your next step can start with what makes you, you.",
+    primaryCta: "Create your account",
+    secondaryCta: "Explore opportunities",
+    memberNote:
+      "Messages, calls and member tools are part of the signed-in Sera experience.",
+    asideEyebrow: "A PROFESSIONAL NETWORK FOR THE FULL STORY",
+    asideTitle: "Connect. Create. Grow.",
+    asideBody:
+      "Be known for the work you do, the ideas you share and the person behind them.",
+    principles: ["Professional identity", "Ideas & projects", "People & opportunities", "Member conversations"],
+    sectionEyebrow: "01 / WHAT YOU CAN DO",
+    sectionTitle: "Every part of your professional life belongs here.",
+    sectionBody:
+      "Build a clear identity, share what you know and find people and opportunities that help you move forward.",
+    features: [
+      {
+        number: "01",
+        label: "YOUR STORY",
+        title: "A professional identity that grows with you.",
+        body: "Bring your experience, skills, education, CV and selected work into one profile.",
+      },
+      {
+        number: "02",
+        label: "YOUR IDEAS",
+        title: "Make room for the work behind the title.",
+        body: "Share ideas, projects, images, quotes and knowledge with your professional community.",
+      },
+      {
+        number: "03",
+        label: "YOUR NEXT MOVE",
+        title: "Find people and possibilities worth exploring.",
+        body: "Discover professionals, projects and employer-posted opportunities in one connected network.",
+      },
+      {
+        number: "04",
+        label: "MEMBER FEATURE",
+        title: "Take a connection into conversation.",
+        body: "Signed-in members can continue with direct messages, file sharing and in-app calls.",
+      },
+    ],
+    journeyEyebrow: "02 / HOW IT COMES TOGETHER",
+    journeyTitle: "Your next chapter is yours to shape.",
+    journeyBody:
+      "Start with your story. Let the right people, ideas and opportunities meet you there.",
+    steps: [
+      {
+        number: "01",
+        title: "Build your profile",
+        body: "Make your experience and strengths easy to understand.",
+      },
+      {
+        number: "02",
+        title: "Share what you know",
+        body: "Publish the ideas and work you want people to see.",
+      },
+      {
+        number: "03",
+        title: "Discover what fits",
+        body: "Explore people, projects and open opportunities.",
+      },
+      {
+        number: "04",
+        title: "Keep the connection moving",
+        body: "Continue with member messaging and calling features.",
+      },
+    ],
+    teamsEyebrow: "FOR EMPLOYERS AND TEAMS",
+    teamsTitle: "Bring good people and meaningful work together.",
+    teamsBody:
+      "Introduce opportunities, connect with professionals and continue hiring conversations from your Sera account.",
+    teamsCta: "Explore Sera for teams",
+    footerBody:
+      "A place for professional stories, ideas, projects, connections and opportunity.",
+    footerExplore: "Find opportunities",
+    footerAbout: "About Sera",
+    footerTeams: "For teams",
+    footerPrivacy: "Privacy",
+    footerTerms: "Terms",
+    footerLanguages: "English · አማርኛ · Afaan Oromoo",
+    footerTagline: "Connect. Create. Grow.",
+  },
+  am: {
+    primaryNavigation: "ዋና ማውጫ",
+    languageLabel: "ቋንቋ ይምረጡ",
+    navPlatform: "መድረኩ",
+    navOpportunities: "ዕድሎች",
+    navTeams: "ለቡድኖች",
+    navAbout: "ስለ Sera",
+    signIn: "ግባ",
+    createAccount: "መለያ ፍጠር",
+    switchToDark: "የጨለማ ገጽታ",
+    switchToLight: "የብርሃን ገጽታ",
+    heroEyebrow: "ሥራዎ · ሰዎችዎ · ቀጣዩ ምዕራፍዎ",
+    heroTitle: "ሙያዎ ከሥራ መደብ",
+    heroAccent: "በላይ ነው።",
+    heroBody:
+      "Sera የሙያ ታሪክዎን፣ ሃሳቦችዎን፣ ፕሮጀክቶችዎን፣ ሰዎችን እና ዕድሎችን በአንድ ቦታ ያገናኛል፤ ቀጣዩ እርምጃዎ ልዩ የሚያደርግዎትን ነገር እንዲጀምር።",
+    primaryCta: "መለያ ይፍጠሩ",
+    secondaryCta: "ዕድሎችን ያስሱ",
+    memberNote: "መልዕክቶች፣ ጥሪዎች እና የአባል መሳሪያዎች ከገቡ በኋላ ይገኛሉ።",
+    asideEyebrow: "ሙያዊ ታሪክዎን ሙሉ በሙሉ የሚያቀርብ መድረክ",
+    asideTitle: "ይገናኙ። ይፍጠሩ። ያድጉ።",
+    asideBody: "በሚሠሩት ሥራ፣ በሚያጋሩት ሃሳብ እና ከእነሱ ጀርባ ባለው ሰው ይታወቁ።",
+    principles: ["ሙያዊ መገለጫ", "ሃሳቦችና ፕሮጀክቶች", "ሰዎችና ዕድሎች", "የአባላት ውይይት"],
+    sectionEyebrow: "01 / በSera ምን ያደርጋሉ",
+    sectionTitle: "የሙያ ሕይወትዎ ሁሉም ክፍሎች እዚህ ይገናኛሉ።",
+    sectionBody: "ሙያዊ መለያዎን ይገንቡ፣ የሚያውቁትን ያጋሩ፣ ወደፊት እንዲራመዱ የሚረዱ ሰዎችንና ዕድሎችን ያግኙ።",
+    features: [
+      {
+        number: "01",
+        label: "የሙያ ታሪክዎ",
+        title: "ከእርስዎ ጋር የሚያድግ ሙያዊ መገለጫ።",
+        body: "ልምድዎን፣ ችሎታዎን፣ ትምህርትዎን፣ CVዎን እና ሥራዎን በአንድ መገለጫ ያቅርቡ።",
+      },
+      {
+        number: "02",
+        label: "ሃሳቦችዎ",
+        title: "ከሥራ መደብዎ በላይ ያለውን ያሳዩ።",
+        body: "ሃሳቦችን፣ ፕሮጀክቶችን፣ ምስሎችን፣ ጥቅሶችን እና እውቀትን ከሙያዊ ማህበረሰብዎ ጋር ያጋሩ።",
+      },
+      {
+        number: "03",
+        label: "ቀጣዩ እርምጃዎ",
+        title: "ሊያስሱ የሚገቡ ሰዎችንና ዕድሎችን ያግኙ።",
+        body: "ባለሙያዎችን፣ ፕሮጀክቶችን እና በቀጣሪዎች የተለጠፉ የሥራ ዕድሎችን በአንድ መድረክ ያግኙ።",
+      },
+      {
+        number: "04",
+        label: "ለገቡ አባላት",
+        title: "ግንኙነትን ወደ ውይይት ያሳድጉ።",
+        body: "የገቡ አባላት በቀጥታ መልዕክት፣ በፋይል ማጋራት እና በውስጥ ጥሪ መቀጠል ይችላሉ።",
+      },
+    ],
+    journeyEyebrow: "02 / እንዴት እንደሚገናኙ",
+    journeyTitle: "ቀጣዩ ምዕራፍዎን እርስዎ ይቅረጹ።",
+    journeyBody: "በሙያ ታሪክዎ ይጀምሩ። ተስማሚ ሰዎች፣ ሃሳቦች እና ዕድሎች እዚያ ይገናኙዎት።",
+    steps: [
+      { number: "01", title: "መገለጫዎን ይገንቡ", body: "ልምድዎንና ብቃትዎን በግልጽ ያቅርቡ።" },
+      { number: "02", title: "የሚያውቁትን ያጋሩ", body: "ሰዎች እንዲያዩት የሚፈልጉትን ሃሳብና ሥራ ያትሙ።" },
+      { number: "03", title: "የሚስማማውን ያግኙ", body: "ሰዎችን፣ ፕሮጀክቶችን እና ክፍት ዕድሎችን ያስሱ።" },
+      { number: "04", title: "ግንኙነትን ይቀጥሉ", body: "በአባላት መልዕክት እና ጥሪ ባህሪያት ይቀጥሉ።" },
+    ],
+    teamsEyebrow: "ለቀጣሪዎችና ቡድኖች",
+    teamsTitle: "ተስማሚ ሰዎችን ከትርጉም ያለው ሥራ ጋር ያገናኙ።",
+    teamsBody: "ዕድሎችን ያቅርቡ፣ ከባለሙያዎች ጋር ይገናኙ እና የቅጥር ውይይቶችዎን በSera መለያዎ ይቀጥሉ።",
+    teamsCta: "Seraን ለቡድኖች ያስሱ",
+    footerBody: "የሙያ ታሪኮች፣ ሃሳቦች፣ ፕሮጀክቶች፣ ግንኙነቶች እና ዕድሎች የሚገናኙበት ቦታ።",
+    footerExplore: "ዕድሎችን ያግኙ",
+    footerAbout: "ስለ Sera",
+    footerTeams: "ለቡድኖች",
+    footerPrivacy: "ግላዊነት",
+    footerTerms: "ውሎች",
+    footerLanguages: "English · አማርኛ · Afaan Oromoo",
+    footerTagline: "ይገናኙ። ይፍጠሩ። ያድጉ።",
+  },
+  om: {
+    primaryNavigation: "Baafata ijoo",
+    languageLabel: "Afaan filadhu",
+    navPlatform: "Sera irratti",
+    navOpportunities: "Carraawwan",
+    navTeams: "Gareewwaniif",
+    navAbout: "Waa'ee Sera",
+    signIn: "Seeni",
+    createAccount: "Herrega bani",
+    switchToDark: "Haala dukkanaa",
+    switchToLight: "Haala ifaa",
+    heroEyebrow: "HOJII KEE · NAMOOTA KEE · CARAA ITTI AANU",
+    heroTitle: "Ogummaan kee maqaa hojii",
+    heroAccent: "tokkoo caala.",
+    heroBody:
+      "Sera seenaa hojii kee, yaadota, pirojektoota, namoota fi carraawwan bakka tokkotti walitti fida; tarkaanfiin itti aanu wanta addaa si taasisu irraa akka jalqabuuf.",
+    primaryCta: "Herrega kee bani",
+    secondaryCta: "Carraawwan sakatta'i",
+    memberNote: "Ergaawwan, bilbiloonni fi meeshaaleen miseensotaa Sera seenuun argamu.",
+    asideEyebrow: "WALITTI DHUFEENYA OGGUMMAA SEENAA GUUTUU KEETIIF",
+    asideTitle: "Wal qunnamaa. Uumaa. Guddadhaa.",
+    asideBody: "Hojiin ati hojjettu, yaadni ati qooddu fi namni isaan duuba jiru si haa beeksisu.",
+    principles: ["Eenyummaa ogummaa", "Yaadotaa fi pirojektoota", "Namootaa fi carraawwan", "Haasawa miseensotaa"],
+    sectionEyebrow: "01 / SERA IRRATTI MAAL GOCHUU DANDEESSA",
+    sectionTitle: "Kutaan jireenya hojii kee hundi bakka tokkotti walitti dhufa.",
+    sectionBody: "Eenyummaa hojii kee ijaari, waan beektu qoodi, namootaa fi carraawwan gara fuulduraatti si geessan argadhu.",
+    features: [
+      {
+        number: "01",
+        label: "SEENAA KEE",
+        title: "Eenyummaa hojii si waliin guddatu.",
+        body: "Muuxannoo, dandeettii, barnoota, CV fi hojii filattee piroofaayilii tokko keessatti qindeessi.",
+      },
+      {
+        number: "02",
+        label: "YAADOTA KEE",
+        title: "Waan maqaa hojii kee duuba jiru agarsiisi.",
+        body: "Yaadota, pirojektoota, suuraalee, caqasoota fi beekumsa hawaasa ogummaa keetiif qoodi.",
+      },
+      {
+        number: "03",
+        label: "TARKAANFII ITTI AANU",
+        title: "Namootaa fi carraawwan sakatta'uun siif malu argadhu.",
+        body: "Ogeessota, pirojektoota fi carraawwan hojii dhaabbileen maxxansan bakka tokkotti sakatta'i.",
+      },
+      {
+        number: "04",
+        label: "MISEENSOTA SEENANIIF",
+        title: "Walitti dhufeenya gara haasa'atti geessi.",
+        body: "Miseensonni seenan ergaa dhuunfaa, faayila qooduu fi bilbila appii keessatti itti fufuu danda'u.",
+      },
+    ],
+    journeyEyebrow: "02 / AKKAMITTI WALITTI DHUFA",
+    journeyTitle: "Tarkaanfii itti aanu kee ofii keetiin qopheessi.",
+    journeyBody: "Seenaa hojii keetiin jalqabi. Namoonni, yaadotni fi carraawwan sirrii achitti si haa qunnaman.",
+    steps: [
+      { number: "01", title: "Piroofaayilii kee ijaari", body: "Muuxannoo fi ciminoota kee ifa godhi." },
+      { number: "02", title: "Waan beektu qoodi", body: "Yaadotaa fi hojii namoonni akka argan barbaaddu maxxansi." },
+      { number: "03", title: "Waan siif malu argadhu", body: "Namoota, pirojektoota fi carraawwan banaa sakatta'i." },
+      { number: "04", title: "Walitti dhufeenya itti fufi", body: "Ergaa fi bilbila miseensotaaf qophaa'een itti fufi." },
+    ],
+    teamsEyebrow: "QACARTOOTAA FI GAREEWWANIIF",
+    teamsTitle: "Namoota gaarii hojii hiika qabu waliin wal qunnamsiisi.",
+    teamsBody: "Carraawwan beeksisi, ogeessota qunnami, haasawa qacarrii herrega Sera keetiin itti fufi.",
+    teamsCta: "Sera gareewwaniif sakatta'i",
+    footerBody: "Seenaawwan hojii, yaadota, pirojektoota, walitti dhufeenyaa fi carraawwan bakka itti walitti dhufan.",
+    footerExplore: "Carraawwan argadhu",
+    footerAbout: "Waa'ee Sera",
+    footerTeams: "Gareewwaniif",
+    footerPrivacy: "Iccitii dhuunfaa",
+    footerTerms: "Haala itti fayyadamaa",
+    footerLanguages: "English · አማርኛ · Afaan Oromoo",
+    footerTagline: "Wal qunnamaa. Uumaa. Guddadhaa.",
+  },
+};
+
+function subscribeTheme(callback: () => void) {
+  window.addEventListener("sera:theme", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("sera:theme", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+function themeSnapshot() {
+  return document.documentElement.dataset.seraTheme === "dark" ? "dark" : "light";
+}
+
+function MarketingThemeToggle({ text }: { text: MarketingCopy }) {
+  const theme = useSyncExternalStore(subscribeTheme, themeSnapshot, () => "light");
   return (
-    <div className="sera-network network-public">
-      <div className="network-public-top">
-        <nav aria-label="Explore Sera">
-          <Link href="/discover">Discover</Link>
-          <Link href="/jobs">Opportunities</Link>
-          <Link href="#next-on-sera">What’s next</Link>
-        </nav>
-        <div>
-          <ThemeToggle />
-          <Link href="/sign-in" className="network-signin">
-            Sign in <ArrowUpRight size={15} />
-          </Link>
-        </div>
-      </div>
-      <section className="network-public-hero">
-        <div className="network-hero-copy">
-          <h1>
-            Your work.
-            <br />
-            Your people.
-            <br />
-            <span>Your next chapter.</span>
-          </h1>
-          <p className="network-hero-description">
-            A home for your ideas, your talent and what comes next. Share what
-            you’re building. Discover people worth knowing. Find work that moves
-            you forward.
-          </p>
-          <div className="network-hero-actions">
-            <Link href="/sign-up" className="network-button">
-              Find your place <ArrowUpRight size={18} />
+    <button
+      type="button"
+      className="sm-theme-toggle"
+      aria-label={theme === "light" ? text.switchToDark : text.switchToLight}
+      onClick={() => {
+        const next = theme === "light" ? "dark" : "light";
+        document.documentElement.dataset.seraTheme = next;
+        try {
+          localStorage.setItem("sera-theme", next);
+        } catch {
+          // The current page still switches when storage is blocked.
+        }
+        window.dispatchEvent(new Event("sera:theme"));
+      }}
+    >
+      {theme === "light" ? <Moon size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />}
+      <span>{theme === "light" ? text.switchToDark : text.switchToLight}</span>
+    </button>
+  );
+}
+
+function BrandLockup() {
+  return (
+    <Link href="/" className="sm-brand" aria-label="Sera home">
+      <Image
+        src="/sera-signature/primary-light.svg"
+        alt="Sera"
+        width={178}
+        height={54}
+        className="sm-brand-light"
+      />
+      <Image
+        src="/sera-signature/primary-dark.svg"
+        alt=""
+        aria-hidden="true"
+        width={178}
+        height={54}
+        className="sm-brand-dark"
+      />
+    </Link>
+  );
+}
+
+export function NetworkFrontPage({ locale = "en" }: { locale?: MarketingLocale }) {
+  const text = copy[locale];
+  const router = useRouter();
+  const { setLang } = useSera();
+  return (
+    <div className="sera-marketing-page" lang={locale}>
+      <header className="sm-header">
+        <div className="sm-header-inner">
+          <BrandLockup />
+          <nav className="sm-primary-nav" aria-label={text.primaryNavigation}>
+            <Link href="#platform">{text.navPlatform}</Link>
+            <Link href="/jobs">{text.navOpportunities}</Link>
+            <Link href="#teams">{text.navTeams}</Link>
+            <Link href="/about">{text.navAbout}</Link>
+          </nav>
+          <div className="sm-header-actions">
+            <label className="sr-only" htmlFor="sera-marketing-language">
+              {text.languageLabel}
+            </label>
+            <select
+              id="sera-marketing-language"
+              className="sm-language-select"
+              value={locale}
+              onChange={(event) => {
+                const next = event.target.value as MarketingLocale;
+                setLang(next);
+                router.push(next === "en" ? "/" : "/" + next);
+              }}
+            >
+              <option value="en">English</option>
+              <option value="am">አማርኛ</option>
+              <option value="om">Afaan Oromoo</option>
+            </select>
+            <MarketingThemeToggle text={text} />
+            <Link href="/sign-in" className="sm-sign-in">
+              {text.signIn}
             </Link>
-            <Link href="/feed" className="network-text-link">
-              Explore the community <ArrowRight size={16} />
+            <Link href="/sign-up" className="sm-button sm-button-small">
+              {text.createAccount}
             </Link>
           </div>
-          <div className="network-hero-note">
-            <span>
-              <Check size={14} /> Your professional story
-            </span>
-            <span>
-              <Check size={14} /> Work worth discovering
-            </span>
-          </div>
         </div>
-        <div
-          className="network-hero-stage"
-          aria-label="Illustrative preview of sharing your work"
-        >
-          <div className="network-stage-grid" aria-hidden="true" />
-          <div className="network-stage-label">
-            <span className="network-live-dot" /> A LITTLE LOOK INSIDE{" "}
-            <span>Illustrative preview</span>
+      </header>
+
+      <main id="main-content" className="sm-content" tabIndex={-1}>
+        <section className="sm-hero" aria-labelledby="sm-hero-title">
+          <div className="sm-hero-copy">
+            <p className="sm-eyebrow"><span />{text.heroEyebrow}</p>
+            <h1 id="sm-hero-title">
+              {text.heroTitle} <span>{text.heroAccent}</span>
+            </h1>
+            <p className="sm-hero-description">{text.heroBody}</p>
+            <div className="sm-hero-actions">
+              <Link href="/sign-up" className="sm-button">
+                {text.primaryCta}<span aria-hidden="true">↗</span>
+              </Link>
+              <Link href="/jobs" className="sm-link-action">
+                {text.secondaryCta}<span aria-hidden="true">→</span>
+              </Link>
+            </div>
+            <p className="sm-member-note">{text.memberNote}</p>
           </div>
-          <article className="network-feature-story">
-            <header>
-              <span className="network-example-avatar">
-                <Layers3 size={21} />
-              </span>
-              <div>
-                <strong>Your next great project</strong>
-                <span>Created by you. Shared with your community.</span>
-              </div>
-              <MoveUpRight size={18} />
-            </header>
-            <div className="network-artwork" aria-hidden="true">
-              <span className="network-artwork-caption">
-                IDEAS
-                <br />
-                IN MOTION.
-              </span>
-              <div className="network-orbit one" />
-              <div className="network-orbit two" />
-              <div className="network-orbit three" />
-              <span className="network-artwork-number">
-                01 / THE POSSIBILITIES
-              </span>
-              <span className="network-artwork-mark">S.</span>
-            </div>
-            <div className="network-story-bottom">
-              <span className="network-tag">PROJECT SPOTLIGHT</span>
-              <h2>Make room for your best work.</h2>
-              <p>
-                Show the thinking, craft and purpose behind what you create.
-              </p>
-              <div className="network-mini-tags">
-                <span>Design</span>
-                <span>Technology</span>
-                <span>Possibility</span>
-              </div>
-            </div>
-          </article>
-          <div className="network-floating-note">
-            <Quote size={19} />
-            <p>
-              Great things start
-              <br />
-              with a conversation.
-            </p>
-            <span>A perspective worth sharing</span>
-          </div>
-          <div className="network-floating-skill">
-            <Sparkles size={17} />
-            <span>
-              There’s more to you
-              <br />
-              <strong>than a job title.</strong>
-            </span>
-          </div>
-        </div>
-      </section>
-      <section className="network-explore-strip">
-        <div>
-          <h2>What’s your next move?</h2>
-        </div>
-        <form action="/jobs" role="search">
-          <Search size={20} aria-hidden="true" />
-          <label className="sr-only" htmlFor="front-job-search">
-            Search job titles
-          </label>
-          <input
-            id="front-job-search"
-            name="q"
-            placeholder="Find a role that feels like you"
-            maxLength={80}
-          />
-          <button type="submit">
-            Find opportunities <ArrowRight size={16} />
-          </button>
-        </form>
-      </section>
-      <section className="network-pathways" aria-label="Your place on Sera">
-        {[
-          {
-            n: "01",
-            Icon: PenLine,
-            title: "A voice. A point of view.",
-            body: "Share ideas, insights and milestones. Give your perspective a place to grow.",
-            href: "/feed",
-            cta: "Share your story",
-          },
-          {
-            n: "02",
-            Icon: UsersRound,
-            title: "Find your kind of people.",
-            body: "Discover the professionals behind the projects, skills and ideas that interest you.",
-            href: "/discover",
-            cta: "Meet the community",
-          },
-          {
-            n: "03",
-            Icon: BriefcaseBusiness,
-            title: "The next door is open.",
-            body: "Explore employer-posted opportunities and introduce yourself through your professional profile.",
-            href: "/jobs",
-            cta: "Explore opportunities",
-          },
-        ].map(({ n, Icon, title, body, href, cta }) => (
-          <Link key={n} href={href} className="network-pathway">
-            <div>
-              <span>{n}</span>
-              <Icon size={23} />
-            </div>
-            <h2>{title}</h2>
-            <p>{body}</p>
-            <span className="network-pathway-link">
-              {cta}
-              <ArrowUpRight size={17} />
-            </span>
-          </Link>
-        ))}
-      </section>
-      <section className="network-identity">
-        <div className="network-identity-art">
-          <div className="network-profile-example">
-            <span className="network-profile-example-avatar">
-              You<span>✦</span>
-            </span>
-            <div>
-              <strong>Your name belongs here.</strong>
-              <p>Your craft. Your experience. Your ambition.</p>
-            </div>
-            <div className="network-profile-example-lines">
-              <span>What you know</span>
-              <span>What you’ve built</span>
-              <span>Where you’re going</span>
-            </div>
-          </div>
-          <span className="network-identity-caption">
-            A résumé tells part of the story. You bring the rest.
-          </span>
-        </div>
-        <div>
-          <h2>
-            More than
-            <br />a list of skills.
-          </h2>
-          <p>
-            Bring your experience, education and creative work into one
-            professional identity. Keep your profile current, manage your CV and
-            let your published work speak for itself.
+          <aside className="sm-hero-aside" aria-label={text.asideEyebrow}>
+            <p className="sm-aside-eyebrow">{text.asideEyebrow}</p>
+            <h2>{text.asideTitle}</h2>
+            <p className="sm-aside-body">{text.asideBody}</p>
+            <div className="sm-aside-rule" aria-hidden="true"><span /></div>
+            <p className="sm-aside-tagline">{text.footerTagline}</p>
+          </aside>
+          <p className="sm-hero-index">
+            <span>01</span><span className="sm-index-line" />
+            {locale === "am"
+              ? "SERA · ሙያዊ መድረክ"
+              : locale === "om"
+                ? "SERA · WALITTI DHUFEENYA OGGUMMAA"
+                : "SERA · PROFESSIONAL NETWORK"}
           </p>
-          <Link href="/sign-up" className="network-text-link">
-            Build your professional story <ChevronRight size={17} />
-          </Link>
-          <div className="network-identity-features">
-            <span>
-              <Check size={15} /> Profile & professional experience
-            </span>
-            <span>
-              <Check size={15} /> Projects, talents & achievements
-            </span>
-            <span>
-              <Check size={15} /> CV upload with a Sera branded copy
-            </span>
-          </div>
+        </section>
+
+        <div className="sm-principles" aria-label={text.asideTitle}>
+          {text.principles.map((principle) => <span key={principle}>{principle}</span>)}
         </div>
-      </section>
-      <NextOnSera />
-      <section className="network-final-cta">
-        <h2>Bring what makes you, you.</h2>
-        <p>Your ideas deserve a home. Your work deserves to be seen.</p>
-        <Link href="/sign-up" className="network-button">
-          Join Sera <ArrowUpRight size={18} />
-        </Link>
-        <Link href="/employer" className="network-text-link">
-          Here to hire? Meet your next team. <ArrowRight size={16} />
-        </Link>
-      </section>
+
+        <section className="sm-section sm-capabilities" id="platform" aria-labelledby="sm-capabilities-title">
+          <div className="sm-section-heading">
+            <div>
+              <p className="sm-section-eyebrow">{text.sectionEyebrow}</p>
+              <h2 id="sm-capabilities-title">{text.sectionTitle}</h2>
+            </div>
+            <p>{text.sectionBody}</p>
+          </div>
+          <div className="sm-feature-grid">
+            {text.features.map((feature) => (
+              <article className="sm-feature" key={feature.number}>
+                <div className="sm-feature-top">
+                  <span>{feature.number}</span>
+                  <span className={feature.number === "04" ? "sm-feature-label sm-feature-member" : "sm-feature-label"}>
+                    {feature.label}
+                  </span>
+                </div>
+                <h3>{feature.title}</h3>
+                <p>{feature.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="sm-journey" aria-labelledby="sm-journey-title">
+          <div className="sm-journey-heading">
+            <p className="sm-section-eyebrow">{text.journeyEyebrow}</p>
+            <h2 id="sm-journey-title">{text.journeyTitle}</h2>
+            <p>{text.journeyBody}</p>
+          </div>
+          <ol className="sm-steps">
+            {text.steps.map((step) => (
+              <li key={step.number}>
+                <span className="sm-step-number">{step.number}</span>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="sm-teams" id="teams" aria-labelledby="sm-teams-title">
+          <div>
+            <p className="sm-section-eyebrow">{text.teamsEyebrow}</p>
+            <h2 id="sm-teams-title">{text.teamsTitle}</h2>
+            <p className="sm-teams-body">{text.teamsBody}</p>
+          </div>
+          <Link href="/employer" className="sm-button sm-button-outline">
+            {text.teamsCta}<span aria-hidden="true">↗</span>
+          </Link>
+        </section>
+      </main>
+
+      <footer className="sm-footer">
+        <div className="sm-footer-inner">
+          <div className="sm-footer-brand">
+            <BrandLockup />
+            <p>{text.footerBody}</p>
+            <span className="sm-footer-tagline">{text.footerTagline}</span>
+          </div>
+          <nav className="sm-footer-nav" aria-label={text.primaryNavigation}>
+            <h2>{text.navPlatform}</h2>
+            <Link href="/jobs">{text.footerExplore}</Link>
+            <Link href="/employer">{text.footerTeams}</Link>
+            <Link href="/about">{text.footerAbout}</Link>
+          </nav>
+          <nav className="sm-footer-nav" aria-label={text.footerAbout}>
+            <h2>{text.navAbout}</h2>
+            <Link href="/privacy">{text.footerPrivacy}</Link>
+            <Link href="/terms">{text.footerTerms}</Link>
+            <Link href="/sign-in">{text.signIn}</Link>
+          </nav>
+        </div>
+        <div className="sm-footer-bottom">
+          <span>© Sera</span>
+          <span>{text.footerLanguages}</span>
+          <span>{text.footerTagline}</span>
+        </div>
+      </footer>
     </div>
   );
 }

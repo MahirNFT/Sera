@@ -22,16 +22,17 @@ import "./identity-verification.css";
 import "./sera-messaging-excellence.css";
 import "./sera-messaging-surfaces.css";
 import "./sera-visual-system.css";
+import "./marketing.css";
 export const metadata: Metadata = {
   ...pageMetadata(
     "/",
-    "Your Work, Your People, Your Next Chapter",
-    "Share your ideas, showcase your work and discover professional opportunities with Sera.",
+    "A Place for All You Bring to Work",
+    "Build your professional identity, share ideas and projects, discover people and explore career opportunities with Sera.",
     false,
   ),
   metadataBase: new URL(siteOrigin),
   title: {
-    default: "Sera — Your Work, Your People, Your Next Chapter",
+    default: "Sera — A Place for All You Bring to Work",
     template: "%s | Sera",
   },
   applicationName: "Sera",
@@ -46,7 +47,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [{media:"(prefers-color-scheme: light)",color:"#F6FAF9"},{media:"(prefers-color-scheme: dark)",color:"#0D171A"}],
+  themeColor: [{media:"(prefers-color-scheme: light)",color:"#F3F6F5"},{media:"(prefers-color-scheme: dark)",color:"#0D171A"}],
 };
 export default async function RootLayout({
   children,
