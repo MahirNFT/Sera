@@ -54,10 +54,10 @@ export function Shell({
   verified?: boolean;
   profileName?:string;profilePhoto?:string|null;profileId?:string;profileHeadline?:string;identityVerified?:boolean;
 }) {
-  const { lang, t, state, setState, notice, storageError } = useSera();
+  const { lang, locale, t, state, setState, notice, storageError } = useSera();
   const pathname = usePathname();
   const authPage = pathname === "/sign-in" || pathname === "/sign-up";
-  const backToWebsite = lang === "am" ? "ወደ ድረ ገጽ ተመለስ" : lang === "om" ? "Gara marsariitiitti deebi'i" : "Back to website";
+  const backToWebsite = locale === "am" ? "ወደ ድረ ገጽ ተመለስ" : locale === "om" ? "Gara marsariitiitti deebi'i" : "Back to website";
   const privateWorkspace =
     authenticated &&
     [
@@ -150,7 +150,7 @@ export function Shell({
         {t("skipContent")}
       </a>
       {authPage ? (
-        <header className="site-header sera-app-header sera-auth-header" lang={lang} dir="ltr" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)",gap:8}}>
+        <header className="site-header sera-app-header sera-auth-header" lang={locale} dir="ltr" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)",gap:8}}>
           <Link href="/" className="sera-auth-back" style={{display:"inline-flex",alignItems:"center",justifySelf:"start",gap:6,minHeight:44,maxWidth:"100%",color:"var(--sera-accent)",fontSize:12,fontWeight:700,lineHeight:1.25,textDecoration:"none"}}>
             <ArrowLeft size={18} aria-hidden="true" style={{flexShrink:0}}/>
             <span>{backToWebsite}</span>
