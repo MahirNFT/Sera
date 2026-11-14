@@ -1,0 +1,10 @@
+<resources>
+    <string name="sera_settings_account">Herrega fi qabiyyee</string>
+    <string name="sera_settings_storage">Kuusaa fi raawwii</string>
+    <string name="sera_settings_device">Meeshaa fi hayyamoota</string>
+    <string name="sera_settings_tagline">Muuxannoo Sera kee bulchi</string>
+    <string name="sera_settings_search">Qindaa\'ina barbaadi</string>
+    <string name="sera_settings_empty">Qindaa\'inni walsimu hin jiru</string>
+    <string name="sera_settings_permissions">Hayyama kaameraa, maayikiroofonii, beeksisaa fi kanneen biroo qindaa\'ina Android keessatti bulchi.</string>
+    <string name="sera_settings_open">Qindaa\'ina appii Android bani</string>
+</resources>
