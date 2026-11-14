@@ -108,15 +108,21 @@ export function Shell({
     if (!feedAutoHideEnabled(pathname, authenticated, open||profileOpen)) return;
 
     let chrome = {anchor:Math.max(0,window.scrollY),hidden:false};
+    let frame: number | null = null;
     function onScroll() {
-      // Clamp elastic overscroll before deciding which way the reader is moving.
-      const next=nextFeedChrome(chrome,window.scrollY,root.scrollHeight-root.clientHeight);
-      if(next.hidden!==chrome.hidden)root.toggleAttribute("data-nav-hidden",next.hidden);
-      chrome=next;
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        // Sample once per frame; keep native scroll and avoid repeated DOM work.
+        const next=nextFeedChrome(chrome,window.scrollY,root.scrollHeight-root.clientHeight);
+        if(next.hidden!==chrome.hidden)root.toggleAttribute("data-nav-hidden",next.hidden);
+        chrome=next;
+      });
     }
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
+      if (frame !== null) window.cancelAnimationFrame(frame);
       delete root.dataset.navHidden;
     };
   }, [pathname, open, profileOpen, authenticated]);
