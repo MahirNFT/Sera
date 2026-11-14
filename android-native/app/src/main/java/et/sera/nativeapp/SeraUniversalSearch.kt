@@ -35,6 +35,20 @@ import java.net.URL
 
 internal data class SearchHit(val id:String,val kind:String,val title:String,val subtitle:String,val body:String="")
 private val searchTabs=listOf("All","People","Jobs","Posts","Projects","Companies","Topics")
+@Composable private fun searchLabel(key:String):String=stringResource(when(key){
+    "All"->R.string.language_all
+    "People"->R.string.search_people
+    "Jobs"->R.string.jobs
+    "Posts"->R.string.search_posts
+    "Projects"->R.string.search_projects
+    "Companies"->R.string.search_companies
+    "Topics"->R.string.search_topics
+    "Full-time"->R.string.search_full_time
+    "Part-time"->R.string.search_part_time
+    "Contract"->R.string.search_contract
+    "Internship"->R.string.search_internship
+    else->R.string.search_any_work
+})
 private fun cleanSearch(s:String)=s.take(80).replace(Regex("[^\\p{L}\\p{N}\\s-]")," ").replace(Regex("\\s+")," ").trim()
 internal fun searchRows(token:String,table:String,params:Map<String,String>):JSONArray {
     val query=params.entries.joinToString("&"){Uri.encode(it.key)+"="+Uri.encode(it.value)}
@@ -163,25 +177,25 @@ internal fun SearchResultDetail(token:String,userId:String,hit:SearchHit,modifie
         return
     }
     Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        TextButton(onClick=onBack){Text("Back")}
-        if(loading){LinearProgressIndicator(Modifier.fillMaxWidth());Text(if(person)"Loading profile…" else "Loading result…")}
-        else if(detail==null){Text(loadError.ifBlank{if(person)"This profile is not available to you." else "This result is no longer available or could not be loaded."});TextButton(onClick={retry++}){Text("Retry")}}
+        TextButton(onClick=onBack){Text(stringResource(R.string.auth_back))}
+        if(loading){LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(if(person)R.string.search_loading_profile else R.string.search_loading_result))}
+        else if(detail==null){Text(loadError.ifBlank{stringResource(if(person)R.string.search_profile_unavailable else R.string.search_result_unavailable)});TextButton(onClick={retry++}){Text(stringResource(R.string.retry))}}
         else detail?.let{item->
             ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)){
                 Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Text(if(person)"Professional" else "Opportunity",color=MaterialTheme.colorScheme.primary)
+                    Text(stringResource(if(person)R.string.auth_professional else R.string.search_opportunity),color=MaterialTheme.colorScheme.primary)
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){Text(item.title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f,fill=false));if(verified)SeraIdentityBadge()}
                     Text(item.subtitle,style=MaterialTheme.typography.bodyMedium)
                 }
             }
             if(person){
                 SeraTalentActions(token,userId,item.id,onMessage={thread=it})
-                OutlinedButton(onClick={runCatching{linkHandler.openUri("https://sera.hisabtech.com/members/"+Uri.encode(item.id))}},modifier=Modifier.fillMaxWidth()){Text("View full professional profile")}
+                OutlinedButton(onClick={runCatching{linkHandler.openUri("https://sera.hisabtech.com/members/"+Uri.encode(item.id))}},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.search_view_profile))}
             }else{
-                Text("About the role",style=MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.search_about_role),style=MaterialTheme.typography.titleMedium)
                 Text(item.body)
-                Button(onClick={busy=true;error="";scope.launch{val result=withContext(Dispatchers.IO){startCompanyJobChat(token,item.id)};busy=false;if(result.first!=null)thread=result.first else error=result.second}},enabled=!busy&&userId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(if(busy)"Opening conversation…" else "Message company")}
-                OutlinedButton(onClick={runCatching{linkHandler.openUri("https://sera.hisabtech.com/jobs/"+Uri.encode(item.id))}},modifier=Modifier.fillMaxWidth()){Text("View full listing on SERA")}
+                Button(onClick={busy=true;error="";scope.launch{val result=withContext(Dispatchers.IO){startCompanyJobChat(token,item.id)};busy=false;if(result.first!=null)thread=result.first else error=result.second}},enabled=!busy&&userId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(stringResource(if(busy)R.string.search_opening_chat else R.string.search_message_company))}
+                OutlinedButton(onClick={runCatching{linkHandler.openUri("https://sera.hisabtech.com/jobs/"+Uri.encode(item.id))}},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.search_view_listing))}
             }
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
         }
@@ -226,29 +240,29 @@ internal fun SeraUniversalSearch(token:String,userId:String,modifier:Modifier=Mo
     }
     selected?.takeIf{it.kind!="Posts"&&it.kind!="Projects"}?.let{hit->SearchResultDetail(token,userId,hit,modifier){selected=null;retry++};return}
     Column(modifier.fillMaxSize().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Search SERA",fontSize=25.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface);TextButton(onClick={focus.clearFocus();discovery=true}){Text("For you")}}
-        OutlinedTextField(value=query,onValueChange={query=it.take(80)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(18.dp),label={Text("People, jobs, posts, skills…")},leadingIcon={Icon(Icons.Outlined.Search,null)},keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={submit(query)}),trailingIcon={TextButton(onClick={submit(query)}){Text("Go")}}, textStyle = seraInputTextStyle())
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){searchTabs.forEach{k->FilterChip(selected=tab==k,onClick={switchTab(k)},label={Text(k)})}}
-        TextButton(onClick={filters=!filters}){Text(if(filters)"Hide filters" else "Filters")}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(stringResource(R.string.search_title),fontSize=25.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface);TextButton(onClick={focus.clearFocus();discovery=true}){Text(stringResource(R.string.search_for_you))}}
+        OutlinedTextField(value=query,onValueChange={query=it.take(80)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(18.dp),label={Text(stringResource(R.string.search_hint))},leadingIcon={Icon(Icons.Outlined.Search,null)},keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={submit(query)}),trailingIcon={TextButton(onClick={submit(query)}){Text(stringResource(R.string.search_go))}}, textStyle = seraInputTextStyle())
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){searchTabs.forEach{k->FilterChip(selected=tab==k,onClick={switchTab(k)},label={Text(searchLabel(k))})}}
+        TextButton(onClick={filters=!filters}){Text(stringResource(if(filters)R.string.search_hide_filters else R.string.search_filters))}
         if(filters)Column(Modifier.heightIn(max=260.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            if(tab!="Topics")OutlinedTextField(location,{location=it.take(80)},label={Text("Location")},singleLine=true,modifier=Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
-            if(tab in listOf("All","Posts","Projects","Topics"))OutlinedTextField(skill,{skill=it.take(80)},label={Text("Exact skill tag")},singleLine=true,modifier=Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
-            if(tab in listOf("All","Jobs","Companies"))Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("","Full-time","Part-time","Contract","Internship").forEach{v->FilterChip(selected=work==v,onClick={work=v},label={Text(v.ifBlank{"Any work type"})})}}
-            if(tab!="People")Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("","7","30","90").forEach{v->FilterChip(selected=days==v,onClick={days=v},label={Text(if(v.isBlank())"Any time" else "$v days")})}}
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={location="";skill="";work="";days=""}){Text("Clear filters")};Button(onClick={filters=false;focus.clearFocus();retry++}){Text("Done")}}
+            if(tab!="Topics")OutlinedTextField(location,{location=it.take(80)},label={Text(stringResource(R.string.search_location))},singleLine=true,modifier=Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
+            if(tab in listOf("All","Posts","Projects","Topics"))OutlinedTextField(skill,{skill=it.take(80)},label={Text(stringResource(R.string.search_skill))},singleLine=true,modifier=Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
+            if(tab in listOf("All","Jobs","Companies"))Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("","Full-time","Part-time","Contract","Internship").forEach{v->FilterChip(selected=work==v,onClick={work=v},label={Text(searchLabel(v))})}}
+            if(tab!="People")Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("","7","30","90").forEach{v->FilterChip(selected=days==v,onClick={days=v},label={Text(if(v.isBlank())stringResource(R.string.search_any_time) else stringResource(R.string.search_days,v))})}}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={location="";skill="";work="";days=""}){Text(stringResource(R.string.search_clear_filters))};Button(onClick={filters=false;focus.clearFocus();retry++}){Text(stringResource(R.string.search_done))}}
         }
         if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
-        if(error)Row{Text("Some results could not load.",Modifier.weight(1f));TextButton(onClick={retry++}){Text("Retry")}}
+        if(error)Row{Text(stringResource(R.string.search_partial_error),Modifier.weight(1f));TextButton(onClick={retry++}){Text(stringResource(R.string.retry))}}
         LazyColumn(Modifier.weight(1f),state=searchListState,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)){
             if(query.isBlank()&&history.isNotEmpty()) {
-                item{Row{Text("Recent searches",Modifier.weight(1f),fontWeight=FontWeight.Bold);TextButton(onClick={saveHistory(emptyList())}){Text("Clear all")}}}
-                items(history,key={"recent"+it}){term->Row{TextButton(onClick={submit(term)},modifier=Modifier.weight(1f)){Text(term)};TextButton(onClick={saveHistory(history.filterNot{it==term})}){Text("Remove")}}}
+                item{Row{Text(stringResource(R.string.search_recent),Modifier.weight(1f),fontWeight=FontWeight.Bold);TextButton(onClick={saveHistory(emptyList())}){Text(stringResource(R.string.search_clear_all))}}}
+                items(history,key={"recent"+it}){term->Row{TextButton(onClick={submit(term)},modifier=Modifier.weight(1f)){Text(term)};TextButton(onClick={saveHistory(history.filterNot{it==term})}){Text(stringResource(R.string.search_remove))}}}
             }
-            if(!loading&&results.isEmpty()&&(query.length>=2||listOf(location,work,skill,days).any{it.isNotBlank()}))item{Text(if(error)"Try again." else "No matching results.",modifier=Modifier.padding(12.dp))}
+            if(!loading&&results.isEmpty()&&(query.length>=2||listOf(location,work,skill,days).any{it.isNotBlank()}))item{Text(stringResource(if(error)R.string.search_try_again else R.string.search_empty),modifier=Modifier.padding(12.dp))}
             items(results,key={it.kind+it.id}){hit->
                 ElevatedCard(onClick={if(hit.kind=="Topics"){submit(hit.title);switchTab("Posts")}else selected=hit},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){
                     Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        Text(hit.kind,color=MaterialTheme.colorScheme.primary,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                        Text(searchLabel(hit.kind),color=MaterialTheme.colorScheme.primary,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
                         Text(hit.title,fontWeight=FontWeight.Bold,fontSize=17.sp)
                         if(hit.subtitle.isNotBlank())Text(hit.subtitle,fontSize=13.sp)
                         if(hit.body.isNotBlank())Text(hit.body.take(140),maxLines=2,fontSize=13.sp)

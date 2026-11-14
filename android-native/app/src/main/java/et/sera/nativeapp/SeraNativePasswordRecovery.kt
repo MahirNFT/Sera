@@ -15,7 +15,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private fun requestNativePasswordReset(email: String): String {
+private data class RecoveryMessage(val resource:Int,val httpCode:Int?=null)
+private fun requestNativePasswordReset(email: String): RecoveryMessage {
     var connection: HttpURLConnection? = null
     return try {
         connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/auth/v1/recover")
@@ -31,11 +32,11 @@ private fun requestNativePasswordReset(email: String): String {
             it.write(JSONObject().put("email", email.trim()).toString().toByteArray())
         }
         if (connection.responseCode in 200..299)
-            "If this address belongs to a SERA account, a recovery email has been requested. Check your inbox."
+            RecoveryMessage(R.string.auth_recovery_requested)
         else if (connection.responseCode == 429)
-            "Too many requests. Please wait before trying again."
-        else "Could not request a recovery email (HTTP ${connection.responseCode})."
-    } catch (_: Exception) { "Connection failed. Please retry." }
+            RecoveryMessage(R.string.auth_recovery_rate)
+        else RecoveryMessage(R.string.auth_recovery_failed,connection.responseCode)
+    } catch (_: Exception) { RecoveryMessage(R.string.auth_recovery_connection) }
     finally { connection?.disconnect() }
 }
 
@@ -43,7 +44,7 @@ private fun requestNativePasswordReset(email: String): String {
 internal fun SeraNativePasswordRecovery(onBack: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<RecoveryMessage?>(null) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TextButton(onClick = onBack) { Text(stringResource(R.string.auth_back_signin)) }
@@ -59,7 +60,7 @@ internal fun SeraNativePasswordRecovery(onBack: () -> Unit) {
         Button(
             onClick = {
                 busy = true
-                message = ""
+                message = null
                 scope.launch {
                     message = withContext(Dispatchers.IO) { requestNativePasswordReset(email) }
                     busy = false
@@ -68,7 +69,7 @@ internal fun SeraNativePasswordRecovery(onBack: () -> Unit) {
             enabled = !busy && email.contains("@") && email.substringAfter("@").contains("."),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
         ) { Text(stringResource(if(busy)R.string.auth_requesting else R.string.auth_send_recovery)) }
-        if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodyMedium)
+        message?.let { result -> Text(if(result.httpCode==null)stringResource(result.resource) else stringResource(result.resource,result.httpCode), style=MaterialTheme.typography.bodyMedium) }
         Text(stringResource(R.string.auth_recovery_browser),
             style = MaterialTheme.typography.bodySmall)
     }

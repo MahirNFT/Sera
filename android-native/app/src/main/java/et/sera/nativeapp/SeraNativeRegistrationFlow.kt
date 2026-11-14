@@ -32,11 +32,7 @@ private val authGray = Color(0xFF64787B)
 private val nativeLocales = listOf(
     "en" to "English",
     "am" to "አማርኛ",
-    "om" to "Afaan Oromoo",
-    "ti" to "ትግርኛ",
-    "so" to "Soomaali",
-    "aa" to "Qafar af",
-    "ar" to "العربية"
+    "om" to "Afaan Oromoo"
 )
 
 /**
@@ -50,16 +46,18 @@ fun SeraNativeRegistrationFlow(
     onSignIn: (String) -> Unit,
     onAuthenticated: (String, String) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var journey by remember { mutableStateOf("candidate") }
-    var locale by remember { mutableStateOf("en") }
+    var locale by remember { mutableStateOf(SeraLocalePreferences.current(context)) }
     var termsAccepted by remember { mutableStateOf(false) }
     var emailPending by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var validationError by remember { mutableStateOf<Int?>(null) }
     var resendMessage by remember { mutableStateOf("") }
     var resendBusy by remember { mutableStateOf(false) }
     var lastResendAt by remember { mutableLongStateOf(0L) }
@@ -93,7 +91,7 @@ fun SeraNativeRegistrationFlow(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("✓   Registration request received", color = authTeal, fontWeight = FontWeight.Bold)
+                    Text("✓   "+stringResource(R.string.auth_registered), color = authTeal, fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.auth_verify_instructions),
                         color = authInk,
                         style = MaterialTheme.typography.bodyMedium
@@ -111,7 +109,7 @@ fun SeraNativeRegistrationFlow(
                 onClick = {
                     val now = android.os.SystemClock.elapsedRealtime()
                     if (now - lastResendAt < 60_000L && lastResendAt != 0L) {
-                        resendMessage = "A recent request was accepted. Check your inbox before requesting again."
+                        resendMessage = context.seraString(R.string.auth_resend_recent)
                     } else {
                         resendBusy = true
                         resendMessage = ""
@@ -215,18 +213,20 @@ fun SeraNativeRegistrationFlow(
                 Text(stringResource(R.string.auth_terms_agree),
                     style = MaterialTheme.typography.bodySmall, color = authInk)
             }
+            validationError?.let { Text(stringResource(it),color=MaterialTheme.colorScheme.error) }
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
             Button(
                 onClick = {
-                    error = when {
-                        name.trim().length !in 2..100 -> "Enter your full name."
-                        email.trim().length < 5 || !email.contains("@") -> "Enter a valid email address."
-                        password.length !in 12..128 -> "Password must contain 12–128 characters."
-                        password != confirm -> "The passwords do not match."
-                        !termsAccepted -> "Please accept the account terms before continuing."
-                        else -> ""
+                    error = ""
+                    validationError = when {
+                        name.trim().length !in 2..100 -> R.string.auth_error_name
+                        email.trim().length < 5 || !email.contains("@") -> R.string.auth_error_email
+                        password.length !in 12..128 -> R.string.auth_error_password
+                        password != confirm -> R.string.auth_error_confirm
+                        !termsAccepted -> R.string.auth_error_terms
+                        else -> null
                     }
-                    if (error.isEmpty() && !busy) {
+                    if (validationError == null && !busy) {
                         busy = true
                         scope.launch {
                             val response = withContext(Dispatchers.IO) {
