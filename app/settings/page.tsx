@@ -1,3 +1,4 @@
+import { SettingsText } from "@/components/account/settings-text";
 import Link from "next/link";
 import {canReviewIdentity} from "@/lib/identity/access";
 import {PortfolioEditor} from "@/components/account/portfolio-editor";
@@ -41,51 +42,51 @@ export default async function Page({searchParams}:{searchParams:Promise<{edit?:s
           filesUnavailable={filesUnavailable}
         />
       ) : (
-        <p role="alert">Profile unavailable. Please try again later.</p>
+        <p role="alert"><SettingsText id={0}/></p>
       )}
-      <section className="account-security panel"><h2>Identity verification</h2><p>Request a verified professional identity badge.</p><Link className="button secondary" href="/settings/verification">Verify your identity</Link>{canReviewIdentity(user)&&<Link className="button secondary" href="/admin/verification">Review identity requests</Link>}</section><section className="account-security panel"><h2>Content management</h2><p>Manage deleted posts and restore them within 30 days.</p><Link className="button secondary" href="/settings/bin">Open bin</Link></section>
-      <section className="account-security panel"><h2>Messaging control center</h2><p>Manage account-wide message alerts, quiet hours and conversation organization.</p><Link className="button secondary" href="/settings/messaging">Messaging settings</Link></section>
+      <section className="account-security panel"><h2><SettingsText id={1}/></h2><p><SettingsText id={2}/></p><Link className="button secondary" href="/settings/verification"><SettingsText id={3}/></Link>{canReviewIdentity(user)&&<Link className="button secondary" href="/admin/verification"><SettingsText id={4}/></Link>}</section><section className="account-security panel"><h2><SettingsText id={5}/></h2><p><SettingsText id={6}/></p><Link className="button secondary" href="/settings/bin"><SettingsText id={7}/></Link></section>
+      <section className="account-security panel"><h2><SettingsText id={8}/></h2><p><SettingsText id={9}/></p><Link className="button secondary" href="/settings/messaging"><SettingsText id={10}/></Link></section>
       <UsernameEditor />
       <PortfolioEditor userId={user.id}/>
       <section className="account-security panel" aria-labelledby="profile-privacy-title">
-        <h2 id="profile-privacy-title">Professional profile visibility</h2>
+        <h2 id="profile-privacy-title"><SettingsText id={11}/></h2>
         <p>Choose who can open your professional member profile. Connections-only access is checked on the member page; public internet access requires separately publishing your portfolio below. Other community surfaces are still being reviewed.</p>
         <form action={saveProfileVisibility} className="sera-visibility-form">
-          <label htmlFor="professional-visibility">Preferred audience</label>
+          <label htmlFor="professional-visibility"><SettingsText id={12}/></label>
           <select id="professional-visibility" name="visibility" defaultValue={visibilitySettings?.visibility || "members"}>
-            <option value="members">SERA members</option>
-            <option value="connections">Approved connections</option>
-            <option value="public">Public internet</option>
+            <option value="members"><SettingsText id={13}/></option>
+            <option value="connections"><SettingsText id={14}/></option>
+            <option value="public"><SettingsText id={15}/></option>
           </select>
-          <button className="button" type="submit">Save preference</button>
+          <button className="button" type="submit"><SettingsText id={16}/></button>
         </form>
       </section>
       <section className="account-security panel" aria-labelledby="portfolio-publishing-title">
-        <h2 id="portfolio-publishing-title">Public portfolio publishing</h2>
+        <h2 id="portfolio-publishing-title"><SettingsText id={17}/></h2>
         <p>Publishing is optional. Your professional name, headline, summary, location, skills, experience and education become visible on a shareable page. Your email, phone, CV and private activity are excluded. Changes to your professional information require republishing to update this public copy.</p>
         <p><strong>Status:</strong> {publicPortfolio?.published ? "Published" : "Not published"}</p>
         <div className="sera-visibility-form">
           <form action={updatePublicPortfolio}><input type="hidden" name="intent" value={publicPortfolio?.published ? "unpublish" : "publish"} /><button className="button" type="submit" disabled={!publicPortfolio?.published && visibilitySettings?.visibility !== "public"}>{publicPortfolio?.published ? "Unpublish portfolio" : "Publish portfolio"}</button></form>
-          {publicPortfolio?.published && <Link className="inline-link" href={`/portfolio/${user.id}`}>View public portfolio</Link>}
+          {publicPortfolio?.published && <Link className="inline-link" href={`/portfolio/${user.id}`}><SettingsText id={18}/></Link>}
         </div>
         {visibilitySettings?.visibility !== "public" && !publicPortfolio?.published && <p>Choose Public internet above and save your preference before publishing.</p>}
       </section>
       <section className="account-security panel" aria-labelledby="account-safety-title">
-        <h2 id="account-safety-title">Community safety</h2>
-        <p>Review the status of posts you have reported. Your reports are private.</p>
-        <Link className="inline-link" href="/settings/safety">View your safety reports</Link>
+        <h2 id="account-safety-title"><SettingsText id={19}/></h2>
+        <p><SettingsText id={20}/></p>
+        <Link className="inline-link" href="/settings/safety"><SettingsText id={21}/></Link>
       </section>
       <div className="account-security panel">
-        <h2>Account security</h2>
+        <h2><SettingsText id={22}/></h2>
         <p>
           Use a unique password. A password-reset email confirms access to your
           registered address before you choose a replacement.
         </p>
         <Link className="inline-link" href="/forgot-password">
-          Request a password reset
+          <SettingsText id={23}/>
         </Link>
         <form action={signOut}>
-          <button className="button secondary">Sign out</button>
+          <button className="button secondary"><SettingsText id={24}/></button>
         </form>
       </div>
     </div>
