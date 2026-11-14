@@ -19,6 +19,7 @@ export function Brand({ small = false }: { small?: boolean }) {
       className={`brand ${small ? "small" : ""}`}
       aria-label="Sera home"
     >
+      <img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={28}/>
       <span className="text-wordmark">
         Sera
       </span>
