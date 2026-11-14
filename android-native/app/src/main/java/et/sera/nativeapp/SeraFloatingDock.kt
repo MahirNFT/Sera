@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,7 +78,13 @@ internal fun SeraFloatingDock(
                     animationSpec = spring(),
                     label = "dock tint"
                 )
-                val scale by animateFloatAsState(if (active) 1.04f else 1f, spring(), label = "dock icon scale")
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val scale = animateFloatAsState(
+                    targetValue = if (pressed) .94f else if (active) 1.04f else 1f,
+                    animationSpec = spring(dampingRatio = .85f, stiffness = 700f),
+                    label = "dock press and release"
+                )
                 Column(
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(28.dp))
@@ -86,7 +93,7 @@ internal fun SeraFloatingDock(
                         .clickable(
                             enabled = true,
                             role = Role.Tab,
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = interaction,
                             indication = ripple(bounded = true)
                         ) { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onNavigate(section) }
                         .padding(vertical = 6.dp),
@@ -98,14 +105,14 @@ internal fun SeraFloatingDock(
                             url = profileAvatarUrl,
                             description = "Your profile",
                             widthPx = 96, heightPx = 96,
-                            modifier = Modifier.size(26.dp).clip(CircleShape)
+                            modifier = Modifier.size(26.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value }.clip(CircleShape)
                         )
                     } else if(section == "Inbox") {
                         BadgedBox(badge={if(inboxCount>0)Badge(containerColor=dockActive,contentColor=colors.onPrimary){Text(if(inboxCount>99)"99+" else inboxCount.toString(),fontSize=10.sp,fontWeight=FontWeight.Bold)}}){
-                            SeraDockGlyph(section,tint,Modifier.graphicsLayer{scaleX=scale;scaleY=scale})
+                            SeraDockGlyph(section,tint,Modifier.graphicsLayer{scaleX=scale.value;scaleY=scale.value})
                         }
                     } else {
-                        SeraDockGlyph(section,tint,Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
+                        SeraDockGlyph(section,tint,Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value })
                     }
                     Spacer(Modifier.height(5.dp))
                     Box(Modifier.size(width = if (active) 11.dp else 3.dp, height = 3.dp)
