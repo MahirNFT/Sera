@@ -105,7 +105,7 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
     LaunchedEffect(displayedHead){if(displayedHead?.id==newHead)newHead=null}
     val freshnessLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(token,personalized,savedOnly,activeCall,freshnessLifecycle,link){if(link.available&&!personalized&&!savedOnly&&token.isNotBlank())freshnessLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){while(true){if(!activeCall){val baseline=currentHead;if(!currentRefreshing){val result=withContext(Dispatchers.IO){seraLatestFeedHead(token)};val remote=result.first;val current=currentHead;if(result.second.isBlank()&&remote!=null){if(current==null)feed.refresh() else newHead=remote.id.takeIf{seraFeedHeadIsNewer(remote,current)}}}};kotlinx.coroutines.delay(seraSecondarySyncDelay(link,activeCall,60000L))}}}
-    val authorIds = posts.map { it.authorId }.distinct().take(100)
+    val authorIds = remember(posts) { posts.map { it.authorId }.distinct().take(100) }
     var activeAuthors by remember(token) { mutableStateOf<Set<String>>(emptySet()) }
     val presenceLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(token,authorIds,presenceLifecycle,link,activeCall) { if(!link.available||activeCall){activeAuthors=emptySet();return@LaunchedEffect};presenceLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { while(true) { activeAuthors=withContext(Dispatchers.IO){feedPresence(token,authorIds)} ?: emptySet(); kotlinx.coroutines.delay(seraSecondarySyncDelay(link,false,30000L)) } } }
@@ -148,7 +148,7 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
             if(!savedOnly) item(key="home-compose") { Box(Modifier.padding(top=6.dp,bottom=10.dp)){SeraHomeComposeCard(composerName,composerAvatar,canCompose,onCompose)} }
             // The app chrome already owns the brand/title. Keep the feed editorial.
 
-            items(posts.size, key = { index -> posts[index].id }) { index ->
+            items(posts.size, key = { index -> posts[index].id }, contentType = { "post" }) { index ->
                 val basePost = posts[index]
                 val post=basePost?.let{enrichedRows[it.id]?:it}
                 val detailsReady=post!=null&&enrichedRows.containsKey(post.id)
@@ -254,7 +254,7 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                 item(key="cached_feed_notice"){
                     Text(stringResource(R.string.feed_cached_preview),color=feedMuted,fontSize=12.sp,modifier=Modifier.padding(vertical=8.dp).testTag("sera_cached_feed_notice"))
                 }
-                items(previews.size,key={index->"cached-"+previews[index].id}){index->
+                items(previews.size,key={index->"cached-"+previews[index].id},contentType={"cached-preview"}){index->
                     val preview=previews[index]
                     SeraCachedPostCard(preview,currentUserId)
                     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
