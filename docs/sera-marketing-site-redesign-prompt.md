@@ -12,6 +12,7 @@ Act as a senior product designer, brand director, and front-end engineer. Redesi
 ## Experience
 
 - Replace the old signed-out home page with an aligned marketing journey: branded navigation, a clear value proposition, current product capabilities, a short “how it works” flow, a section for employers and teams, and a useful footer.
+- Keep the Sera lockup and compact header actions balanced on one row, including a recognizable language icon, theme control, outlined Sign in button, and teal Create account button. Preserve readable labels and touch targets on small phones.
 - Keep the hero editorial and product-led. Replace the small “your work / your people / your next chapter” eyebrow with a locally optimized portrait of a smiling Ethiopian professional woman using her phone. Animate those three short phrases as subtle, accessible floating labels around her. Do not add mock device screens, sample profiles, fake activity, fabricated testimonials, or chat/message previews.
 - Explain the current Sera experience: professional identity and CV, ideas and projects, people and employer-posted opportunities, and member-only messaging, file sharing, and calling.
 - Keep all private-looking member controls and messages behind sign-in. State clearly that messaging, calls, and member tools belong to the signed-in experience.

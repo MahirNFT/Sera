@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Moon, Sun } from "lucide-react";
+import { ChevronDown, Languages, LogIn, Moon, Sun, UserRoundPlus } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useSera } from "@/components/store";
 
@@ -380,29 +380,36 @@ export function NetworkFrontPage({ locale = "en" }: { locale?: MarketingLocale }
             <Link href="/about">{text.navAbout}</Link>
           </nav>
           <div className="sm-header-actions">
-            <label className="sr-only" htmlFor="sera-marketing-language">
-              {text.languageLabel}
-            </label>
-            <select
-              id="sera-marketing-language"
-              className="sm-language-select"
-              value={locale}
-              onChange={(event) => {
-                const next = event.target.value as MarketingLocale;
-                setLang(next);
-                router.push(next === "en" ? "/" : "/" + next);
-              }}
-            >
-              <option value="en">English</option>
-              <option value="am">አማርኛ</option>
-              <option value="om">Afaan Oromoo</option>
-            </select>
+            <div className="sm-language-picker">
+              <Languages size={16} strokeWidth={1.9} aria-hidden="true" />
+              <span className="sm-language-code" aria-hidden="true">
+                {locale === "am" ? "አማ" : locale === "om" ? "OM" : "EN"}
+              </span>
+              <ChevronDown className="sm-language-chevron" size={13} aria-hidden="true" />
+              <select
+                id="sera-marketing-language"
+                className="sm-language-select"
+                aria-label={text.languageLabel}
+                value={locale}
+                onChange={(event) => {
+                  const next = event.target.value as MarketingLocale;
+                  setLang(next);
+                  router.push(next === "en" ? "/" : "/" + next);
+                }}
+              >
+                <option value="en">English</option>
+                <option value="am">አማርኛ</option>
+                <option value="om">Afaan Oromoo</option>
+              </select>
+            </div>
             <MarketingThemeToggle text={text} />
             <Link href="/sign-in" className="sm-sign-in">
-              {text.signIn}
+              <LogIn className="sm-auth-icon" size={15} strokeWidth={2} aria-hidden="true" />
+              <span>{text.signIn}</span>
             </Link>
             <Link href="/sign-up" className="sm-button sm-button-small">
-              {text.createAccount}
+              <UserRoundPlus className="sm-auth-icon" size={15} strokeWidth={2} aria-hidden="true" />
+              <span>{text.createAccount}</span>
             </Link>
           </div>
         </div>
