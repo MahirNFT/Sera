@@ -78,26 +78,26 @@ internal fun SeraNavigationDrawer(
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
     ModalDrawerSheet(
-        modifier = Modifier.width(304.dp),
+        modifier = Modifier.widthIn(max = 336.dp).fillMaxWidth(.88f),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
-        drawerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
+        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
     ) {
         Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=12.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Sera",color=drawerTeal,fontSize=25.sp,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f));IconButton(onClick=onClose){Icon(Icons.Outlined.Close,"Close menu")}}
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Sera",color=MaterialTheme.colorScheme.primary,fontSize=25.sp,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f));IconButton(onClick=onClose){Icon(Icons.Outlined.Close,"Close menu")}}
             Spacer(Modifier.height(8.dp))
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.fillMaxWidth().clickable{onNavigate("Profile")}.padding(vertical=12.dp,horizontal=4.dp), verticalAlignment = Alignment.CenterVertically) {
                     SeraAccountAvatar(identity.lineSequence().firstOrNull().orEmpty(),avatarUrl,48)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){Text(identity.lineSequence().firstOrNull()?.takeIf{it.isNotBlank()}?:"SERA professional",maxLines=2,fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f,fill=false));if(identityVerified)SeraIdentityBadge()}
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){Text(identity.lineSequence().firstOrNull()?.takeIf{it.isNotBlank()}?:"Sera professional",maxLines=2,fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f,fill=false));if(identityVerified)SeraIdentityBadge()}
                         Text(headline.ifBlank{"View profile"},color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp,maxLines=2)
                     }
                     Icon(Icons.Outlined.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             HorizontalDivider(Modifier.padding(vertical=8.dp))
-            listOf("Home", "Network", "Search", "Jobs", "Inbox", "Saved", "Workspace").forEach { section ->
+            listOf("Saved", "Workspace").forEach { section ->
                 NavigationDrawerItem(
                     label = { Text(stringResource(when(section){"Home"->R.string.home;"Network"->R.string.network;"Search"->R.string.discover;"Jobs"->R.string.jobs;"Inbox"->R.string.messages;"Saved"->R.string.saved;else->R.string.workspace}), fontWeight = if (section == selected) FontWeight.Bold else FontWeight.Medium) },
                     selected = section == selected,
@@ -105,16 +105,16 @@ internal fun SeraNavigationDrawer(
                     onClick = { onNavigate(section) },
                     shape = RoundedCornerShape(10.dp),
                     colors = NavigationDrawerItemDefaults.colors(
-                        selectedContainerColor = Color(0xFFDDF5EE),
-                        selectedIconColor = drawerTeal,
-                        selectedTextColor = drawerInk,
-                        unselectedIconColor = Color(0xFF6B8384),
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         unselectedTextColor = MaterialTheme.colorScheme.onSurface
                     ),
                     modifier = Modifier.padding(vertical = 2.dp)
                 )
             }
-            HorizontalDivider(Modifier.padding(vertical = 15.dp), color = Color(0xFFD9E7E5))
+            HorizontalDivider(Modifier.padding(vertical = 15.dp), color = MaterialTheme.colorScheme.outlineVariant)
             NavigationDrawerItem(label = { Text(stringResource(R.string.create_post)) }, selected = false,
                 icon = { Icon(Icons.Outlined.AddCircleOutline, contentDescription = null) },
                 onClick = onCompose)
@@ -127,7 +127,7 @@ internal fun SeraNavigationDrawer(
                 icon = { Icon(Icons.Outlined.Logout, contentDescription = null) },
                 onClick = {confirmSignOut=true})
             Text("Sera · v${BuildConfig.VERSION_NAME} · Developed by Hisab Technologies",
-                fontSize = 10.sp, color = Color(0xFF71888A),
+                fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 14.dp, bottom = 8.dp))
         }
     }
