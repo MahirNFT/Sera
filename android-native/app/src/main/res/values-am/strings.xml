@@ -1,4 +1,4 @@
-<resources><string name="language">ቋንቋ</string><string name="system_language">የስልክ ቋንቋ</string><string name="home">መነሻ</string><string name="network">ግንኙነቶች</string><string name="jobs">ስራዎች</string><string name="inbox">መልዕክቶች</string><string name="profile">መገለጫ</string><string name="create_post">ልጥፍ ፍጠር</string><string name="sign_out">በደህና ውጣ</string><string name="save_draft">ረቂቅ አስቀምጥ</string><string name="publish_comment">አስተያየት ላክ</string><string name="welcome">እንኳን ደህና መጡ</string><string name="sign_in">ግባ</string><string name="signing_in">በመግባት ላይ…</string><string name="email">ኢሜይል</string><string name="password">የይለፍ ቃል</string><string name="comments">አስተያየቶች</string><string name="share">አጋራ</string><string name="conversation">ውይይት</string><string name="retry">እንደገና ሞክር</string><string name="no_comments">እስካሁን አስተያየት የለም።</string><string name="write_comment">አስተያየት ጻፍ</string><string name="publishing">በማተም ላይ…</string><string name="close">ዝጋ</string><string name="reply">ምላሽ</string><string name="feed_title">የሙያ ዓለምዎ</string><string name="refresh_feed">ምግብን አድስ</string><string name="composer_title">የሙያ ልጥፍ ፍጠር</string><string name="composer_placeholder">ምን ማጋራት ይፈልጋሉ?</string><string name="keep_later">ለኋላ አስቀምጥ</string><string name="draft_saved">ረቂቁ በዚህ መሣሪያ ተቀምጧል።</string>
+<resources><string name="language">ቋንቋ</string><string name="system_language">የስልክ ቋንቋ</string><string name="home">መነሻ</string><string name="network">ግንኙነቶች</string><string name="jobs">ስራዎች</string><string name="inbox">መልዕክቶች</string><string name="profile">መገለጫ</string><string name="create_post">ልጥፍ ፍጠር</string><string name="sign_out">በደህና ውጣ</string><string name="save_draft">ረቂቅ አስቀምጥ</string><string name="publish_comment">አስተያየት ላክ</string><string name="welcome">እንኳን ደህና መጡ</string><string name="sign_in">ግባ</string><string name="signing_in">በመግባት ላይ…</string><string name="email">ኢሜይል</string><string name="password">የይለፍ ቃል</string><string name="comments">አስተያየቶች</string><string name="share">አጋራ</string><string name="conversation">ውይይት</string><string name="retry">እንደገና ሞክር</string><string name="no_comments">እስካሁን አስተያየት የለም።</string><string name="write_comment">አስተያየት ጻፍ</string><string name="publishing">በመለጠፍ ላይ…</string><string name="close">ዝጋ</string><string name="reply">ምላሽ</string><string name="feed_title">የሙያ ዓለምዎ</string><string name="refresh_feed">ልጥፎችን አድስ</string><string name="composer_title">የሙያ ልጥፍ ፍጠር</string><string name="composer_placeholder">ምን ማጋራት ይፈልጋሉ?</string><string name="keep_later">ለኋላ አስቀምጥ</string><string name="draft_saved">ረቂቁ በዚህ መሣሪያ ተቀምጧል።</string>
 <string name="discover">ያስሱ</string>
 <string name="saved">የተቀመጡ</string>
 <string name="workspace">የሥራ ቦታ</string>
@@ -33,4 +33,18 @@
 <string name="new_feed_posts">አዲስ ልጥፎች ↑</string><string name="feed_cached_preview">የተቀመጡ ልጥፎች · በማዘመን ላይ</string>
 <string name="feed_loading_slow">ልጥፎች በዝግታ እየጫኑ ነው። እባክዎ እንደገና ይሞክሩ።</string>
 <string name="feed_live_preview">የልጥፎች ቅድመ እይታ · በማዘመን ላይ</string>
+<string name="app_name">Sera</string>
+<string name="tagline">የሙያ ዓለምዎን ያገናኙ።</string>
+<string name="signin_hint">በነባር የSera መለያዎ ይግቡ።</string>
+<string name="feed_subtitle">ሐሳቦች፣ ተሰጥኦ እና ዕድሎች</string>
+<string name="feed_empty">አሁን ልጥፎች የሉም። አዲስ ልጥፎች ሲታተሙ እዚህ ይታያሉ።</string>
+<string name="share_post">የSera ልጥፍ ያጋሩ</string>
+<string name="community_comment">የማህበረሰብ አስተያየት</string>
+<string name="profile_photo">የመገለጫ ፎቶ</string>
+<string name="post_image">የልጥፍ ምስል</string>
+<string name="professional">የSera ባለሙያ</string>
+<string name="composer_hint">ሐሳቦችዎን፣ ሥራዎን እና ስኬቶችዎን ለግንኙነቶችዎ ያጋሩ።</string>
+<string name="composer_notice">ልጥፎች ከመታየታቸው በፊት ለደህንነት ይገመገማሉ። ረቂቆች እስኪታተሙ ድረስ በዚህ መሣሪያ ይቀመጣሉ።</string>
+<string name="profile_identity">የሙያ ማንነትዎ</string>
+<string name="profile_pending">መገለጫ ማርትዕ፣ ሲቪ መስቀል እና ፖርትፎሊዮ ማስተዳደር ከመተግበሪያው ጋር እየተገናኙ ነው።</string>
 </resources>
