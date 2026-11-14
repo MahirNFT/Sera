@@ -54,10 +54,10 @@ export function Shell({
   verified?: boolean;
   profileName?:string;profilePhoto?:string|null;profileId?:string;profileHeadline?:string;identityVerified?:boolean;
 }) {
-  const { lang, t, state, setState, notice, storageError } = useSera();
+  const { lang, locale, t, state, setState, notice, storageError } = useSera();
   const pathname = usePathname();
   const authPage = pathname === "/sign-in" || pathname === "/sign-up";
-  const backToWebsite = lang === "am" ? "ወደ ድረ ገጽ ተመለስ" : lang === "om" ? "Gara marsariitiitti deebi'i" : "Back to website";
+  const backToWebsite = locale === "am" ? "ወደ ድረ ገጽ ተመለስ" : locale === "om" ? "Gara marsariitiitti deebi'i" : "Back to website";
   const privateWorkspace =
     authenticated &&
     [
