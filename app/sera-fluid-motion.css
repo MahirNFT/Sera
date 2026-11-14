@@ -36,3 +36,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep drag tracking direct; settle only once a gesture has ended. */
+@media (max-width:700px) and (prefers-reduced-motion:no-preference) {
+  .sera-chat-page .sera-chat-wrapper-90:not([data-dragging=true]):not([data-keyboard=true]) {
+    transition:top var(--sera-motion-settle) var(--sera-motion-ease),height var(--sera-motion-settle) var(--sera-motion-ease);
+  }
+}
