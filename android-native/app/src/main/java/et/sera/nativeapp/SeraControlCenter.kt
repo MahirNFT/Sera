@@ -37,10 +37,10 @@ internal fun SeraControlCenter(
     val language = stringResource(R.string.language)
     val updates = stringResource(R.string.app_updates)
     val entries = listOf(
-        Triple("account", "Account & content", Icons.Outlined.AccountCircle),
-        Triple("storage", "Storage & performance", Icons.Outlined.Dashboard),
+        Triple("account", stringResource(R.string.sera_settings_account), Icons.Outlined.AccountCircle),
+        Triple("storage", stringResource(R.string.sera_settings_storage), Icons.Outlined.Dashboard),
         Triple("language", language, Icons.Outlined.Language),
-        Triple("device", "Device & permissions", Icons.Outlined.Settings),
+        Triple("device", stringResource(R.string.sera_settings_device), Icons.Outlined.Settings),
         Triple("updates", updates, Icons.Outlined.SystemUpdate)
     )
     BackHandler(section.isNotEmpty()) { section = "" }
@@ -54,9 +54,9 @@ internal fun SeraControlCenter(
         }
         when (section) {
             "" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Manage your Sera experience", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.sera_settings_tagline), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
-                    label = { Text("Search settings") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    label = { Text(stringResource(R.string.sera_settings_search)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
                 val visible = entries.filter { it.second.contains(query.trim(), ignoreCase = true) }
                 visible.forEach { (key, label, icon) ->
@@ -74,7 +74,7 @@ internal fun SeraControlCenter(
                         }
                     }
                 }
-                if (visible.isEmpty()) Text("No matching settings", color = colors.onSurfaceVariant)
+                if (visible.isEmpty()) Text(stringResource(R.string.sera_settings_empty), color = colors.onSurfaceVariant)
                 Text("Sera · v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
             "account" -> SeraContentSettings(token, Modifier.weight(1f), onProfile)
@@ -82,10 +82,10 @@ internal fun SeraControlCenter(
                 SeraCacheSettings(user, onClear)
             }
             "device" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Manage camera, microphone, notifications and other permissions in Android Settings.", color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.sera_settings_permissions), color = colors.onSurfaceVariant)
                 Button(onClick = {
                     context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
-                }, modifier = Modifier.fillMaxWidth()) { Text("Open Android app settings") }
+                }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sera_settings_open)) }
             }
             "updates" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 SeraDrawerUpdateCard(updateStatus, updateVersion, updateProgress, updateNotice, updateChecking,
