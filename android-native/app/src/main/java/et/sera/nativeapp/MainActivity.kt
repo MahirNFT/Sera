@@ -513,7 +513,7 @@ internal fun SeraApp(
     }
     if (showComposer && accessToken != null && authenticatedUserId.isNotBlank()) SeraComposer(userId = authenticatedUserId, token = accessToken!!, initialKind=composerInitialKind, onPublished = { showComposer = false; composerInitialKind=null; refresh++ }, onDismiss = { showComposer = false; composerInitialKind=null })
     if (showLanguagePicker) {
-        val locales = listOf("en" to "English", "am" to "አማርኛ", "om" to "Afaan Oromo")
+        val locales = listOf("en" to "English", "am" to "አማርኛ", "om" to "Afaan Oromoo")
         AlertDialog(onDismissRequest = { showLanguagePicker = false },
             title = { Text(stringResource(R.string.language)) },
             text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
@@ -543,15 +543,15 @@ internal fun SeraApp(
                 }
             } else if(restoreError.isNotBlank()&&accessToken==null){
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-                    Text("Connection unavailable",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-                    Text("Your saved session is safe. Reconnect to continue.",modifier=Modifier.padding(vertical=12.dp))
-                    Button(onClick={restoreAttempt++}){Text("Retry")}
-                    TextButton(onClick={session.clear();SeraAccountSnapshot.clear();restoreError=""}){Text("Sign in instead")}
+                    Text(stringResource(R.string.connection_unavailable),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                    Text(stringResource(R.string.saved_session_safe),modifier=Modifier.padding(vertical=12.dp))
+                    Button(onClick={restoreAttempt++}){Text(stringResource(R.string.retry))}
+                    TextButton(onClick={session.clear();SeraAccountSnapshot.clear();restoreError=""}){Text(stringResource(R.string.sign_in_instead))}
                 }
             } else if (oauthProcessing) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
                     Text("Sera",style=MaterialTheme.typography.headlineLarge,color=teal,fontWeight=FontWeight.Bold)
-                    Spacer(Modifier.height(24.dp));CircularProgressIndicator(color=teal);Spacer(Modifier.height(16.dp));Text("Connecting securely…",style=MaterialTheme.typography.titleMedium);Text("Preparing your workspace",style=MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(24.dp));CircularProgressIndicator(color=teal);Spacer(Modifier.height(16.dp));Text(stringResource(R.string.connecting_securely),style=MaterialTheme.typography.titleMedium);Text(stringResource(R.string.preparing_workspace),style=MaterialTheme.typography.bodySmall)
                 }
             } else if (accessToken == null && freshInstallation && !permissionSetupDone && oauthCallback==null && pushKind==null) {
                 SeraPermissionSetup(onComplete={finishPermissionSetup()},onLanguage={showLanguagePicker=true})
