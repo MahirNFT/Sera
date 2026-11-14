@@ -1,0 +1,10 @@
+<resources>
+    <string name="sera_settings_account">መለያ እና ይዘት</string>
+    <string name="sera_settings_storage">ማከማቻ እና አፈጻጸም</string>
+    <string name="sera_settings_device">መሣሪያ እና ፈቃዶች</string>
+    <string name="sera_settings_tagline">የSera ተሞክሮዎን ያስተዳድሩ</string>
+    <string name="sera_settings_search">ቅንብሮችን ይፈልጉ</string>
+    <string name="sera_settings_empty">ተዛማጅ ቅንብሮች የሉም</string>
+    <string name="sera_settings_permissions">የካሜራ፣ ማይክሮፎን፣ ማሳወቂያ እና ሌሎች ፈቃዶችን በAndroid ቅንብሮች ያስተዳድሩ።</string>
+    <string name="sera_settings_open">የAndroid መተግበሪያ ቅንብሮችን ይክፈቱ</string>
+</resources>
