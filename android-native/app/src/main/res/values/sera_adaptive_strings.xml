@@ -1,0 +1,11 @@
+<resources>
+    <string name="sera_adaptive_title">Adaptive performance</string>
+    <string name="sera_adaptive_essential">Essential</string>
+    <string name="sera_adaptive_balanced">Balanced</string>
+    <string name="sera_adaptive_performance">Performance</string>
+    <string name="sera_adaptive_constrained">Phone resource limits are active.</string>
+    <string name="sera_adaptive_auto">Automatically adjusts to your phone.</string>
+    <string name="sera_adaptive_data">Data Saver</string>
+    <string name="sera_adaptive_media">Adaptive media quality</string>
+    <string name="sera_adaptive_motion">Reduce motion</string>
+</resources>

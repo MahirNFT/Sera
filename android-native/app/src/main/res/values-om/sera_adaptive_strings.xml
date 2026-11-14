@@ -1,0 +1,11 @@
+<resources>
+    <string name="sera_adaptive_title">Raawwii of madaqsu</string>
+    <string name="sera_adaptive_essential">Bu’uuraa</string>
+    <string name="sera_adaptive_balanced">Madaalawaa</string>
+    <string name="sera_adaptive_performance">Raawwii olaanaa</string>
+    <string name="sera_adaptive_constrained">Daangaan qabeenya bilbilaa hojiirra jira.</string>
+    <string name="sera_adaptive_auto">Bilbila keessanitti ofumaan madaqa.</string>
+    <string name="sera_adaptive_data">Qusannaa daataa</string>
+    <string name="sera_adaptive_media">Qulqullina miidiyaa madaqsu</string>
+    <string name="sera_adaptive_motion">Sochii hir’isi</string>
+</resources>

@@ -234,7 +234,23 @@ private fun boundedRequest(url:String,token:String,payload:JSONObject,supabase:B
         if(connection.responseCode in 200..299)connection.inputStream.bufferedReader().use{it.readText()} else null
     }catch(_:Exception){null}finally{connection?.disconnect()}
 }
-class SeraApplication:Application(){override fun onCreate(){super.onCreate();SeraPush.initialize(this);SeraPush.channel(this)}}
+class SeraApplication:Application(),coil3.SingletonImageLoader.Factory{
+    @Volatile private var imageLoader:coil3.ImageLoader?=null
+    override fun onCreate(){super.onCreate();SeraPush.initialize(this);SeraPush.channel(this)}
+    override fun newImageLoader(context:Context):coil3.ImageLoader{
+        SeraAdaptiveRuntime.initialize(context.applicationContext)
+        return coil3.ImageLoader.Builder(context.applicationContext)
+            .memoryCache{coil3.memory.MemoryCache.Builder().maxSizeBytes(SeraAdaptiveRuntime.policy.value.imageMemoryMb*1048576L).build()}
+            .build().also{imageLoader=it}
+    }
+    override fun onTrimMemory(level:Int){
+        super.onTrimMemory(level)
+        if(level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW||level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND){
+            SeraAdaptiveRuntime.pressure();imageLoader?.memoryCache?.clear();SeraAvatarMemory.clear();SeraNetworkMemory.clear()
+        }
+    }
+    override fun onLowMemory(){super.onLowMemory();SeraAdaptiveRuntime.pressure();imageLoader?.memoryCache?.clear();SeraAvatarMemory.clear();SeraNetworkMemory.clear()}
+}
 class SeraFirebaseService:FirebaseMessagingService(){
     override fun onMessageReceived(message:RemoteMessage){
         if(message.data["kind"] in listOf("space_message","missed_call")){SeraActivityPush.receive(this,message.data);return}

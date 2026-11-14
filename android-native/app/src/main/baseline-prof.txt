@@ -1,0 +1,5 @@
+HSPLet/sera/nativeapp/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLet/sera/nativeapp/SeraApplication;->onCreate()V
+PLet/sera/nativeapp/SeraAdaptiveRuntime;->initialize(Landroid/content/Context;)V
+PLet/sera/nativeapp/SeraDirectFeed;->refresh()V
+PLet/sera/nativeapp/SeraDirectFeed;->start()V

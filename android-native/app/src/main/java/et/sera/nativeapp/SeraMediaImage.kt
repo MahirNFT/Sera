@@ -16,20 +16,23 @@ import coil3.size.Size
 @Composable
 fun SeraMediaImage(url: String, description: String, widthPx: Int, heightPx: Int, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, accessToken:String?=null, previewUrl:String?=null) {
     val context=LocalContext.current
+    val policy=LocalSeraAdaptive.current
+    val link=LocalSeraLink.current
+    val (decodeWidth,decodeHeight)=seraDecodeBounds(widthPx,heightPx,policy.decodeMaxPx)
     var fallback by remember(url,previewUrl,accessToken){mutableStateOf(false)}
-    val preview=remember(context,previewUrl,accessToken){
+    val preview=remember(context,previewUrl,accessToken,policy,link){
         if(accessToken==null||previewUrl==null||!Regex("https://sera[.]hisabtech[.]com/api/post-media/[0-9a-fA-F-]{36}").matches(previewUrl))null
         else {
             val cm=context.getSystemService(android.net.ConnectivityManager::class.java)
             val kbps=runCatching{cm.getNetworkCapabilities(cm.activeNetwork)?.linkDownstreamBandwidthKbps?:0}.getOrDefault(0)
             val metered=runCatching{cm.isActiveNetworkMetered}.getOrDefault(true)
-            val w=if(kbps in 1..1000)480 else if(metered)800 else 1200
+            val w=minOf(policy.decodeMaxPx,if(policy.dataSaver||kbps in 1..1000)480 else if(metered)800 else 1200)
             previewUrl+"?w="+w
         }
     }
     val selectedUrl=if(fallback)url else preview?:url
-    val request=remember(context,selectedUrl,widthPx,heightPx,accessToken){ImageRequest.Builder(context)
-        .data(selectedUrl).size(Size(widthPx,heightPx)).crossfade(true)
+    val request=remember(context,selectedUrl,decodeWidth,decodeHeight,accessToken,policy.reduceMotion){ImageRequest.Builder(context)
+        .data(selectedUrl).size(Size(decodeWidth,decodeHeight)).crossfade(!policy.reduceMotion)
         .apply {
             val privateSigned=selectedUrl.startsWith(BuildConfig.SUPABASE_URL.trimEnd('/')+"/storage/v1/object/sign/")
             if(privateSigned){
@@ -40,7 +43,7 @@ fun SeraMediaImage(url: String, description: String, widthPx: Int, heightPx: Int
                 if(avatar&&!accessToken.isNullOrBlank()){
                     val owner=java.security.MessageDigest.getInstance("SHA-256").digest(accessToken.toByteArray()).joinToString(""){"%02x".format(it)}
                     val window=android.os.SystemClock.elapsedRealtime()/60000L
-                    memoryCacheKey("sera-avatar:$owner:$window:"+selectedUrl.substringBefore('?')+":$widthPx:$heightPx")
+                    memoryCacheKey("sera-avatar:$owner:$window:"+selectedUrl.substringBefore('?')+":$decodeWidth:$decodeHeight")
                     memoryCachePolicy(CachePolicy.ENABLED)
                 }else memoryCachePolicy(CachePolicy.DISABLED)
             }
@@ -50,5 +53,5 @@ fun SeraMediaImage(url: String, description: String, widthPx: Int, heightPx: Int
             }
         }.build()}
     AsyncImage(model=request,contentDescription=description,contentScale=scale,modifier=modifier,
-        onError={if(preview!=null&&selectedUrl==preview)fallback=true})
+        onError={if(preview!=null&&selectedUrl==preview&&!policy.dataSaver&&!policy.constrained)fallback=true})
 }

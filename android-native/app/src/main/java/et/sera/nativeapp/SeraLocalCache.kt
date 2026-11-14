@@ -82,8 +82,9 @@ internal class SeraLocalCache private constructor(context:Context):SQLiteOpenHel
     }
     private fun trim(db:SQLiteDatabase,now:Long){
         db.delete("snapshots","expires<?",arrayOf(now.toString()))
-        trimGroup(db,false,budgetMb()*1024L*1024L)
-        trimGroup(db,true,imageBudgetMb()*1024L*1024L)
+        val policy=SeraAdaptiveRuntime.policy.value
+        trimGroup(db,false,minOf(budgetMb(),policy.textBudgetMb)*1024L*1024L)
+        trimGroup(db,true,minOf(imageBudgetMb(),policy.imageBudgetMb)*1024L*1024L)
     }
     private fun trimGroup(db:SQLiteDatabase,image:Boolean,budget:Long){
         val condition=if(image)"bucket='thumbnail'" else "bucket!='thumbnail'"
@@ -100,6 +101,7 @@ internal class SeraLocalCache private constructor(context:Context):SQLiteOpenHel
         else writableDatabase.delete("snapshots","owner=? AND bucket=?",arrayOf(hash(owner),bucket))
         Unit
     }
+    fun maintain()=synchronized(guard){trim(writableDatabase,System.currentTimeMillis())}
     fun budgetMb():Int=prefs.getInt("text_mb",30).takeIf{it in listOf(15,30,50)}?:30
     fun imageBudgetMb():Int=when(budgetMb()){15->30;50->200;else->100}
     fun thumbnailLimit():Int=when(budgetMb()){15->120;50->800;else->400}

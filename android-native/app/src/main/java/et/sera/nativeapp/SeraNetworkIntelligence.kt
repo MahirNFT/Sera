@@ -14,12 +14,12 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.collect
 
 /** OS estimates are scheduling hints, not measured application throughput. */
-internal data class SeraLinkState(val available:Boolean=true,val constrained:Boolean=false,val networkId:Long=0L)
+internal data class SeraLinkState(val available:Boolean=true,val constrained:Boolean=false,val networkId:Long=0L,val metered:Boolean=false,val resourceConstrained:Boolean=false)
 internal val LocalSeraLink=staticCompositionLocalOf{SeraLinkState()}
 internal fun seraLinkState(internet:Boolean,validated:Boolean,metered:Boolean,downKbps:Int,upKbps:Int,networkId:Long):SeraLinkState =
-    SeraLinkState(internet,internet&&(!validated||metered||(downKbps in 1..512)||(upKbps in 1..128)),networkId)
+    SeraLinkState(internet,internet&&(!validated||(downKbps in 1..512)||(upKbps in 1..128)),networkId,metered)
 internal fun seraSecondarySyncDelay(link:SeraLinkState,activeCall:Boolean,normal:Long):Long =
-    when{activeCall->normal*4;link.constrained->normal*2;else->normal}
+    when{activeCall->normal*4;link.constrained||link.resourceConstrained->normal*2;else->normal}
 private fun snapshot(manager:ConnectivityManager):SeraLinkState {
     val network=manager.activeNetwork?:return SeraLinkState(available=false)
     val caps=manager.getNetworkCapabilities(network)?:return SeraLinkState(available=false)

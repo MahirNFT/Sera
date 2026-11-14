@@ -1,0 +1,11 @@
+<resources>
+    <string name="sera_adaptive_title">አስማሚ አፈጻጸም</string>
+    <string name="sera_adaptive_essential">መሠረታዊ</string>
+    <string name="sera_adaptive_balanced">ሚዛናዊ</string>
+    <string name="sera_adaptive_performance">ከፍተኛ</string>
+    <string name="sera_adaptive_constrained">የስልኩ የሀብት ገደቦች ንቁ ናቸው።</string>
+    <string name="sera_adaptive_auto">ከስልክዎ ጋር በራስ-ሰር ይስማማል።</string>
+    <string name="sera_adaptive_data">የውሂብ ቆጣቢ</string>
+    <string name="sera_adaptive_media">ተስማሚ የሚዲያ ጥራት</string>
+    <string name="sera_adaptive_motion">እንቅስቃሴን ቀንስ</string>
+</resources>

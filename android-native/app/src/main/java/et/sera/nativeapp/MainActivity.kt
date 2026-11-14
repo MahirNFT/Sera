@@ -131,7 +131,7 @@ internal fun SeraApp(
     pushKind:String?=null, onPushConsumed:()->Unit={}
 ) {
     val session = remember { SessionStore(context) }
-    val lowRam = remember(context) { (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true }
+    val adaptive=rememberSeraAdaptive(context)
     val haptics = LocalHapticFeedback.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -485,7 +485,8 @@ internal fun SeraApp(
         profileHeadline=withContext(Dispatchers.IO){loadNativeProfile(token,id).first?.headline.orEmpty()}
         profileVerified=withContext(Dispatchers.IO){id in identityBadges(token,listOf(id))}
     }
-    val networkLink=rememberSeraLink(context.applicationContext)
+    val rawNetworkLink=rememberSeraLink(context.applicationContext)
+    val networkLink=rawNetworkLink.copy(resourceConstrained=adaptive.secondaryMultiplier>1)
     val unreadActivity = rememberSeraUnreadActivity(accessToken.orEmpty(),authenticatedUserId,tab,networkLink,globalVoice.pinned)
     SeraPresenceHeartbeat(accessToken.orEmpty(),authenticatedUserId,networkLink.available)
     var dataError by remember { mutableStateOf("") }
@@ -624,7 +625,7 @@ internal fun SeraApp(
                             }
                         }
                     }
-                    CompositionLocalProvider(LocalSeraGlobalCall provides globalVoice,LocalSeraLink provides networkLink){
+                    CompositionLocalProvider(LocalSeraGlobalCall provides globalVoice,LocalSeraLink provides networkLink,LocalSeraAdaptive provides adaptive){
                     Column(Modifier.fillMaxSize()){
                     if(BuildConfig.LIVE_CALLING_INCLUDED&&authenticatedUserId.isNotBlank())SeraGlobalVoiceHost(globalVoice,accessToken ?: "",authenticatedUserId)
                     Box(Modifier.weight(1f).fillMaxWidth()){
@@ -687,7 +688,7 @@ internal fun SeraApp(
                                     .padding(top = 60.dp, bottom = bottomInset + if (expanded) 0.dp else 76.dp)
                                 Crossfade(
                                     targetState = baseTab,
-                                    animationSpec = tween(durationMillis = if (lowRam) 0 else 140),
+                                    animationSpec = tween(durationMillis = if (adaptive.reduceMotion) 0 else 140),
                                     label = "section transition"
                                 ) { currentTab ->
                                     pageStateHolder.SaveableStateProvider(currentTab) {

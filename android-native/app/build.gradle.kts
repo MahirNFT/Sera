@@ -84,6 +84,8 @@ dependencies {
         androidTestImplementation("androidx.test:runner:1.6.2")
     }
     implementation("androidx.tracing:tracing:1.2.0")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")

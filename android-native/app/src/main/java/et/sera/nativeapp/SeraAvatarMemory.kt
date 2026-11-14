@@ -9,7 +9,7 @@ internal object SeraAvatarMemory {
     }
     @Synchronized fun put(token:String,path:String,url:String){
         entries[token+"|"+path]=Entry(url,android.os.SystemClock.elapsedRealtime())
-        while(entries.size>100)entries.remove(entries.keys.first())
+        while(entries.size>when(SeraAdaptiveRuntime.policy.value.tier){SeraDeviceTier.ESSENTIAL->40;SeraDeviceTier.BALANCED->80;SeraDeviceTier.PERFORMANCE->100})entries.remove(entries.keys.first())
     }
     @Synchronized fun clear(){entries.clear()}
 }

@@ -5,7 +5,8 @@ class SeraNetworkIntelligenceTest {
  @Test fun connectivityIsNotConfusedWithBandwidth(){
    assertFalse(seraLinkState(false,false,true,0,0,0).available)
    assertTrue(seraLinkState(true,false,false,10000,10000,2).constrained)
-   assertTrue(seraLinkState(true,true,true,10000,10000,2).constrained)
+   assertFalse(seraLinkState(true,true,true,10000,10000,2).constrained)
+   assertTrue(seraLinkState(true,true,true,10000,10000,2).metered)
    assertTrue(seraLinkState(true,true,false,300,300,2).constrained)
    assertFalse(seraLinkState(true,true,false,0,0,2).constrained)
    assertFalse(seraLinkState(true,true,false,10000,10000,2).constrained)

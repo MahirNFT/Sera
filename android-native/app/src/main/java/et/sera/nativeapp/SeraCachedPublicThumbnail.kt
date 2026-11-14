@@ -25,6 +25,7 @@ private val thumbnailDownloads=Semaphore(3)
 /** Public originals only, following a live feed authorization. Never persists signed URLs. */
 @Composable internal fun SeraCachedPublicThumbnail(owner:String,token:String,postId:String,previewUrl:String,version:String,originalUrl:String,modifier:Modifier){
  val context=LocalContext.current.applicationContext
+ val adaptive=LocalSeraAdaptive.current
  var bitmap by remember(owner,token,postId,previewUrl,version){mutableStateOf<Bitmap?>(null)}
  var fallback by remember(owner,token,postId,previewUrl,version){mutableStateOf(false)}
  var denied by remember(owner,token,postId,previewUrl,version){mutableStateOf(false)}
@@ -62,7 +63,7 @@ private val thumbnailDownloads=Semaphore(3)
   }
   bitmap=result;denied=rejected;fallback=result==null&&!rejected&&withContext(Dispatchers.IO){
    val cm=context.getSystemService(android.net.ConnectivityManager::class.java)
-   runCatching{val caps=cm.getNetworkCapabilities(cm.activeNetwork);caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true&&!cm.isActiveNetworkMetered&&SeraLocalCache.get(context).budgetMb()!=15}.getOrDefault(false)
+   runCatching{val caps=cm.getNetworkCapabilities(cm.activeNetwork);caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true&&!cm.isActiveNetworkMetered&&!adaptive.dataSaver&&!adaptive.constrained&&SeraLocalCache.get(context).budgetMb()!=15}.getOrDefault(false)
   }
  }
  val image=bitmap

@@ -62,6 +62,7 @@ private val feedMuted = Color(0xFF667A7E)
 internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) -> Unit, modifier: Modifier = Modifier, onAtTop:()->Unit = {},savedOnly:Boolean=false,composerName:String="",composerAvatar:String?=null,canCompose:Boolean=true,onCompose:(String?)->Unit={},session:SeraFeedSession?=null,retainedListState:androidx.compose.foundation.lazy.LazyListState?=null,homeReselect:Int=0,activeCall:Boolean=false,retainedPersonalized:Boolean=false,onPersonalized:(Boolean)->Unit={}) {
     val context = LocalContext.current
     val link=LocalSeraLink.current
+    val adaptive=LocalSeraAdaptive.current
     val feedInk=MaterialTheme.colorScheme.onSurface
     val feedMuted=MaterialTheme.colorScheme.onSurfaceVariant
     val feedTeal=MaterialTheme.colorScheme.primary
@@ -77,9 +78,9 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
     val posts=feedState.rows
     val enrichedRows=feedState.details
     LaunchedEffect(posts.size){android.util.Log.d("SeraFeed","UI direct items: ${posts.size}")}
-    LaunchedEffect(feed,listState,posts.size,feedState.refreshing,feedState.appending,feedState.hasMore,feedState.error){
+    LaunchedEffect(feed,listState,posts.size,feedState.refreshing,feedState.appending,feedState.hasMore,feedState.error,adaptive.prefetchDistance){
         if(posts.isNotEmpty()&&feedState.hasMore&&!feedState.refreshing&&!feedState.appending&&feedState.error.isBlank()){
-            snapshotFlow{val layout=listState.layoutInfo;val last=layout.visibleItemsInfo.lastOrNull()?.index?:-1;last>=0&&last>=layout.totalItemsCount-3}.collect{if(it)feed.append()}
+            snapshotFlow{val layout=listState.layoutInfo;val last=layout.visibleItemsInfo.lastOrNull()?.index?:-1;last>=0&&last>=layout.totalItemsCount-1-adaptive.prefetchDistance}.collect{if(it)feed.append()}
         }
     }
     var cachedPreview by remember(session,personalized,savedOnly){mutableStateOf<List<SeraFeedPreview>>(emptyList())}
