@@ -10,7 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-data class SeraPost(val id: String, val authorId: String, val title: String, val body: String, val likes: Int, val comments: Int, val shares: Int, val kind: String, val publishedAt: String, val author: String = "SERA member", val headline: String = "", val imageUrl: String? = null, val liked: Boolean = false, val avatarUrl: String? = null, val repostOf: String? = null, val repostAuthor: String? = null, val originalTime: String? = null, val originalTitle: String? = null, val originalBody: String? = null, val repostNote: String = "", val repostCount: Int = 0, val reposted: Boolean = false, val originalAvatar: String? = null, val originalAuthorId: String? = null, val audience:String="public", val editedAt:String?=null, val saved:Boolean=false,val identityVerified:Boolean=false,val imagePreviewUrl:String?=null)
+data class SeraPost(val id: String, val authorId: String, val title: String, val body: String, val likes: Int, val comments: Int, val shares: Int, val kind: String, val publishedAt: String, val author: String = "SERA member", val headline: String = "", val imageUrl: String? = null, val liked: Boolean = false, val avatarUrl: String? = null, val repostOf: String? = null, val repostAuthor: String? = null, val originalTime: String? = null, val originalTitle: String? = null, val originalBody: String? = null, val repostNote: String = "", val repostCount: Int = 0, val reposted: Boolean = false, val originalAvatar: String? = null, val originalAuthorId: String? = null, val audience:String="public", val editedAt:String?=null, val saved:Boolean=false,val identityVerified:Boolean=false,val imagePreviewUrl:String?=null, val authorResolved:Boolean=false, val originalAvailable:Boolean?=null, val interactionsReady:Boolean=false)
 
 // Bound the entire HTTP exchange, including reading the response body. Never log credentials.
 private val seraFeedHttp=SeraHttp.client
@@ -139,11 +139,13 @@ internal fun enrichSeraFeed(token:String,posts:List<SeraPost>):Pair<List<SeraPos
         val sourceAuthors = mutableMapOf<String, String>()
         val sourceRows = mutableMapOf<String, JSONObject>()
         val sourceIds = posts.mapNotNull { it.repostOf }.distinct()
+        var originalsResolved=sourceIds.isEmpty()
         if (sourceIds.isNotEmpty()) {
             val originals = request(token,
                 "posts?select=id,author_id,title,body,published_at&status=eq.published&id=in.(${sourceIds.joinToString(",")})")
             originals.first?.let { json ->
                 val rows = JSONArray(json)
+                originalsResolved=true
                 for (i in 0 until rows.length()) {
                     val row = rows.getJSONObject(i)
                     sourceAuthors[row.optString("id")] = row.optString("author_id"); sourceRows[row.optString("id")] = row
@@ -169,36 +171,39 @@ internal fun enrichSeraFeed(token:String,posts:List<SeraPost>):Pair<List<SeraPos
             val badges = async(Dispatchers.IO){identityBadges(token,authors)}
             val heads = async(Dispatchers.IO){spaceRows(spaceCall(token,"sera_feed_headlines",JSONObject().put("p_ids",JSONArray(authors))).first)}
             val people = async(Dispatchers.IO){
-                val rows=spaceRows(spaceCall(token,"member_cards",JSONObject().put("ids",JSONArray(authors))).first)
+                val raw=spaceCall(token,"member_cards",JSONObject().put("ids",JSONArray(authors))).first
+                val rows=spaceRows(raw)
                 val paths=rows.mapNotNull{it.optString("avatar_path").takeIf{p->p.isNotBlank()&&p!="null"}}.distinct()
                 val signed=signedFeedAvatars(token,paths)
-                rows to signed
+                Triple(rows,signed,raw!=null)
             }
             val likes = async(Dispatchers.IO){request(token,"post_likes?select=post_id&post_id=in.($idsForLikes)").first}
             val saves = async(Dispatchers.IO){request(token,"post_saves?select=post_id&post_id=in.($idsForLikes)").first}
             val media = async(Dispatchers.IO){request(token,"post_images?select=id,post_id,path&post_id=in.($ids)&order=sort_order.asc").first}
-            val states = async(Dispatchers.IO){val raw=spaceCall(token,"sera_repost_states",JSONObject().put("p_ids",JSONArray(stateIds))).first?:error("Repost state unavailable");spaceRows(raw).associateBy{it.optString("id")}}
+            val states = async(Dispatchers.IO){val raw=spaceCall(token,"sera_repost_states",JSONObject().put("p_ids",JSONArray(stateIds))).first;raw?.let{spaceRows(it).associateBy{row->row.optString("id")}}}
             heads.await().forEach{headlines[it.optString("id")]=it.optString("headline").takeUnless{v->v=="null"}.orEmpty()}
-            val (rows,signed)=people.await()
+            val (rows,signed,profilesResolved)=people.await()
             rows.forEach{row->
                 val id=row.optString("id");val name=row.optString("full_name")
                 if(id.isNotBlank()&&name.isNotBlank()&&name!="null")names[id]=name
                 signed[row.optString("avatar_path")]?.let{avatars[id]=it}
             }
-            val likeResponse=likes.await()?:error("Like state unavailable")
-            likeResponse.let{json->val r=JSONArray(json);for(i in 0 until r.length())likedIds.add(r.getJSONObject(i).optString("post_id"))}
-            val saveResponse=saves.await()?:error("Save state unavailable")
-            saveResponse.let{json->val r=JSONArray(json);for(i in 0 until r.length())savedIds.add(r.getJSONObject(i).optString("post_id"))}
+            val likeResponse=likes.await()
+            likeResponse?.let{json->val r=JSONArray(json);for(i in 0 until r.length())likedIds.add(r.getJSONObject(i).optString("post_id"))}
+            val saveResponse=saves.await()
+            saveResponse?.let{json->val r=JSONArray(json);for(i in 0 until r.length())savedIds.add(r.getJSONObject(i).optString("post_id"))}
             media.await()?.let{json->val r=JSONArray(json);for(i in 0 until r.length()){val row=r.getJSONObject(i);val id=row.optString("post_id");val path=row.optString("path");if(path.isNotBlank()&&!images.containsKey(id)){images[id]=authenticatedPostMedia(path);val mediaId=row.optString("id");if(SeraMessageAlerts.validId(mediaId))previews[id]="https://sera.hisabtech.com/api/post-media/"+mediaId}}}
-            badges.await() to states.await()
+            val stateRows=states.await()
+            Triple(badges.await(),stateRows.orEmpty(),profilesResolved to (likeResponse!=null&&saveResponse!=null&&stateRows!=null))
         }
         val badges=badgesAndStates.first
         val repostStates=badgesAndStates.second
         posts.map { post ->
-            post.copy(author = names[post.authorId] ?: "SERA member",
+            post.copy(author = names[post.authorId] ?: if(badgesAndStates.third.first) "Sera member" else "Loading profile…",
+                authorResolved=badgesAndStates.third.first,originalAvailable=post.repostOf?.let{if(originalsResolved)sourceRows.containsKey(it) else null},interactionsReady=badgesAndStates.third.second,
                 headline = headlines[post.authorId].orEmpty(), imageUrl = images[post.repostOf ?: post.id], imagePreviewUrl=previews[post.repostOf?:post.id], liked = likedIds.contains(post.id), saved=savedIds.contains(post.id),identityVerified=post.authorId in badges,
                 avatarUrl = avatars[post.authorId],
-                repostAuthor = post.repostOf?.let { id -> sourceAuthors[id]?.let { author -> names[author] } }, originalTime=sourceRows[post.repostOf]?.optString("published_at"), originalTitle=sourceRows[post.repostOf]?.optString("title"), originalBody=sourceRows[post.repostOf]?.optString("body"), originalAvatar=avatars[sourceAuthors[post.repostOf]],originalAuthorId=sourceAuthors[post.repostOf],repostCount=repostStates[post.repostOf?:post.id]?.optInt("repost_count")?:0,reposted=repostStates[post.repostOf?:post.id]?.optBoolean("reposted")?:false)
+                repostAuthor = post.repostOf?.let { id -> sourceAuthors[id]?.let { author -> names[author] ?: if(badgesAndStates.third.first) "Sera member" else "Loading profile…" } }, originalTime=sourceRows[post.repostOf]?.optString("published_at"), originalTitle=sourceRows[post.repostOf]?.optString("title"), originalBody=sourceRows[post.repostOf]?.optString("body"), originalAvatar=avatars[sourceAuthors[post.repostOf]],originalAuthorId=sourceAuthors[post.repostOf],repostCount=repostStates[post.repostOf?:post.id]?.optInt("repost_count")?:0,reposted=repostStates[post.repostOf?:post.id]?.optBoolean("reposted")?:false)
         } to ""
     } catch (e: Exception) { android.util.Log.w("SeraFeed","Optional enrichment failed: "+e.javaClass.simpleName); null to "Unable to enrich the feed." }
 }

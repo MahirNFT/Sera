@@ -102,6 +102,33 @@ internal data class SeraFeedState(
     val nextPage:Int=0,
     val hasMore:Boolean=true
 )
+/** Fresh base fields always win; only display metadata survives an in-flight refresh. */
+internal fun retainFeedDisplay(base:SeraPost, previous:SeraPost?):SeraPost? {
+    if(previous==null||base.id!=previous.id||base.authorId!=previous.authorId)return null
+    val sameSource=base.repostOf!=null&&base.repostOf==previous.repostOf&&base.audience==previous.audience
+    return base.copy(author=previous.author,headline=previous.headline,avatarUrl=previous.avatarUrl,
+        identityVerified=previous.identityVerified,authorResolved=previous.authorResolved,
+        originalAvailable=if(sameSource)previous.originalAvailable else null,
+        originalAuthorId=if(sameSource)previous.originalAuthorId else null,
+        repostAuthor=if(sameSource)previous.repostAuthor else null,
+        originalTime=if(sameSource)previous.originalTime else null,
+        originalTitle=if(sameSource)previous.originalTitle else null,
+        originalBody=if(sameSource)previous.originalBody else null,
+        originalAvatar=if(sameSource)previous.originalAvatar else null,
+        imageUrl=if(sameSource||base.repostOf==null&&base.editedAt==previous.editedAt)previous.imageUrl else null,
+        imagePreviewUrl=if(sameSource||base.repostOf==null&&base.editedAt==previous.editedAt)previous.imagePreviewUrl else null,
+        liked=previous.liked,saved=previous.saved,repostCount=previous.repostCount,reposted=previous.reposted,interactionsReady=false)
+}
+internal fun mergeFeedDetails(fresh:SeraPost,previous:SeraPost?):SeraPost {
+    if(previous==null||fresh.authorId!=previous.authorId||fresh.id!=previous.id)return fresh
+    val keepAuthor=!fresh.authorResolved&&previous.authorResolved
+    val keepOriginalAuthor=!fresh.authorResolved&&fresh.originalAvailable==true&&fresh.originalAuthorId!=null&&fresh.originalAuthorId==previous.originalAuthorId&&fresh.repostOf==previous.repostOf
+    return fresh.copy(author=if(keepAuthor)previous.author else fresh.author,
+        avatarUrl=if(keepAuthor)previous.avatarUrl else fresh.avatarUrl,headline=if(keepAuthor)previous.headline else fresh.headline,
+        authorResolved=fresh.authorResolved||keepAuthor,identityVerified=if(keepAuthor)previous.identityVerified else fresh.identityVerified,
+        repostAuthor=if(keepOriginalAuthor)previous.repostAuthor?:fresh.repostAuthor else fresh.repostAuthor,
+        originalAvatar=if(keepOriginalAuthor)previous.originalAvatar else fresh.originalAvatar)
+}
 internal class SeraDirectFeed(
     private val token:String,
     private val personalized:Boolean,
@@ -190,7 +217,7 @@ internal class SeraDirectFeed(
                     val rows=response.first
                     if(rows==null){fail(expected,page,response.second.ifBlank{"Unable to load posts."});return@synchronized}
                     if(!publish(expected,page,rows))return@synchronized
-                    if(page==0&&!personalized&&!savedOnly)runCatching{onFirstPage?.invoke(rows)}
+                    if(page==0&&!personalized&&!savedOnly&&rows.isEmpty())runCatching{onFirstPage?.invoke(rows)}
                     scheduleDetails(expected,page,rows)
                 }
             }
@@ -201,7 +228,8 @@ internal class SeraDirectFeed(
         android.util.Log.d("SeraFeed","Publishing base rows generation=$expected page=$page size=${rows.size}")
         val prior=mutable.value
         val combined=if(page==0)rows.distinctBy{it.id} else (prior.rows+rows).distinctBy{it.id}
-        mutable.value=prior.copy(rows=combined,details=if(page==0)emptyMap() else prior.details,refreshing=false,appending=false,error="",nextPage=page+1,hasMore=rows.size==SERA_ANDROID_FEED_PAGE_SIZE)
+        val retained=combined.mapNotNull{base->retainFeedDisplay(base,prior.details[base.id])?.let{base.id to it}}.toMap()
+        mutable.value=prior.copy(rows=combined,details=if(page==0)retained else prior.details,refreshing=false,appending=false,error="",nextPage=page+1,hasMore=rows.size==SERA_ANDROID_FEED_PAGE_SIZE)
         android.util.Log.d("SeraFeed","Direct feed published: ${combined.size} rows")
         return true
     }
@@ -213,15 +241,27 @@ internal class SeraDirectFeed(
         detailJobs.removeAll{it.isCompleted}
         detailJobs.add(worker.launch{
             try{
-                val details=enrich(rows)?:return@launch
-                if(publishDetails(expected,details)&&page==0&&!personalized&&!savedOnly)onFirstPage?.invoke(details)
+                var details=enrich(rows)
+                if(details==null||details.any{!it.authorResolved||it.repostOf!=null&&it.originalAvailable==null}){
+                    kotlinx.coroutines.delay(750L)
+                    val retry=enrich(rows)
+                    if(retry!=null)details=retry
+                }
+                val resolved=details?:rows
+                if(publishDetails(expected,resolved)&&page==0&&!personalized&&!savedOnly){
+                    val current=mutable.value.details
+                    val cacheRows=rows.mapNotNull{current[it.id]}
+                    if(cacheRows.all{it.authorResolved})onFirstPage?.invoke(cacheRows)
+                }
             }catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(e:Exception){android.util.Log.w("SeraFeed","Optional details failed: "+e.javaClass.simpleName)}
         })
     }
     @Synchronized private fun publishDetails(expected:Long,rows:List<SeraPost>):Boolean{
         if(closed||expected!=generation)return false
-        mutable.value=mutable.value.copy(details=mutable.value.details+rows.associateBy{it.id})
+        val prior=mutable.value
+        val merged=rows.associate{it.id to mergeFeedDetails(it,prior.details[it.id])}
+        mutable.value=prior.copy(details=prior.details+merged)
         android.util.Log.d("SeraFeed","Direct feed details ready: ${rows.size} rows")
         return true
     }

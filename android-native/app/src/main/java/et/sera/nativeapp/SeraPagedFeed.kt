@@ -151,7 +151,7 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
             items(posts.size, key = { index -> posts[index].id }, contentType = { "post" }) { index ->
                 val basePost = posts[index]
                 val post=basePost?.let{enrichedRows[it.id]?:it}
-                val detailsReady=post!=null&&enrichedRows.containsKey(post.id)
+                val detailsReady=post?.interactionsReady==true
                 if (post != null) {
                     Surface(
                         shape = RoundedCornerShape(if(savedOnly)20.dp else 0.dp),
@@ -175,12 +175,12 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                                             modifier = Modifier.fillMaxSize().clip(CircleShape)
                                         )
                                     } else {
-                                        Text(post.author.take(1).uppercase(), color = feedTeal, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                                        Text(if(!post.authorResolved&&post.author=="SERA member") "…" else post.author.take(1).uppercase(), color = feedTeal, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                                     }
                                 }
                                 Column(Modifier.weight(1f).padding(top=2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                    Text(post.author,color=feedInk,fontWeight=FontWeight.SemiBold,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,lineHeight=18.sp,modifier=Modifier.weight(1f,fill=false))
+                                    Text(if(!post.authorResolved&&post.author=="SERA member") "Loading profile…" else post.author,color=feedInk,fontWeight=FontWeight.SemiBold,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,lineHeight=18.sp,modifier=Modifier.weight(1f,fill=false))
                                     if(post.identityVerified)SeraIdentityBadge()
                                     }
                                     if(post.headline.isNotBlank()) Text(post.headline,color=feedMuted,fontSize=11.sp,lineHeight=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -210,8 +210,8 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled=post.originalBody!=null){nativePostId=post.repostOf},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                             SeraAccountAvatar(post.repostAuthor?:"Original post",post.originalAvatar,32)
                                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                                                Text(post.repostAuthor?:"Original post unavailable",color=feedInk,fontWeight=FontWeight.SemiBold,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                                Text("Original · "+postTimeLabel(post.originalTime.orEmpty()),color=feedMuted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                                Text(when(post.originalAvailable){true->post.repostAuthor?:"Loading profile…";false->"Original post unavailable";null->"Loading original post…"},color=feedInk,fontWeight=FontWeight.SemiBold,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                                Text(if(post.originalTime.isNullOrBlank()) "Original post" else "Original · "+postTimeLabel(post.originalTime.orEmpty()),color=feedMuted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                             }
                                             if(post.originalBody!=null)Text("›",fontSize=20.sp,color=feedMuted)
                                         }
@@ -325,7 +325,7 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(selected.repostAuthor?:selected.author, color = feedInk,
                                 fontWeight = FontWeight.SemiBold)
-                            Text((if(selected.repostOf!=null)selected.originalBody.orEmpty().ifBlank{selected.originalTitle?:"Original post unavailable"} else selected.body.ifBlank{selected.title}).take(260),
+                            Text((if(selected.repostOf!=null)selected.originalBody.orEmpty().ifBlank{selected.originalTitle?:if(selected.originalAvailable==false)"Original post unavailable" else "Loading original post…"} else selected.body.ifBlank{selected.title}).take(260),
                                 maxLines = 4, overflow = TextOverflow.Ellipsis,
                                 color = feedMuted, style = MaterialTheme.typography.bodyMedium)
                         }

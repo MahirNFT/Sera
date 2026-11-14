@@ -165,6 +165,32 @@ class SeraFeedLayoutTest {
             assertEquals(true,invalidated.get())
         }finally{feed.close()}
     }
+    @Test fun refreshRetainsIdentityAndRepostUntilFreshDetailsArrive(){
+        val base=SeraPost("post","member","","Fresh body",2,0,0,"post","2026-11-14T00:00:00Z",repostOf="source")
+        val known=base.copy(author="Real Name",authorResolved=true,avatarUrl="https://example.com/avatar",originalAvailable=true,originalAuthorId="original-author",repostAuthor="Original Name",originalBody="Original body",interactionsReady=true)
+        val retained=retainFeedDisplay(base.copy(likes=5,body="Updated body"),known)!!
+        assertEquals("Real Name",retained.author)
+        assertEquals("Original Name",retained.repostAuthor)
+        assertEquals("Original body",retained.originalBody)
+        assertEquals(5,retained.likes)
+        assertEquals("Updated body",retained.body)
+        assertEquals(false,retained.interactionsReady)
+        val unavailable=mergeFeedDetails(base.copy(originalAvailable=false),retained)
+        assertEquals("Real Name",unavailable.author)
+        assertEquals(false,unavailable.originalAvailable)
+        org.junit.Assert.assertNull(unavailable.originalBody)
+        org.junit.Assert.assertNull(unavailable.repostAuthor)
+        org.junit.Assert.assertNull(retainFeedDisplay(base.copy(authorId="other"),known))
+        org.junit.Assert.assertNull(retainFeedDisplay(base.copy(repostOf="new-source"),known)?.originalBody)
+    }
+    @Test fun failedOriginalLookupIsNotConfirmedUnavailable(){
+        val base=SeraPost("post","member","","",0,0,0,"post","2026-11-14T00:00:00Z",repostOf="source")
+        val previous=base.copy(author="Real Name",authorResolved=true,originalAvailable=true,originalBody="Old original")
+        val unresolved=mergeFeedDetails(base,previous)
+        assertEquals("Real Name",unresolved.author)
+        org.junit.Assert.assertNull(unresolved.originalAvailable)
+        org.junit.Assert.assertNull(unresolved.originalBody)
+    }
     @Test fun shortPostDoesNotShowReadMore(){
         compose.setContent{MaterialTheme{SeraFeedCopy("","A short update.",false,{})}}
         compose.onNodeWithTag("sera_feed_expand").assertDoesNotExist()
