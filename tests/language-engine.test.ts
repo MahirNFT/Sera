@@ -45,3 +45,12 @@ test("explicit locale wins over browser preference and unsupported locales fall 
   assert.equal(preferredLocale("ar", ["fr-FR"]), "en");
   assert.equal(preferredLocale(null, []), "en");
 });
+
+// The selector updates client state instead of navigating or re-fetching the route.
+test("language switching does not refresh or navigate the current web page", () => {
+  const selector = readFileSync("components/language-selector.tsx", "utf8");
+  assert.match(selector, /setLang\(next\)/);
+  assert.doesNotMatch(selector, /router\.(?:refresh|push|replace)\(|location\.(?:reload|assign|replace)\(/);
+  const store = readFileSync("components/store.tsx", "utf8");
+  assert.match(store, /const interfaceLocale = value\.locale;/);
+});

@@ -53,7 +53,8 @@ function readStorage() {
     }
     const cookieChoice = document.cookie.match(/(?:^|; )sera-language=([^;]+)/)?.[1];
     const storedChoice = localStorage.getItem("sera-language");
-    const choice = isLocale(storedChoice) ? storedChoice : cookieChoice;
+    const routeChoice = ["/am", "/om", "/en"].includes(window.location.pathname) ? window.location.pathname.slice(1) : undefined;
+    const choice = isLocale(storedChoice) ? storedChoice : isLocale(cookieChoice) ? cookieChoice : routeChoice;
     locale = preferredLocale(choice, navigator.languages.length ? navigator.languages : [navigator.language]);
     lang = contentLanguage(locale);
   } catch {
@@ -128,8 +129,8 @@ export function Provider({
   );
   const [notice, notify] = useState("");
   const htmlLanguage = pageLanguage(pathname, value.locale);
-  const lang: Lang = htmlLanguage === "am" ? "am" : "en";
-  const interfaceLocale = pathname === "/am" ? "am" : pathname === "/om" ? "om" : pathname === "/en" ? "en" : value.locale;
+  const lang: Lang = contentLanguage(value.locale);
+  const interfaceLocale = value.locale;
   useEffect(() => {
     document.documentElement.lang = htmlLanguage;
     document.documentElement.dir = "ltr";
