@@ -38,16 +38,16 @@ internal fun seraChatPalette(dark:Boolean)=if(dark) SeraChatPalette(
 @Composable internal fun seraChatColors()=seraChatPalette(MaterialTheme.colorScheme.surface.luminance()<.5f)
 internal fun seraChatTypography(base:Typography)=base.copy(
     bodyLarge=seraChatBody(base.bodyLarge),
-    bodyMedium=base.bodyMedium.copy(fontFamily=FontFamily.SansSerif,fontSize=14.sp,lineHeight=22.sp,letterSpacing=0.sp,fontWeight=FontWeight.Normal),
-    bodySmall=base.bodySmall.copy(fontFamily=FontFamily.SansSerif,fontSize=12.sp,lineHeight=18.sp,letterSpacing=0.sp),
+    bodyMedium=base.bodyMedium.copy(fontFamily=base.bodyMedium.fontFamily?:FontFamily.SansSerif,fontSize=14.sp,lineHeight=22.sp,letterSpacing=0.sp,fontWeight=FontWeight.Normal),
+    bodySmall=base.bodySmall.copy(fontFamily=base.bodySmall.fontFamily?:FontFamily.SansSerif,fontSize=12.sp,lineHeight=18.sp,letterSpacing=0.sp),
     labelSmall=seraChatMeta(base.labelSmall),
     labelMedium=base.labelMedium.copy(fontSize=12.sp,lineHeight=18.sp,letterSpacing=0.1.sp,fontWeight=FontWeight.Medium),
     labelLarge=base.labelLarge.copy(fontSize=13.sp,lineHeight=20.sp,letterSpacing=0.sp,fontWeight=FontWeight.Medium),
     titleMedium=base.titleMedium.copy(fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-0.15).sp),
     titleLarge=base.titleLarge.copy(fontSize=22.sp,lineHeight=30.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-0.3).sp)
 )
-internal fun seraChatBody(base:TextStyle)=base.copy(fontFamily=FontFamily.SansSerif,fontSize=15.sp,lineHeight=24.sp,letterSpacing=0.sp,fontWeight=FontWeight.Normal)
-internal fun seraChatMeta(base:TextStyle)=base.copy(fontFamily=FontFamily.SansSerif,fontSize=11.sp,lineHeight=16.sp,letterSpacing=0.1.sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum")
+internal fun seraChatBody(base:TextStyle)=base.copy(fontFamily=base.fontFamily?:FontFamily.SansSerif,fontSize=15.sp,lineHeight=24.sp,letterSpacing=0.sp,fontWeight=FontWeight.Normal)
+internal fun seraChatMeta(base:TextStyle)=base.copy(fontFamily=base.fontFamily?:FontFamily.SansSerif,fontSize=11.sp,lineHeight=16.sp,letterSpacing=0.1.sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum")
 internal fun seraChatBubbleShape(own:Boolean)=if(own)
     RoundedCornerShape(topStart=22.dp,topEnd=22.dp,bottomStart=22.dp,bottomEnd=9.dp)
     else RoundedCornerShape(topStart=22.dp,topEnd=22.dp,bottomStart=9.dp,bottomEnd=22.dp)

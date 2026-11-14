@@ -512,6 +512,10 @@ internal fun SeraApp(
         dataLoading = false
     }
     if (showComposer && accessToken != null && authenticatedUserId.isNotBlank()) SeraComposer(userId = authenticatedUserId, token = accessToken!!, initialKind=composerInitialKind, onPublished = { showComposer = false; composerInitialKind=null; refresh++ }, onDismiss = { showComposer = false; composerInitialKind=null })
+    var fontImportResult by remember { mutableStateOf<Boolean?>(null) }
+    val fontPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { fontImportResult = SeraBenaiahFont.install(context.applicationContext, uri) }
+    }
     if (showLanguagePicker) {
         val locales = listOf("en" to "English", "am" to "አማርኛ", "om" to "Afaan Oromoo")
         AlertDialog(onDismissRequest = { showLanguagePicker = false },
@@ -523,6 +527,15 @@ internal fun SeraApp(
                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
                     }, modifier = Modifier.fillMaxWidth()) { Text(name) }
                 }
+                HorizontalDivider()
+                Text(stringResource(R.string.language_benaiah_title), style=MaterialTheme.typography.titleSmall, modifier=Modifier.padding(top=8.dp))
+                Text(stringResource(R.string.language_benaiah_description), style=MaterialTheme.typography.bodySmall)
+                TextButton(onClick={fontPicker.launch(arrayOf("*/*"))}, modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.language_benaiah_import)) }
+                val revision=SeraBenaiahFont.revision
+                if (remember(revision){SeraBenaiahFont.installed(context)}) {
+                    TextButton(onClick={scope.launch{SeraBenaiahFont.remove(context.applicationContext);fontImportResult=null}}) { Text(stringResource(R.string.language_benaiah_remove)) }
+                }
+                fontImportResult?.let { ok -> Text(stringResource(if(ok)R.string.language_benaiah_success else R.string.language_benaiah_invalid), style=MaterialTheme.typography.bodySmall, color=if(ok)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             } },
             confirmButton = { TextButton(onClick = { showLanguagePicker = false }) { Text(stringResource(R.string.close)) } })
     }

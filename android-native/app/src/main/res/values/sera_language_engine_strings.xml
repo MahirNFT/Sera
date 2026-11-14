@@ -56,4 +56,10 @@
     <string name="language_activity_missed">%1$s called you while you were away</string>
     <string name="language_activity_other">%1$s interacted with you</string>
     <string name="language_video_call">Video call</string>
+    <string name="language_benaiah_title">Amharic font · Benaiah</string>
+    <string name="language_benaiah_description">Import your Benaiah TTF from this device. It stays private and works offline.</string>
+    <string name="language_benaiah_import">Import Benaiah font</string>
+    <string name="language_benaiah_remove">Use default Amharic font</string>
+    <string name="language_benaiah_success">Benaiah is ready for Amharic.</string>
+    <string name="language_benaiah_invalid">This file does not match the supported Benaiah TTF.</string>
 </resources>

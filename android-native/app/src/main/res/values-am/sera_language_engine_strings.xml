@@ -56,4 +56,10 @@
     <string name="language_activity_missed">%1$s በማይገኙበት ጊዜ ደወሉልዎ</string>
     <string name="language_activity_other">%1$s ከእርስዎ ጋር ተገናኙ</string>
     <string name="language_video_call">የቪዲዮ ጥሪ</string>
+    <string name="language_benaiah_title">የአማርኛ ፊደል · Benaiah</string>
+    <string name="language_benaiah_description">የBenaiah TTF ፋይልዎን ከመሣሪያዎ ያስገቡ። ግላዊ ሆኖ ይቀመጣል፣ ያለ ኢንተርኔትም ይሠራል።</string>
+    <string name="language_benaiah_import">የBenaiah ፊደል ያስገቡ</string>
+    <string name="language_benaiah_remove">ነባሪውን የአማርኛ ፊደል ይጠቀሙ</string>
+    <string name="language_benaiah_success">Benaiah ለአማርኛ ዝግጁ ነው።</string>
+    <string name="language_benaiah_invalid">ይህ ፋይል ከሚደገፈው የBenaiah TTF ፋይል ጋር አይዛመድም።</string>
 </resources>

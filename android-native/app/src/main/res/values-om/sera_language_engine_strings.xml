@@ -56,4 +56,10 @@
     <string name="language_activity_missed">%1$s yeroo ati hin jirre siif bilbile</string>
     <string name="language_activity_other">%1$s si waliin wal qunname</string>
     <string name="language_video_call">Bilbila viidiyoo</string>
+    <string name="language_benaiah_title">Qubee Amaaraa · Benaiah</string>
+    <string name="language_benaiah_description">Faayila Benaiah TTF kee meeshaa kana irraa galchi. Dhuunfaatti kuufama; intarneetii malee hojjeta.</string>
+    <string name="language_benaiah_import">Qubee Benaiah galchi</string>
+    <string name="language_benaiah_remove">Qubee Amaaraa durtii fayyadami</string>
+    <string name="language_benaiah_success">Benaiah Afaan Amaaraatiif qophaa\'eera.</string>
+    <string name="language_benaiah_invalid">Faayilli kun Benaiah TTF deeggaramu waliin hin walsimu.</string>
 </resources>
