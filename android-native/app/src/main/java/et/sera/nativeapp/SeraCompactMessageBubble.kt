@@ -34,7 +34,7 @@ internal fun SeraCompactMessageBubble(own:Boolean,color:Color,modifier:Modifier=
 internal fun ColumnScope.SeraCompactReceipt(time:String,own:Boolean,delivered:Boolean,read:Boolean,foreground:Color,edited:Boolean=false){
     Row(Modifier.align(Alignment.End).padding(top=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         if(edited)Text("Edited ·",color=foreground,style=seraChatMeta(MaterialTheme.typography.labelSmall))
-        Text(time,color=foreground,style=seraChatMeta(MaterialTheme.typography.labelSmall))
+        if(time.isNotBlank())Text(time,color=foreground,style=seraChatMeta(MaterialTheme.typography.labelSmall))
         if(own&&!read){
             val status=if(delivered)"Delivered" else "Sent"
             val tint by animateColorAsState(if(delivered)seraChatColors().read else foreground,tween(150),label="Receipt tint")

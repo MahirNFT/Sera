@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -63,6 +64,10 @@ class PremiumMessageUiTest {
    }
   }
   compose.onNodeWithTag("sera_message_avatar_reply",useUnmergedTree=true).assertExists()
+  val bubble=compose.onNodeWithTag("sera_message_reply",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+  val time=compose.onNodeWithTag("sera_message_time_reply",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+  assertTrue("Incoming timestamp must sit outside the bubble on its right",time.left>=bubble.right)
+  assertTrue("Timestamp must be vertically centered",kotlin.math.abs(time.center.y-bubble.center.y)<2f)
   compose.onNodeWithTag("sera_quote_reply",useUnmergedTree=true).performClick()
   compose.runOnIdle{assertEquals("original",quote)}
   compose.onNodeWithTag("sera_message_reply",useUnmergedTree=true).performSemanticsAction(SemanticsActions.OnLongClick)
@@ -74,4 +79,17 @@ class PremiumMessageUiTest {
   compose.onNodeWithText("Copy text").assertExists()
   compose.onNodeWithContentDescription("React ❤️").assertDoesNotExist()
  }
+ @Test fun outgoingTimestampIsOutsideAndCentered(){
+  val message=NativeMessage("outgoing","me","Hello","","2026-11-13T10:01:00Z","",emptyList())
+  compose.setContent{MaterialTheme{
+   val context=LocalContext.current
+   val playback=remember{SeraChatPlayback(context.applicationContext)}
+   SeraNativeMessageRow(message=message,originalMessage=null,userId="me",peerName="Contact",token="",playback=playback,maxBubbleWidth=300.dp,inboxInk=Color.Black,inboxSoft=Color.LightGray,chatSurface=Color.White,muted=Color.DarkGray,accent=Color(0xFF087E83),outgoing=Color(0xFF087478),incoming=Color(0xFFE7F0EF),menuOpen=false,onMenu={},onReply={},onReact={},onForward={},onCopy={},onUnsend={},onReaction={},onImage={},onError={})
+  }}
+  val bubble=compose.onNodeWithTag("sera_message_outgoing",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+  val time=compose.onNodeWithTag("sera_message_time_outgoing",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+  assertTrue("Outgoing timestamp must sit outside the bubble on its left",time.right<=bubble.left)
+  assertTrue("Timestamp must be vertically centered",kotlin.math.abs(time.center.y-bubble.center.y)<2f)
+ }
+
 }
