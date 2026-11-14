@@ -143,3 +143,14 @@ html[data-sera-theme=dark] .sera-premium-composer .sera-premium-types button[ari
  .sera-social-composer-dialog:has(textarea:focus) .sera-premium-footer{padding-top:6px;gap:8px}
  .sera-social-composer-dialog:has(textarea:focus) .sera-premium-footer button{min-height:44px;font-size:13px}
 }
+
+/* Direct touch tracking overrides resting height only during an active drag. */
+@media(max-width:700px){
+ :is(.sera-compose-dialog,.sera-conversation-sheet,.sera-repost-sheet,.sera-control-dialog)[data-sheet-dragging="true"]{
+  height:var(--sera-drag-height)!important;max-height:var(--sera-drag-height)!important;transition:none!important;animation:none!important;
+ }
+}
+
+@media(max-width:700px){
+ :is(.sera-compose-dialog,.sera-conversation-sheet,.sera-repost-sheet,.sera-control-dialog)[data-sheet-interacted="true"]{animation:none!important}
+}

@@ -1,0 +1,45 @@
+/* Sera fluid motion: use browser-native scrolling and paint-safe feedback.
+   No synthetic scroll loop, permanent layer promotion, or layout changes. */
+:root {
+  --sera-motion-press: 85ms;
+  --sera-motion-release: 180ms;
+  --sera-motion-settle: 240ms;
+  --sera-motion-ease: cubic-bezier(.2,.75,.25,1);
+}
+:where(.sera-chat-scroll,.sera-conversation-scroll,.sera-compose-dialog-content,.sera-repost-sheet) {
+  overscroll-behavior-y: contain;
+  scroll-behavior: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Animate the glyph, not the hit target or positioning transform. */
+  :where(.sera-app-header .header-control,.sera-mobile-dock a,.sera-chat-icon,.social-post-actions button,.sera-conversation-header button)
+    > :is(svg,img) {
+    transition: scale var(--sera-motion-release) var(--sera-motion-ease);
+  }
+  :where(.sera-app-header .header-control,.sera-mobile-dock a,.sera-chat-icon,.sera-conversation-header button)
+    :is(svg,img) { transform-origin: center; }
+  :where(.sera-app-header .header-control,.sera-mobile-dock a,.sera-chat-icon,.sera-conversation-header button)
+    :is(svg,img) { transition: scale var(--sera-motion-release) var(--sera-motion-ease); }
+  :where(.sera-app-header .header-control,.sera-mobile-dock a,.sera-chat-icon,.sera-conversation-header button):not(:disabled):not([aria-disabled="true"]):active
+    :is(svg,img) {
+    scale: .93;
+    transition-duration: var(--sera-motion-press);
+  }
+  .sera-mobile-dock { transition: translate var(--sera-motion-settle) var(--sera-motion-ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  :where(.sera-app-header,.sera-mobile-dock,.sera-chat-workspace,.sera-conversation-sheet,.sera-compose-dialog,.sera-repost-sheet),
+  :where(.sera-app-header,.sera-mobile-dock,.sera-chat-workspace,.sera-conversation-sheet,.sera-compose-dialog,.sera-repost-sheet) * {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Keep drag tracking direct; settle only once a gesture has ended. */
+@media (max-width:700px) and (prefers-reduced-motion:no-preference) {
+  .sera-chat-page .sera-chat-wrapper-90:not([data-dragging=true]):not([data-keyboard=true]) {
+    transition:top var(--sera-motion-settle) var(--sera-motion-ease),height var(--sera-motion-settle) var(--sera-motion-ease);
+  }
+}

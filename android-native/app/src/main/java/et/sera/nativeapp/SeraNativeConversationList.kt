@@ -127,11 +127,11 @@ import java.net.URL
             if (error.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically){Text(error,modifier=Modifier.weight(1f),color=MaterialTheme.colorScheme.error,fontSize=12.sp);TextButton(onClick=onRetry){Text("Retry")}}
             if (!loading && conversations.isEmpty() && error.isBlank())
                 Text("No conversations yet. Start a conversation from SERA Network.", modifier = Modifier.padding(top = 20.dp))
-            val filtered = conversations.filter { (if(archivedOnly)it.archived else !it.archived&&(!unreadOnly||it.unread>0||it.markedUnread))&&(it.peerName.contains(search.trim(), ignoreCase = true)||it.preview.contains(search.trim(),ignoreCase=true)) }.sortedWith(compareByDescending<NativeConversation>{it.pinned}.thenByDescending{it.lastAt})
+            val filtered = remember(conversations,archivedOnly,unreadOnly,search) { conversations.filter { (if(archivedOnly)it.archived else !it.archived&&(!unreadOnly||it.unread>0||it.markedUnread))&&(it.peerName.contains(search.trim(), ignoreCase = true)||it.preview.contains(search.trim(),ignoreCase=true)) }.sortedWith(compareByDescending<NativeConversation>{it.pinned}.thenByDescending{it.lastAt}) }
             if(unreadOnly&&filtered.isEmpty()&&!loading&&search.isBlank())Text("You’re all caught up.",modifier=Modifier.padding(16.dp),color=muted)
             if (search.isNotBlank() && filtered.isEmpty() && !loading) Text("No matching conversations.", modifier = Modifier.padding(vertical = 16.dp), color = Color.Gray)
             LazyColumn(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(1.dp),contentPadding=PaddingValues(bottom=12.dp)) {
-                itemsIndexed(filtered, key = { _,c -> c.id }) { index,conversation ->
+                itemsIndexed(filtered, key = { _,c -> c.id }, contentType = { _,_ -> "conversation" }) { index,conversation ->
                     Column(Modifier.fillMaxWidth()) {
                     Card(onClick = {onSelect(conversation)},
                         shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().pointerInput(conversation.id){var dx=0f;detectHorizontalDragGestures(onDragStart={dx=0f},onHorizontalDrag={change,amount->change.consume();dx+=amount},onDragEnd={if(kotlin.math.abs(dx)>52.dp.toPx())revealed=if(revealed==conversation.id)null else conversation.id},onDragCancel={dx=0f})},

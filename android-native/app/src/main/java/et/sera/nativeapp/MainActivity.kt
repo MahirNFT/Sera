@@ -21,8 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -132,6 +131,7 @@ internal fun SeraApp(
     pushKind:String?=null, onPushConsumed:()->Unit={}
 ) {
     val session = remember { SessionStore(context) }
+    val lowRam = remember(context) { (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true }
     val haptics = LocalHapticFeedback.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -687,10 +687,7 @@ internal fun SeraApp(
                                     .padding(top = 60.dp, bottom = bottomInset + if (expanded) 0.dp else 76.dp)
                                 Crossfade(
                                     targetState = baseTab,
-                                    animationSpec = spring(
-                                        stiffness = Spring.StiffnessMediumLow,
-                                        dampingRatio = Spring.DampingRatioNoBouncy
-                                    ),
+                                    animationSpec = tween(durationMillis = if (lowRam) 0 else 140),
                                     label = "section transition"
                                 ) { currentTab ->
                                     pageStateHolder.SaveableStateProvider(currentTab) {
