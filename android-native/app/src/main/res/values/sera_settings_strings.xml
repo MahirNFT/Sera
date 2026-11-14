@@ -1,0 +1,10 @@
+<resources>
+    <string name="sera_settings_account">Account &amp; content</string>
+    <string name="sera_settings_storage">Storage &amp; performance</string>
+    <string name="sera_settings_device">Device &amp; permissions</string>
+    <string name="sera_settings_tagline">Manage your Sera experience</string>
+    <string name="sera_settings_search">Search settings</string>
+    <string name="sera_settings_empty">No matching settings</string>
+    <string name="sera_settings_permissions">Manage camera, microphone, notifications and other permissions in Android Settings.</string>
+    <string name="sera_settings_open">Open Android app settings</string>
+</resources>
