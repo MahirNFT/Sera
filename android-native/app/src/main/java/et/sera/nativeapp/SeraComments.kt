@@ -219,7 +219,7 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                 placeholder = { Text(stringResource(R.string.write_comment)) }, modifier = Modifier.weight(1f),
                 maxLines = 3, enabled = !sending, shape = RoundedCornerShape(24.dp),
                 singleLine=false,
-                keyboardOptions = seraMultilineKeyboard
+                keyboardOptions = seraMultilineKeyboard, textStyle = seraInputTextStyle()
             )
             }
             if (publishingError.isNotBlank()) Text(publishingError, color = MaterialTheme.colorScheme.error)

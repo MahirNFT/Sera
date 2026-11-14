@@ -54,7 +54,7 @@ internal fun SeraNativePasswordRecovery(onBack: () -> Unit) {
             value = email, onValueChange = { email = it.take(254) },
             label = { Text(stringResource(R.string.email_address)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            singleLine = true, modifier = Modifier.fillMaxWidth()
+            singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape
         )
         Button(
             onClick = {
