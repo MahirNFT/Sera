@@ -1,0 +1,31 @@
+name: Language Engine QA
+on:
+  push:
+    branches: [feature/sera-language-engine-1]
+  pull_request:
+    branches: [release/sera-stable-integration]
+    paths:
+      - "lib/i18n.ts"
+      - "lib/locales.ts"
+      - "components/store.tsx"
+      - "android-native/app/src/main/res/**"
+      - "tests/language-engine.test.ts"
+permissions:
+  contents: read
+concurrency:
+  group: language-engine-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  language:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx --test tests/language-engine.test.ts
+      - run: npm run typecheck
+      - run: npm test
