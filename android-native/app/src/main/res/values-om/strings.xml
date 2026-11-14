@@ -51,4 +51,9 @@
 <string name="composer_notice">Maxxansoonni osoo hawaasaaf hin mul’atin nageenyaaf ni ilaalamu. Wiixineen hanga maxxanfamutti meeshaa kana irratti olkaa’ama.</string>
 <string name="profile_identity">Eenyummaa ogummaa kee</string>
 <string name="profile_pending">Piroofaayilii gulaaluu, CV olkaa’uu fi hojiiwwan kee bulchuun appii kana waliin wal qabsiifamaa jira.</string>
+<string name="connection_unavailable">Walqunnamtiin hin argamu</string>
+<string name="saved_session_safe">Haalli seensaa kee olkaa’ame nagaadha. Itti fufuuf irra deebi’ii wal qunnami.</string>
+<string name="sign_in_instead">Bakka isaa seeni</string>
+<string name="connecting_securely">Nageenyaan wal qunnamaa jira…</string>
+<string name="preparing_workspace">Iddoo hojii kee qopheessaa jira</string>
 </resources>
