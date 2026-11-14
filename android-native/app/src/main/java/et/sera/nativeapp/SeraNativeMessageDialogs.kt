@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
     var busy by remember{mutableStateOf(false)}
     AlertDialog(onDismissRequest={if(!busy)onDismiss()},title={Text(stringResource(R.string.language_forward_message))},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         Text(source.body.take(120),maxLines=3,overflow=TextOverflow.Ellipsis,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(query,{query=it},singleLine=true,placeholder={Text(stringResource(R.string.language_search_conversations))},modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(query,{query=it},singleLine=true,placeholder={Text(stringResource(R.string.language_search_conversations))},modifier=Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
         LazyColumn(Modifier.heightIn(max=220.dp)){
             items(conversations.filter{it.peerName.contains(query.trim(),true)},key={it.id}){conversation->
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){

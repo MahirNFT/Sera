@@ -117,15 +117,15 @@ internal fun SeraNativeProfileEditor(
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             if (!loading && error.isBlank() || !loading && form.fullName.isNotBlank()) {
                 OutlinedTextField(form.fullName, { if (it.length <= 100) form = form.copy(fullName = it) },
-                    label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedTextField(form.headline, { if (it.length <= 160) form = form.copy(headline = it) },
-                    label = { Text("Professional headline") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text("Professional headline") }, modifier = Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedTextField(form.location, { if (it.length <= 120) form = form.copy(location = it) },
-                    label = { Text("Location") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text("Location") }, modifier = Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedTextField(form.skills, { if (it.length <= 1000) form = form.copy(skills = it) },
-                    label = { Text("Skills") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    label = { Text("Skills") }, modifier = Modifier.fillMaxWidth(), minLines = 2, textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedTextField(form.summary, { if (it.length <= 2000) form = form.copy(summary = it) },
-                    label = { Text("About me") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                    label = { Text("About me") }, modifier = Modifier.fillMaxWidth(), minLines = 3, textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 Button(onClick = {
                     saving = true
                     error = ""

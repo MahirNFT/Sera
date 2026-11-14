@@ -230,13 +230,13 @@ internal fun SeraNativeJobComposer(
                     color = jobTeal, fontWeight = FontWeight.Bold)
                 OutlinedTextField(title, { if (it.length <= 160) title = it },
                     label = { Text("Job title *") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp))
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
                 OutlinedTextField(company, { if (it.length <= 160) company = it },
                     label = { Text("Organization *") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp))
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
                 OutlinedTextField(location, { if (it.length <= 160) location = it },
                     label = { Text("City or remote region *") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp))
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { expanded = true },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
@@ -265,12 +265,12 @@ internal fun SeraNativeJobComposer(
                         label = { Text("Minimum ETB") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true, isError = minSalary == null,
-                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(17.dp))
+                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
                     OutlinedTextField(salaryMax, { if (it.length <= 10 && it.all(Char::isDigit)) salaryMax = it },
                         label = { Text("Maximum ETB") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true, isError = !salaryValid,
-                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(17.dp))
+                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
                 }
                 Text("Use 0 and 0 when compensation is not specified.",
                     style = MaterialTheme.typography.bodySmall, color = Color(0xFF687E81))
@@ -281,11 +281,11 @@ internal fun SeraNativeJobComposer(
                     label = { Text("Responsibilities and description *") },
                     modifier = Modifier.fillMaxWidth(), minLines = 5,
                     shape = RoundedCornerShape(17.dp),
-                    supportingText = { Text("${description.length} / 12,000") })
+                    supportingText = { Text("${description.length} / 12,000") }, textStyle = seraInputTextStyle())
                 OutlinedTextField(requirements, { if (it.length <= 8000) requirements = it },
                     label = { Text("Experience and requirements *") },
                     modifier = Modifier.fillMaxWidth(), minLines = 3,
-                    shape = RoundedCornerShape(17.dp))
+                    shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
                 Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
                     Checkbox(checked = acknowledged, onCheckedChange = { acknowledged = it },
                         colors = CheckboxDefaults.colors(checkedColor = jobTeal))

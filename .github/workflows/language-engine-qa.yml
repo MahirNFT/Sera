@@ -1,7 +1,7 @@
 name: Language Engine QA
 on:
   push:
-    branches: [feature/sera-language-engine-1]
+    branches: [feature/sera-language-engine-1, feature/sera-premium-inputs]
   pull_request:
     branches: [release/sera-stable-integration]
     paths:
@@ -10,6 +10,8 @@ on:
       - "components/store.tsx"
       - "android-native/app/src/main/res/**"
       - "tests/language-engine.test.ts"
+      - "app/sera-premium-inputs.css"
+      - "android-native/app/src/main/java/**"
 permissions:
   contents: read
 concurrency:

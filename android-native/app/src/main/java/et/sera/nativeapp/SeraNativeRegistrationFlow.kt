@@ -155,13 +155,13 @@ fun SeraNativeRegistrationFlow(
             OutlinedTextField(
                 value = name, onValueChange = { if (it.length <= 100) name = it },
                 label = { Text(stringResource(R.string.auth_full_name)) }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), textStyle = seraInputTextStyle()
             )
             OutlinedTextField(
                 value = email, onValueChange = { if (it.length <= 254) email = it },
                 label = { Text(stringResource(R.string.email_address)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)
+                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), textStyle = seraInputTextStyle()
             )
             OutlinedTextField(
                 value = password, onValueChange = { if (it.length <= 128) password = it },
@@ -169,14 +169,14 @@ fun SeraNativeRegistrationFlow(
                 supportingText = { Text(stringResource(R.string.auth_password_hint)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true, modifier = Modifier.fillMaxWidth()
+                singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape
             )
             OutlinedTextField(
                 value = confirm, onValueChange = { if (it.length <= 128) confirm = it },
                 label = { Text(stringResource(R.string.auth_confirm_password)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true, modifier = Modifier.fillMaxWidth()
+                singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape
             )
             Text(stringResource(R.string.auth_professional_path), color = authGray, fontSize = 11.sp,
                 letterSpacing = 1.sp, fontWeight = FontWeight.Bold)

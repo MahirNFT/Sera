@@ -54,3 +54,15 @@ test("language switching does not refresh or navigate the current web page", () 
   const store = readFileSync("components/store.tsx", "utf8");
   assert.match(store, /const interfaceLocale = value\.locale;/);
 });
+
+test("premium inputs preserve shared styling and explicit text-only scope", () => {
+  const css = readFileSync("app/sera-premium-inputs.css", "utf8");
+  assert.match(css, /\.sera-premium-composer \.sera-premium-editor textarea/);
+  assert.match(css, /\.sera-chat-page \.sera-chat-compose-row textarea/);
+  assert.match(css, /data-sera-theme=dark/);
+  assert.match(css, /input:is\(\[type=text\]/);
+  assert.match(readFileSync("app/layout.tsx", "utf8"), /sera-premium-inputs\.css/);
+  const native = readFileSync("android-native/app/src/main/java/et/sera/nativeapp/SeraInputDesign.kt", "utf8");
+  assert.match(native, /MaterialTheme\.typography\.bodyLarge/);
+  assert.match(native, /fillMaxWidth\(\)/);
+});

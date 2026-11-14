@@ -205,7 +205,7 @@ private fun SeraSocialFirstSignIn(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = entryTeal, unfocusedBorderColor = Color(0xFFD1DEDD),
                     focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
-                )
+                ), textStyle = seraInputTextStyle()
             )
             OutlinedTextField(
                 value = password, onValueChange = onPasswordChange, singleLine = true,
@@ -225,7 +225,7 @@ private fun SeraSocialFirstSignIn(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = entryTeal, unfocusedBorderColor = Color(0xFFD1DEDD),
                     focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
-                )
+                ), textStyle = seraInputTextStyle()
             )
             TextButton(
                 onClick = onRecover, modifier = Modifier.align(Alignment.End).height(30.dp),
