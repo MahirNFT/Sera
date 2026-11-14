@@ -17,6 +17,7 @@ import {
   UserRound,
   X,
   ArrowUpRight,
+  ArrowLeft,
   Check,
   LogOut,
   Sparkles,
@@ -55,6 +56,8 @@ export function Shell({
 }) {
   const { lang, t, state, setState, notice, storageError } = useSera();
   const pathname = usePathname();
+  const authPage = pathname === "/sign-in" || pathname === "/sign-up";
+  const backToWebsite = lang === "am" ? "ወደ ድረ ገጽ ተመለስ" : lang === "om" ? "Gara marsariitiitti deebi'i" : "Back to website";
   const privateWorkspace =
     authenticated &&
     [
@@ -98,7 +101,7 @@ export function Shell({
       };
     }
     if (el.open) el.close();
-  }, [open]);
+  }, [open, authPage]);
   useEffect(() => {
     const root = document.documentElement;
     delete root.dataset.navHidden;
@@ -146,6 +149,17 @@ export function Shell({
       <a href="#main-content" className="skip-link">
         {t("skipContent")}
       </a>
+      {authPage ? (
+        <header className="site-header sera-app-header sera-auth-header" lang={lang} dir="ltr" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)",gap:8}}>
+          <Link href="/" className="sera-auth-back" style={{display:"inline-flex",alignItems:"center",justifySelf:"start",gap:6,minHeight:44,maxWidth:"100%",color:"var(--sera-accent)",fontSize:12,fontWeight:700,lineHeight:1.25,textDecoration:"none"}}>
+            <ArrowLeft size={18} aria-hidden="true" style={{flexShrink:0}}/>
+            <span>{backToWebsite}</span>
+          </Link>
+          <Link href="/" className="sera-header-wordmark" aria-label="Sera home" style={{position:"static",transform:"none",gridColumn:2,display:"inline-flex",alignItems:"center",justifyContent:"center",minWidth:44,minHeight:44}}>
+            <img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={28}/>
+          </Link>
+        </header>
+      ) : (
       <header className="site-header sera-app-header" lang={lang} dir="ltr">
         <button
           ref={trigger}
@@ -166,7 +180,8 @@ export function Shell({
           {authenticated&&<div className="sera-profile-menu" ref={profileMenu}><button ref={profileTrigger} className="header-control sera-profile-trigger" aria-label="Profile menu" aria-expanded={profileOpen} aria-controls="sera-profile-popover" onClick={()=>setProfileOpen(v=>!v)}><MemberAvatar name={profileName} photo={profilePhoto} size={32}/></button>{profileOpen&&<div id="sera-profile-popover" className="sera-profile-popover" aria-label="Account actions"><div className="sera-profile-popover-name"><MemberAvatar name={profileName} photo={profilePhoto} size={44}/><div><strong>{profileName}{identityVerified&&<IdentityBadge/>}</strong>{profileHeadline&&<small>{profileHeadline}</small>}</div></div><Link href={profileHref} onClick={()=>setProfileOpen(false)}><UserRound size={19}/> View profile</Link><Link href="/settings?edit=1" onClick={()=>setProfileOpen(false)}><Pencil size={19}/> Edit profile</Link><Link href="/settings" onClick={()=>setProfileOpen(false)}><Settings size={19}/> Settings & privacy</Link><SignOutControl userId={profileId}/></div>}</div>}
         </div>
       </header>
-      <dialog
+      )}
+      {!authPage && <dialog
         lang={lang}
         dir="ltr"
         ref={dialog}
@@ -311,7 +326,7 @@ export function Shell({
               : t("demoNote")}
           </p>
         </div>
-      </dialog>
+      </dialog>}
       <main id="main-content" className="sera-main" tabIndex={-1}>
         <TranslationNotice />
         {children}
