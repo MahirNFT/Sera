@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { translate, type Key } from "../lib/i18n";
+import { isLocale, locales } from "../lib/locales";
+
+const root = "android-native/app/src/main/res";
+const resources = (folder: string) => {
+  const xml = readFileSync(`${root}/${folder}/strings.xml`, "utf8");
+  const entries = [...xml.matchAll(/<string name="([^"]+)">([\s\S]*?)<\/string>/g)];
+  const map = new Map(entries.map((entry) => [entry[1], entry[2]]));
+  assert.equal(map.size, entries.length, `Duplicate strings in ${folder}`);
+  return map;
+};
+test("core Android resources cover every key in English, Amharic and Afaan Oromoo", () => {
+  const english = resources("values");
+  for (const folder of ["values-am", "values-om"]) {
+    const localized = resources(folder);
+    assert.deepEqual([...localized.keys()].sort(), [...english.keys()].sort());
+    for (const [key, value] of localized) assert.ok(value.trim(), `${folder}: ${key}`);
+    assert.equal(localized.get("app_name"), "Sera");
+  }
+  assert.equal(resources("values-am").get("refresh_feed"), "ልጥፎችን አድስ");
+});
+test("web interface dictionary has explicit Afaan Oromoo translations for every key", () => {
+  const source = readFileSync("lib/i18n.ts", "utf8");
+  const [english, oromo] = source.split("const oromo:");
+  const keys = [...english.matchAll(/^  (\w+): \[/gm)].map(m => m[1] as Key);
+  const translated = [...oromo.matchAll(/^  "(\w+)":/gm)].map(m => m[1]);
+  assert.ok(keys.length > 0);
+  assert.deepEqual([...keys].sort(), translated.sort());
+  for (const key of keys) for (const locale of ["en", "am", "om"] as const) {
+    assert.ok(translate(locale, key).trim(), `${locale}: ${key}`);
+  }
+});
+test("only the three supported UI locales are accepted", () => {
+  assert.deepEqual(locales.map(l => l.code), ["en", "am", "om"]);
+  for (const value of ["ar", "ti", "so", "aa", "fr", null]) assert.equal(isLocale(value), false);
+});
