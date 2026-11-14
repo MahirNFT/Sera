@@ -1,0 +1,36 @@
+<resources>
+    <string name="language_company">Company</string>
+    <string name="language_search_conversations">Search conversations</string>
+    <string name="language_all">All</string>
+    <string name="language_unread">Unread</string>
+    <string name="language_archived">Archived</string>
+    <string name="language_dismiss">Dismiss</string>
+    <string name="language_no_conversations">No conversations yet. Start a conversation from SERA Network.</string>
+    <string name="language_caught_up">You’re all caught up.</string>
+    <string name="language_no_matching_conversations">No matching conversations.</string>
+    <string name="language_starred_messages">All starred messages</string>
+    <string name="language_saved_messages_sync">Saved messages · syncing…</string>
+    <string name="language_unsend_question">Unsend message?</string>
+    <string name="language_unsend_explainer">This message will be removed for everyone.</string>
+    <string name="language_unsend">Unsend</string>
+    <string name="language_react_message">React to message</string>
+    <string name="language_forward_message">Forward message</string>
+    <string name="language_forwarding">Forwarding…</string>
+    <string name="language_forward">Forward</string>
+    <string name="language_professional_activity">Your professional activity</string>
+    <string name="language_sounds">Sounds</string>
+    <string name="language_read_all">Read all</string>
+    <string name="language_saved_activity">Saved activity · checking for updates</string>
+    <string name="language_career_alerts">Career alerts</string>
+    <string name="language_automatic_job_matches">Automatic job matches</string>
+    <string name="language_job_alert_limit">Up to 3 relevant opportunities per day.</string>
+    <string name="language_refresh_job_matches">Refresh job matches</string>
+    <string name="language_call_back">Open conversation to call back</string>
+    <string name="language_open_team_conversation">Open team conversation</string>
+    <string name="language_previous">Previous</string>
+    <string name="language_next">Next</string>
+    <string name="language_unread_count">Unread: %1$s</string>
+    <string name="language_page">Page %1$d</string>
+    <string name="language_matches">Matches: %1$s</string>
+    <string name="language_activity_count">Activities: %1$d</string>
+</resources>

@@ -1,5 +1,7 @@
 package et.sera.nativeapp
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -127,15 +129,15 @@ private fun dateGroup(r:JSONObject):String{val now=java.time.LocalDate.now(ZoneI
  val groups=groupNativeNotifications(rows.take(30))
  Column(modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
   Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically){
-   Column(Modifier.weight(1f)){Text("Notifications",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text(if(unread>0)"$unread unread" else "Your professional activity",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)}
-   TextButton(onClick={sounds=true}){Text("Sounds")};TextButton(onClick={mark(null)},enabled=unread>0&&!marking&&liveActivity){Text("Read all")}
+   Column(Modifier.weight(1f)){Text(stringResource(R.string.notifications),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text(if(unread>0)stringResource(R.string.language_unread_count,unread.toString()) else stringResource(R.string.language_professional_activity),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)}
+   TextButton(onClick={sounds=true}){Text(stringResource(R.string.language_sounds))};TextButton(onClick={mark(null)},enabled=unread>0&&!marking&&liveActivity){Text(stringResource(R.string.language_read_all))}
   }
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){notificationTabs.forEach{t->FilterChip(selected=tab==t,onClick={if(tab!=t){tab=t;page=1;rows=emptyList();liveActivity=false;loading=true}},label={Text(t)})}}
-  if(savedActivity)Text("Saved activity · checking for updates",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+  if(savedActivity)Text(stringResource(R.string.language_saved_activity),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
   if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)){
-   if(tab=="Opportunities")item{ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Career alerts",style=MaterialTheme.typography.titleMedium);Row(verticalAlignment=Alignment.CenterVertically){Text("Automatic job matches",Modifier.weight(1f));Switch(checked=enabled,onCheckedChange={preference(it)},enabled=!marking&&!loading&&liveActivity)};Text("Up to 3 relevant opportunities per day.",style=MaterialTheme.typography.bodySmall);TextButton(enabled=!marking,onClick={marking=true;scope.launch{val r=withContext(Dispatchers.IO){spaceCall(token,"sera_refresh_job_alerts")};marking=false;error=r.second;if(r.first!=null){refresh++;SeraUnreadRefresh.changed()}}}){Text("Refresh job matches")}}}}
+   if(tab=="Opportunities")item{ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text(stringResource(R.string.language_career_alerts),style=MaterialTheme.typography.titleMedium);Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.language_automatic_job_matches),Modifier.weight(1f));Switch(checked=enabled,onCheckedChange={preference(it)},enabled=!marking&&!loading&&liveActivity)};Text(stringResource(R.string.language_job_alert_limit),style=MaterialTheme.typography.bodySmall);TextButton(enabled=!marking,onClick={marking=true;scope.launch{val r=withContext(Dispatchers.IO){spaceCall(token,"sera_refresh_job_alerts")};marking=false;error=r.second;if(r.first!=null){refresh++;SeraUnreadRefresh.changed()}}}){Text(stringResource(R.string.language_refresh_job_matches))}}}}
    groups.forEachIndexed{index,g->
     val n=g.latest;val day=dateGroup(n);if(index==0||dateGroup(groups[index-1].latest)!=day)item(key="day-"+day){Text(day,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)}
     item(key=n.field("id")){
@@ -147,10 +149,10 @@ private fun dateGroup(r:JSONObject):String{val now=java.time.LocalDate.now(ZoneI
        if(!isJob&&actor?.avatar!=null)SeraMediaImage(actor.avatar,"Member photo",96,96,Modifier.size(40.dp).clip(CircleShape),accessToken=token)else Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){Text(if(isJob)"J" else name.take(1),fontWeight=FontWeight.Bold)}
        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
         Text(if(isJob)job?.field("title")?:"Opportunity no longer available" else "$name $action",fontWeight=FontWeight.SemiBold,fontSize=14.sp)
-        if(isJob&&job!=null){Text(job.field("company"),style=MaterialTheme.typography.bodySmall);val arr=n.optJSONArray("match_reasons");if(arr!=null)Text("Matches: "+(0 until arr.length()).map{arr.optString(it)}.joinToString(", "),color=teal,style=MaterialTheme.typography.labelSmall)}
-        if(n.field("kind")=="missed_call")Text("Open conversation to call back",color=teal,style=MaterialTheme.typography.labelSmall)
-        if(n.field("kind")=="space_message")Text("Open team conversation",color=teal,style=MaterialTheme.typography.labelSmall)
-        if(g.events.size>1)Text("${g.events.size} activities"+if(isUnread)" · ${unreadIds.size} unread"else "",style=MaterialTheme.typography.labelSmall)
+        if(isJob&&job!=null){Text(job.field("company"),style=MaterialTheme.typography.bodySmall);val arr=n.optJSONArray("match_reasons");if(arr!=null)Text(stringResource(R.string.language_matches,(0 until arr.length()).map{arr.optString(it)}.joinToString(", ")),color=teal,style=MaterialTheme.typography.labelSmall)}
+        if(n.field("kind")=="missed_call")Text(stringResource(R.string.language_call_back),color=teal,style=MaterialTheme.typography.labelSmall)
+        if(n.field("kind")=="space_message")Text(stringResource(R.string.language_open_team_conversation),color=teal,style=MaterialTheme.typography.labelSmall)
+        if(g.events.size>1)Text(stringResource(R.string.language_activity_count,g.events.size)+if(isUnread)" · "+stringResource(R.string.language_unread_count,unreadIds.size.toString())else "",style=MaterialTheme.typography.labelSmall)
         Text(runCatching{DateTimeFormatter.ofPattern("d MMM · HH:mm",Locale.getDefault()).withZone(ZoneId.systemDefault()).format(Instant.parse(n.field("created_at")))}.getOrDefault(""),style=MaterialTheme.typography.labelSmall)
        }
        if(isUnread)Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.tertiary,CircleShape))
@@ -158,8 +160,8 @@ private fun dateGroup(r:JSONObject):String{val now=java.time.LocalDate.now(ZoneI
      }
     }
    }
-   if(rows.isEmpty()&&!loading&&error.isBlank())item{Text("You're all caught up",Modifier.padding(24.dp),style=MaterialTheme.typography.titleMedium)}
-   if(page>1||rows.size>30)item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={page--;rows=emptyList();liveActivity=false;loading=true},enabled=page>1){Text("Previous")};Text("Page $page");TextButton(onClick={page++;rows=emptyList();liveActivity=false;loading=true},enabled=rows.size>30&&page<100){Text("Next")}}}
+   if(rows.isEmpty()&&!loading&&error.isBlank())item{Text(stringResource(R.string.language_caught_up),Modifier.padding(24.dp),style=MaterialTheme.typography.titleMedium)}
+   if(page>1||rows.size>30)item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={page--;rows=emptyList();liveActivity=false;loading=true},enabled=page>1){Text(stringResource(R.string.language_previous))};Text(stringResource(R.string.language_page,page));TextButton(onClick={page++;rows=emptyList();liveActivity=false;loading=true},enabled=rows.size>30&&page<100){Text(stringResource(R.string.language_next))}}}
   }
  }
  selectedPost?.let{SeraNativePostDetail(token,it,onClose={selectedPost=null;refresh++})}

@@ -1,0 +1,36 @@
+<resources>
+    <string name="language_company">ድርጅት</string>
+    <string name="language_search_conversations">ውይይቶችን ፈልግ</string>
+    <string name="language_all">ሁሉም</string>
+    <string name="language_unread">ያልተነበቡ</string>
+    <string name="language_archived">በማህደር የተቀመጡ</string>
+    <string name="language_dismiss">ዝጋ</string>
+    <string name="language_no_conversations">እስካሁን ውይይት የለም። ከSera ግንኙነቶች ውይይት ይጀምሩ።</string>
+    <string name="language_caught_up">ሁሉንም አንብበዋል።</string>
+    <string name="language_no_matching_conversations">የሚዛመዱ ውይይቶች የሉም።</string>
+    <string name="language_starred_messages">በኮከብ የተለዩ መልዕክቶች</string>
+    <string name="language_saved_messages_sync">የተቀመጡ መልዕክቶች · በማዘመን ላይ…</string>
+    <string name="language_unsend_question">መልዕክቱን ይመልሱ?</string>
+    <string name="language_unsend_explainer">ይህ መልዕክት ለሁሉም ይሰረዛል።</string>
+    <string name="language_unsend">መልዕክት መልስ</string>
+    <string name="language_react_message">ለመልዕክት ስሜት ይግለጹ</string>
+    <string name="language_forward_message">መልዕክት አስተላልፍ</string>
+    <string name="language_forwarding">በማስተላለፍ ላይ…</string>
+    <string name="language_forward">አስተላልፍ</string>
+    <string name="language_professional_activity">የሙያ እንቅስቃሴዎ</string>
+    <string name="language_sounds">ድምፆች</string>
+    <string name="language_read_all">ሁሉንም እንደተነበቡ ምልክት አድርግ</string>
+    <string name="language_saved_activity">የተቀመጠ እንቅስቃሴ · ዝመናዎችን በመፈተሽ ላይ</string>
+    <string name="language_career_alerts">የሥራ ዕድል ማሳወቂያዎች</string>
+    <string name="language_automatic_job_matches">ራስ-ሰር የሥራ ማዛመጃ</string>
+    <string name="language_job_alert_limit">በቀን እስከ 3 ተስማሚ ዕድሎች።</string>
+    <string name="language_refresh_job_matches">የሥራ ተዛማጅ ዕድሎችን አድስ</string>
+    <string name="language_call_back">መልሰው ለመደወል ውይይቱን ይክፈቱ</string>
+    <string name="language_open_team_conversation">የቡድን ውይይት ይክፈቱ</string>
+    <string name="language_previous">ቀዳሚ</string>
+    <string name="language_next">ቀጣይ</string>
+    <string name="language_unread_count">ያልተነበቡ፦ %1$s</string>
+    <string name="language_page">ገጽ %1$d</string>
+    <string name="language_matches">ተዛማጆች፦ %1$s</string>
+    <string name="language_activity_count">እንቅስቃሴዎች፦ %1$d</string>
+</resources>

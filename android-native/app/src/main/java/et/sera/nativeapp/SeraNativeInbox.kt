@@ -1,5 +1,7 @@
 package et.sera.nativeapp
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.ui.platform.testTag
 
 import android.content.Context
@@ -962,7 +964,7 @@ private class InboxController(
             if (selected == null) {
                 Column(Modifier.fillMaxSize().padding(horizontal=12.dp)){
                 Spacer(Modifier.height(4.dp))
-                TextButton(onClick={global.globalStars=true},modifier=Modifier.align(Alignment.End)){Text("All starred messages")}
+                TextButton(onClick={global.globalStars=true},modifier=Modifier.align(Alignment.End)){Text(stringResource(R.string.language_starred_messages))}
                 SeraNativeConversationList(conversations,search,loading,error,inboxInk,inboxSoft,chatSurface,muted,accent,inboxTeal,onInboxExit,onCompany=onCompany,onSearch={search=it},onRetry={refresh++},token=token,userId=userId,onControlChanged={refresh++},onSelect={conversation->
                     draft=savedDrafts?.read(userId,conversation.id).orEmpty();selected=conversation;messages=emptyList();error="";typingPulse=0;peerTyping=false
                 })
@@ -994,7 +996,7 @@ private class InboxController(
                 HorizontalDivider(color=inboxSoft,thickness=1.dp)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
                 if(!thread.initialMessagesLoaded&&error.isBlank())LinearProgressIndicator(Modifier.fillMaxWidth())
-                if(thread.cachedHistory)Text("Saved messages · syncing…",fontSize=11.sp,color=muted,modifier=Modifier.padding(horizontal=12.dp,vertical=4.dp))
+                if(thread.cachedHistory)Text(stringResource(R.string.language_saved_messages_sync),fontSize=11.sp,color=muted,modifier=Modifier.padding(horizontal=12.dp,vertical=4.dp))
                 val shown = mergeAcknowledgedText(messages,thread.textAcknowledged)
                 val legacy = queued?.takeIf{it.file==null&&it.album.isEmpty()}?.let{NativeQueuedText(it.clientId,it.body,it.replyId,java.time.Instant.now().toString(),if(sendFailed)TextSendStage.Failed else TextSendStage.Ready)}
                 val pending = (thread.textQueue + listOfNotNull(legacy)).filterNot{p->shown.any{it.senderId==userId&&it.clientId==p.id}}

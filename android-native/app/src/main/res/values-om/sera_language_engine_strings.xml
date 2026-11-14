@@ -1,0 +1,36 @@
+<resources>
+    <string name="language_company">Dhaabbata</string>
+    <string name="language_search_conversations">Mariiwwan barbaadi</string>
+    <string name="language_all">Hunda</string>
+    <string name="language_unread">Kan hin dubbifamne</string>
+    <string name="language_archived">Kuusaa keessa jiran</string>
+    <string name="language_dismiss">Cufi</string>
+    <string name="language_no_conversations">Hanga ammaatti mariin hin jiru. Walqunnamtii Sera irraa marii jalqabi.</string>
+    <string name="language_caught_up">Hunda dubbisteetta.</string>
+    <string name="language_no_matching_conversations">Mariin walsimu hin jiru.</string>
+    <string name="language_starred_messages">Ergaawwan urjiin mallatteeffaman hunda</string>
+    <string name="language_saved_messages_sync">Ergaawwan olkaa’aman · haaromfamaa jiru…</string>
+    <string name="language_unsend_question">Ergaa deebisuu barbaaddaa?</string>
+    <string name="language_unsend_explainer">Ergaan kun hundaaf ni haqama.</string>
+    <string name="language_unsend">Ergaa deebisi</string>
+    <string name="language_react_message">Ergaadhaaf miira ibsi</string>
+    <string name="language_forward_message">Ergaa dabarsi</string>
+    <string name="language_forwarding">Dabarsaa jira…</string>
+    <string name="language_forward">Dabarsi</string>
+    <string name="language_professional_activity">Sochii ogummaa kee</string>
+    <string name="language_sounds">Sagaleewwan</string>
+    <string name="language_read_all">Hunda akka dubbifametti mallatteessi</string>
+    <string name="language_saved_activity">Sochii olkaa’ame · haaromsa sakatta’aa jira</string>
+    <string name="language_career_alerts">Beeksisoota carraa hojii</string>
+    <string name="language_automatic_job_matches">Walsimannaa hojii ofumaan</string>
+    <string name="language_job_alert_limit">Guyyaatti carraawwan siif malan hanga 3.</string>
+    <string name="language_refresh_job_matches">Walsimannaa hojii haaromsi</string>
+    <string name="language_call_back">Deebistee bilbiluuf marii bani</string>
+    <string name="language_open_team_conversation">Marii garee bani</string>
+    <string name="language_previous">Duraa</string>
+    <string name="language_next">Itti aanu</string>
+    <string name="language_unread_count">Kan hin dubbifamne: %1$s</string>
+    <string name="language_page">Fuula %1$d</string>
+    <string name="language_matches">Walsimannaa: %1$s</string>
+    <string name="language_activity_count">Sochiiwwan: %1$d</string>
+</resources>
