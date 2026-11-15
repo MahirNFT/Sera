@@ -1,7 +1,7 @@
 name: SERA Native Android
 on:
   push:
-    branches: [main]
+    branches: [main, feature/sera-messaging-intelligence-165]
     paths:
       - 'android-native/**'
       - '.github/workflows/sera-native-android.yml'

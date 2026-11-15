@@ -23,7 +23,9 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
     private val focusRequest=android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
         .setOnAudioFocusChangeListener { change->if(change==AudioManager.AUDIOFOCUS_LOSS)onState("failed") }.build()
-    private var closed=false
+    @Volatile private var closed=false
+    private val videoRenderers=linkedMapOf<SurfaceViewRenderer,VideoTrack>()
+    private fun checkOpen(){check(!closed){"Call engine has closed"}}
     companion object {
         // Invoked only by the separately signed CI instrumentation; no public UI or network endpoint.
         // Keep all coroutine execution inside the already-shrunk target APK.
@@ -85,6 +87,52 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
                 }finally{onMain{b.close()}}
             }finally{onMain{a.close()}}
         }
+        @JvmStatic fun verifySignedVideoEngine(context:Context,main:java.util.concurrent.Executor){
+            fun <T> onMain(block:()->T):T {
+                val task=java.util.concurrent.FutureTask<T>{block()}
+                main.execute(task);return task.get(15,java.util.concurrent.TimeUnit.SECONDS)
+            }
+            val config=JSONObject().put("iceServers",org.json.JSONArray().put(JSONObject()
+                .put("urls","turn:127.0.0.1:3478?transport=udp")
+                .put("username","smoke-test").put("credential","smoke-test")))
+            repeat(2){
+                val engine=onMain{SeraNativeRtc(context,config,manageAudioFocus=false,videoMode=true){}}
+                try{
+                    val sdp=kotlinx.coroutines.runBlocking{engine.prepareLocalOffer()}
+                    check(sdp.contains("m=audio ")&&sdp.contains("m=video ")){"Native video offer missing media"}
+                    val renderer=onMain{SurfaceViewRenderer(context)}
+                    onMain{
+                        check(engine.attachVideoRenderer(renderer,checkNotNull(engine.localCameraTrack),true)){"Native video renderer failed"}
+                        engine.close()
+                        // Compose can release its view after engine shutdown. Must be a no-op.
+                        engine.detachVideoRenderer(renderer)
+                    }
+                }finally{onMain{engine.close()}}
+            }
+        }
+        /** Actual camera frames, not only an SDP offer. Called by the signed QA runner
+         *  with an emulator camera, CAMERA permission and a visible Activity. */
+        @JvmStatic fun verifySignedCamera(context:Context,main:java.util.concurrent.Executor){
+            fun <T> onMain(block:()->T):T{
+                val task=java.util.concurrent.FutureTask<T>{block()}
+                main.execute(task);return task.get(20,java.util.concurrent.TimeUnit.SECONDS)
+            }
+            val config=JSONObject().put("iceServers",org.json.JSONArray().put(JSONObject()
+                .put("urls","turn:127.0.0.1:3478?transport=udp")
+                .put("username","smoke-test").put("credential","smoke-test")))
+            val engine=onMain{SeraNativeRtc(context,config,manageAudioFocus=false,videoMode=true){}}
+            val frames=java.util.concurrent.atomic.AtomicReference(java.util.concurrent.CountDownLatch(1))
+            val sink=VideoSink{frame->if(frame.buffer.width>0&&frame.buffer.height>0)frames.get().countDown()}
+            try{
+                onMain{checkNotNull(engine.localCameraTrack).addSink(sink);check(engine.camera(true)){"Camera capture failed to start"}}
+                check(frames.get().await(15,java.util.concurrent.TimeUnit.SECONDS)){"No local camera frames received"}
+                onMain{check(engine.camera(false)){"Camera capture failed to stop"}}
+                frames.set(java.util.concurrent.CountDownLatch(1))
+                onMain{check(engine.camera(true)){"Camera capture failed to restart"}}
+                check(frames.get().await(15,java.util.concurrent.TimeUnit.SECONDS)){"No camera frames after restart"}
+                onMain{engine.camera(false);engine.localCameraTrack?.removeSink(sink)}
+            }finally{onMain{runCatching{engine.localCameraTrack?.removeSink(sink)};engine.close()}}
+        }
         private var initialized=false
         @Synchronized private fun ensureInitialized(context:Context){
             if(!initialized){
@@ -119,7 +167,9 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
         android.util.Log.i("SeraRtc","Initializing WebRTC")
         ensureInitialized(context)
         videoEgl=if(videoMode)EglBase.create() else null
-        factory=PeerConnectionFactory.builder().apply{videoEgl?.let{egl->setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext,true,true));setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))}}.createPeerConnectionFactory()
+        // Prefer the platform-independent software codec path during the video pilot.
+        // Vendor MediaCodec failures can abort the native process, beyond Kotlin exception handling.
+        factory=PeerConnectionFactory.builder().apply{if(videoMode){setVideoEncoderFactory(SoftwareVideoEncoderFactory());setVideoDecoderFactory(SoftwareVideoDecoderFactory())}}.createPeerConnectionFactory()
         android.util.Log.i("SeraRtc","WebRTC factory ready")
         val servers=config.getJSONArray("iceServers")
         val ice=(0 until servers.length()).map{val s=servers.getJSONObject(it);PeerConnection.IceServer.builder(s.getString("urls")).setUsername(s.getString("username")).setPassword(s.getString("credential")).createIceServer()}
@@ -135,8 +185,8 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
             override fun onRemoveStream(stream:MediaStream){}
             override fun onDataChannel(channel:DataChannel){}
             override fun onRenegotiationNeeded(){}
-            override fun onAddTrack(receiver:RtpReceiver,streams:Array<out MediaStream>){if(videoMode)(receiver.track() as? VideoTrack)?.let(onRemoteVideo)}
-            override fun onConnectionChange(state:PeerConnection.PeerConnectionState){onState(when(state){PeerConnection.PeerConnectionState.CONNECTED->"connected";PeerConnection.PeerConnectionState.CONNECTING->"connecting";PeerConnection.PeerConnectionState.DISCONNECTED->"disconnected";PeerConnection.PeerConnectionState.FAILED->"failed";else->"new"})}
+            override fun onAddTrack(receiver:RtpReceiver,streams:Array<out MediaStream>){if(videoMode&&!closed)(receiver.track() as? VideoTrack)?.let(onRemoteVideo)}
+            override fun onConnectionChange(state:PeerConnection.PeerConnectionState){if(!closed)onState(when(state){PeerConnection.PeerConnectionState.CONNECTED->"connected";PeerConnection.PeerConnectionState.CONNECTING->"connecting";PeerConnection.PeerConnectionState.DISCONNECTED->"disconnected";PeerConnection.PeerConnectionState.FAILED->"failed";else->"new"})}
         }
         pc=factory.createPeerConnection(rtc,observer)?:error("Voice connection could not initialize.")
         android.util.Log.i("SeraRtc","Peer connection ready")
@@ -156,6 +206,7 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
         android.util.Log.i("SeraRtc","Audio track ready")
     }
     private suspend fun description(offer:Boolean,restart:Boolean=false):SessionDescription=suspendCancellableCoroutine{c->
+        checkOpen()
         val observer=object:SdpObserver{
             override fun onCreateSuccess(s:SessionDescription){if(c.isActive)c.resume(s)}
             override fun onCreateFailure(message:String){if(c.isActive)c.resumeWithException(IllegalStateException("Could not prepare call."))}
@@ -165,6 +216,7 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
         if(offer)pc.createOffer(observer,MediaConstraints().apply{if(restart)mandatory.add(MediaConstraints.KeyValuePair("IceRestart","true"))})else pc.createAnswer(observer,MediaConstraints())
     }
     private suspend fun set(s:SessionDescription,local:Boolean)=suspendCancellableCoroutine<Unit>{c->
+        checkOpen()
         val observer=object:SdpObserver{
             override fun onCreateSuccess(s:SessionDescription){}
             override fun onCreateFailure(message:String){}
@@ -184,7 +236,7 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
             }
         }
     }
-    suspend fun prepareLocalOffer():String=withTimeout(10000){val offer=speechDescription(description(true));set(offer,true);applySpeechProfile();pc.localDescription?.description?:offer.description}
+    suspend fun prepareLocalOffer():String=withTimeout(10000){val offer=speechDescription(description(true));set(offer,true);checkOpen();applySpeechProfile();pc.localDescription?.description?:offer.description}
     suspend fun offer():String=withTimeout(35000){prepareLocalOffer();gather()}
     suspend fun answer(sdp:String):String=withTimeout(35000){set(SessionDescription(SessionDescription.Type.OFFER,sdp),false);set(speechDescription(description(false)),true);applySpeechProfile();gather()}
     suspend fun remoteAnswer(sdp:String)=withTimeout(10000){set(SessionDescription(SessionDescription.Type.ANSWER,sdp),false);appliedBitrate=null;applySpeechProfile();appliedVideo=null;if(videoMode)applyVideo(videoAdaptation.level)}
@@ -214,6 +266,7 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
         set(speechDescription(description(false)),true);gather(true)
     }
     private suspend fun gather(restart:Boolean=false):String{
+        checkOpen()
         val deadline=android.os.SystemClock.elapsedRealtime()+(if(restart)12000L else 25000L)
         while(!closed&&android.os.SystemClock.elapsedRealtime()<deadline){
             // Non-trickle signaling can proceed as soon as a valid relay candidate exists.
@@ -292,9 +345,9 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
         val t=cameraTrack?:return
         if(level==SeraVideoLevel.PAUSED){t.setEnabled(false);stopCamera()}
         else{
-            if(!captureRunning){runCatching{cameraCapturer?.startCapture(level.width,level.height,level.fps);captureRunning=cameraCapturer!=null}}
+            if(!captureRunning){captureRunning=runCatching{val capturer=checkNotNull(cameraCapturer);capturer.startCapture(level.width,level.height,level.fps);true}.getOrDefault(false)}
             else if(appliedVideo!=level)runCatching{cameraCapturer?.changeCaptureFormat(level.width,level.height,level.fps)}
-            cameraSource?.adaptOutputFormat(level.width,level.height,level.fps)
+            if(appliedVideo!=level)runCatching{cameraSource?.adaptOutputFormat(level.width,level.height,level.fps)}
             t.setEnabled(captureRunning)
         }
         if(appliedVideo!=level){
@@ -333,8 +386,31 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
             }else{speaker(id==-2);true}
         }.getOrDefault(false)
     }
+    /** The engine owns renderer lifetimes. Detach all sinks before disposing JNI tracks/EGL. */
+    fun attachVideoRenderer(view:SurfaceViewRenderer,video:VideoTrack,mirror:Boolean):Boolean{
+        if(closed||videoEgl==null)return false
+        return try{
+            view.init(videoEgl.eglBaseContext,null)
+            view.setMirror(mirror)
+            view.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+            if(mirror)view.setZOrderMediaOverlay(true)
+            video.addSink(view)
+            videoRenderers[view]=video
+            true
+        }catch(failure:Throwable){
+            android.util.Log.e("SeraRtc","Video renderer could not initialize",failure)
+            runCatching{video.removeSink(view)};runCatching{view.release()}
+            false
+        }
+    }
+    fun detachVideoRenderer(view:SurfaceViewRenderer){
+        val video=videoRenderers.remove(view)?:return
+        runCatching{video.removeSink(view)}
+        runCatching{view.release()}
+    }
     fun close(){
         if(closed)return;closed=true
+        videoRenderers.keys.toList().forEach(::detachVideoRenderer)
         cameraRequested=false;stopCamera();runCatching{cameraTrack?.setEnabled(false)}
         runCatching{cameraCapturer?.dispose()};runCatching{textureHelper?.dispose()}
         runCatching{track.setEnabled(false)}

@@ -47,6 +47,30 @@ internal class SeraMessageHistoryCache(context:Context){
         runCatching{prefs.edit().remove(key(user,thread)).apply()}
         Unit
     }
+    /** Merge only authoritative, complete delta responses into an existing snapshot.
+     * Do not recreate an evicted or revoked snapshot; full reconciliation handles that.
+     * Generation guards prevent a late response from restoring cleared account data.
+     */
+    fun writeDelta(user:String,thread:String,raw:String,expectedGeneration:Long)=synchronized(lock){
+        if(expectedGeneration!=(generations[user]?:0L))return@synchronized
+        val previous=read(user,thread)?:return@synchronized
+        val merged=runCatching{
+            val rows=linkedMapOf<String,JSONObject>()
+            for(source in listOf(JSONArray(previous),JSONArray(raw))){
+                for(i in 0 until source.length()){
+                    val item=source.getJSONObject(i)
+                    val id=item.getString("id")
+                    require(SeraMessageAlerts.validId(id))
+                    rows[id]=item
+                }
+            }
+            val sorted=rows.values.sortedWith(compareByDescending<JSONObject>{
+                runCatching{java.time.Instant.parse(it.getString("created_at"))}.getOrDefault(java.time.Instant.EPOCH)
+            }.thenByDescending{it.getString("id")}).take(SERA_INITIAL_MESSAGE_WINDOW)
+            JSONArray(sorted).toString()
+        }.getOrNull()?:return@synchronized
+        write(user,thread,merged,expectedGeneration)
+    }
     fun writeInbox(user:String,items:List<NativeConversation>,expectedGeneration:Long=generation(user))=synchronized(lock){
         if(expectedGeneration!=(generations[user]?:0L))return@synchronized
         if(!SeraMessageAlerts.validId(user))return@synchronized
