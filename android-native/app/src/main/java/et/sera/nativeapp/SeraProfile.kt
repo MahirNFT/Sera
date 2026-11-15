@@ -28,6 +28,14 @@ private val profileTeal = Color(0xFF087E83)
 private val profileMuted = Color(0xFF607478)
 private val profileLine = Color(0xFFDCEAE8)
 
+/** In-memory profile data stays with the authenticated account, not the destination. */
+internal class SeraProfileContinuity {
+    val details=mutableStateOf<NativeProfileFields?>(null)
+    val savedDetails=mutableStateOf(false)
+    val verified=mutableStateOf(false)
+}
+internal val LocalSeraProfileContinuity=staticCompositionLocalOf<SeraProfileContinuity?>{null}
+
 @Composable
 fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -> Unit, onSignOut: () -> Unit, token: String = "", userId: String = "", avatarUrl: String? = null, editRequested:Boolean=false,onEditConsumed:()->Unit={}) {
     var editing by remember { mutableStateOf(false) }
@@ -35,8 +43,9 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     var changingPassword by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     val context=androidx.compose.ui.platform.LocalContext.current
-    var details by remember(userId,token) { mutableStateOf<NativeProfileFields?>(null) }
-    var savedDetails by remember(userId,token){mutableStateOf(false)}
+    val profileState=LocalSeraProfileContinuity.current?:remember(userId){SeraProfileContinuity()}
+    var details by profileState.details
+    var savedDetails by profileState.savedDetails
     LaunchedEffect(token, userId, reload) {
         if (token.isNotBlank() && userId.isNotBlank()) {
             val cache=SeraScreenCache(context,userId)
@@ -48,11 +57,12 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
         }
     }
     if (changingPassword && token.isNotBlank()) SeraNativeChangePassword(token, onDismiss = { changingPassword = false })
-    if (editing && token.isNotBlank() && userId.isNotBlank()) SeraNativeProfileEditor(token, userId, onDismiss = { editing = false }, onSaved = { editing = false; details=null; savedDetails=false; reload++; onRetry() })
+    if (editing && token.isNotBlank() && userId.isNotBlank()) SeraNativeProfileEditor(token, userId, onDismiss = { editing = false }, onSaved = { editing = false; reload++; onRetry() })
     val name = details?.fullName?.takeIf { it.isNotBlank() } ?: identity.lineSequence().firstOrNull().orEmpty().ifBlank { "SERA member" }
     val email = identity.lineSequence().drop(1).firstOrNull().orEmpty()
     val canEdit = token.isNotBlank() && userId.isNotBlank()
-    val verified by produceState(false,token,userId,reload){value=canEdit&&withContext(Dispatchers.IO){userId in identityBadges(token,listOf(userId))}}
+    var verified by profileState.verified
+    LaunchedEffect(token,userId,reload){verified=canEdit&&withContext(Dispatchers.IO){userId in identityBadges(token,listOf(userId))}}
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Surface(shape = RoundedCornerShape(24.dp), color = Color.White, border = BorderStroke(1.dp, profileLine)) {
             Column(Modifier.fillMaxWidth()) {

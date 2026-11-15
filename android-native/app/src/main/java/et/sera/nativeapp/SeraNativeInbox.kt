@@ -329,9 +329,8 @@ internal class SeraInboxContinuity(context:Context,private val userId:String){
     private val savedDrafts=runCatching{SeraInboxDrafts(context.applicationContext)}.getOrNull()
     private val global=InboxGlobalState(context.applicationContext)
     private val selection=InboxSelectionState(null,"","",savedDrafts,userId)
-    private var retainedThreadId:String?=null
-    private var retainedThread=InboxThreadState()
-    private var retainedList=androidx.compose.foundation.lazy.LazyListState()
+    private val retainedThread=SeraContinuitySlot { InboxThreadState() }
+    private val retainedList=SeraContinuitySlot { androidx.compose.foundation.lazy.LazyListState() }
     private fun selectRoute(id:String,peer:String,name:String){
         if(!seraContinuityRouteChanges(selection.selected?.id,id))return
         selection.selected=global.conversations.firstOrNull{it.id==id}?:NativeConversation(id,peer,name)
@@ -352,14 +351,16 @@ internal class SeraInboxContinuity(context:Context,private val userId:String){
         return
     }
     val selectedId=selection.selected?.id
-    if(retainedThreadId!=selectedId){
-        retainedThreadId=selectedId;retainedThread=InboxThreadState()
-        retainedList=androidx.compose.foundation.lazy.LazyListState()
-    }
-    val thread=retainedThread
+    val thread=retainedThread.get(selectedId)
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val messageListState=retainedList
+    val messageListState=retainedList.get(selectedId)
     val scope = rememberCoroutineScope()
+    DisposableEffect(thread){
+        onDispose {
+            thread.manualSyncJob?.cancel();thread.manualSyncJob=null
+            thread.manualSyncRequested=false;thread.recordingVoice=false
+        }
+    }
     val playback = remember(context, selection.selected?.id) { SeraChatPlayback(context.applicationContext) }
     val outbox=remember(context){runCatching{NativeChatOutbox(context)}.getOrNull()}
     LaunchedEffect(selection.selected?.id) { onThreadVisibility(selection.selected != null) }
@@ -463,7 +464,6 @@ private class InboxThreadState {
     var highlightedId by mutableStateOf<String?>(null)
     val reactionBusy=mutableSetOf<String>()
     var suppressImeAnchor by mutableStateOf(false)
-    var outboxRestored=false
     var avatarPath:String?=null
     var avatarSignedAt=0L
 }
@@ -794,11 +794,8 @@ private class InboxController(
             if(result.isSuccess){
                 val restored=result.getOrNull()
                 queued=restored
-                // A restored pending send is not permission to erase a newer draft.
-                if(!thread.outboxRestored&&restored!=null&&seraContinuityDiscardDuplicateDraft(draft,restored.body)){
-                    draft="";attachment=null;album=emptyList();reply=null
-                }
-                thread.outboxRestored=true
+                // Draft ownership is not inferable from matching text. Never erase
+                // composer state during recovery; the original send clears its own draft.
             }
         }
         val link=LocalSeraLink.current
