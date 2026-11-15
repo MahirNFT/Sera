@@ -24,7 +24,8 @@ self.seraHandlePush=async data=>{
   if(!response.ok||response.status!==200)return;
   const preview=await response.json();
   const options={body:preview.body,tag,renotify:false,data:{sera:true,owner:data.recipient_id,kind:data.kind,conversation:data.conversation_id,message:data.message_id}};
-  if(preview.avatar&&preview.mode!=="hidden")options.icon=preview.avatar;
+  if(preview.avatar&&preview.mode!=="hidden")options.icon="/sera-official-mark.png"===preview.avatar?"/sera-official-mark.png":preview.avatar;
+  else options.icon="/sera-official-mark.png";
   await self.registration.showNotification(preview.title||"Sera",options);
  }catch{/* The inbox remains the source of truth. Never put private data into fallback push payloads. */}
 };
