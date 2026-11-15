@@ -1,0 +1,2 @@
+# Official Sera Signature
+Approved 2026-11-15: teal #0D7C86 upper ribbon, purple #7C3AED lower ribbon and rounded square. Canonical /sera-signature-symbol.svg retains the supplied geometry. Full-color marks use these exact colors, including dark mode. Email uses a compact transparent PNG derived from the approved artwork, with text fallback. Android notification small icons must be monochrome by OS design; retain the logo silhouette and sender avatars. No user photos or functional icons are branding replacements.
