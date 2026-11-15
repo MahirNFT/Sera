@@ -43,4 +43,49 @@ class SeraCameraTest{
             assertEquals("application/pdf",pdf.mime);assertEquals("%PDF-",String(pdf.bytes,0,5));assertTrue(pdf.bytes.size<=SERA_CAMERA_LIMIT)
         }finally{file.delete();original.recycle()}
     }
+    @Test fun realVideoCaptureAndTrimRemainPrivate(){
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val context=instrumentation.targetContext
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName,Manifest.permission.CAMERA)
+        var result by mutableStateOf<List<NativeChatSelection>>(emptyList())
+        var open by mutableStateOf(true)
+        compose.setContent{MaterialTheme{if(open)SeraCameraScreen("Test recipient",{open=false},{result=it;open=false})}}
+        compose.onNodeWithText("VIDEO").performClick()
+        compose.waitUntil(25000){compose.onAllNodes(hasContentDescription("Record video") and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithContentDescription("Record video").performClick()
+        compose.waitUntil(20000){compose.onAllNodesWithContentDescription("Stop recording").fetchSemanticsNodes().isNotEmpty()}
+        // Allow real camera frames and a valid MP4 duration.
+        android.os.SystemClock.sleep(3500)
+        compose.onNodeWithContentDescription("Stop recording").performClick()
+        compose.waitUntil(25000){compose.onAllNodesWithText("Add to chat").fetchSemanticsNodes().isNotEmpty()}
+        compose.runOnIdle{assertTrue(result.isEmpty())}
+        compose.onNodeWithText("Add to chat").performClick()
+        compose.runOnIdle{assertEquals(1,result.size);assertEquals("video/mp4",result.first().mime)}
+        val video=result.first()
+        val duration=seraCameraVideoDuration(context,video)
+        assertTrue(duration>=500)
+        val edited=seraCameraTrim(context,video,0,duration,true)
+        assertTrue(edited.bytes.size in 1..SERA_CAMERA_LIMIT)
+        assertTrue(seraCameraVideoDuration(context,edited)>0)
+    }
+    @Test fun textAndPerspectiveEditsProduceValidImages(){
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val file=File.createTempFile("document-test",".jpg",context.cacheDir)
+        val bitmap=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888)
+        try{
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            file.outputStream().use{assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG,90,it))}
+            val original=seraCameraPhoto(file)
+            val text=seraCameraText(original,"Sera document",true)
+            assertFalse(original.bytes.contentEquals(text.bytes))
+            val corrected=seraCameraDeskew(original,floatArrayOf(.1f,.1f,.9f,.15f,.85f,.9f,.15f,.85f))
+            val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            BitmapFactory.decodeByteArray(corrected.bytes,0,corrected.bytes.size,bounds)
+            assertTrue(bounds.outWidth in 32..639)
+            assertTrue(bounds.outHeight in 32..479)
+            assertTrue(corrected.bytes.size in 1..SERA_CAMERA_LIMIT)
+            assertThrows(IllegalArgumentException::class.java){seraCameraDeskew(original,FloatArray(8){.5f})}
+        }finally{file.delete();bitmap.recycle()}
+    }
+
 }

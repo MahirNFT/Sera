@@ -140,6 +140,7 @@ private fun cameraVideo(file:File):NativeChatSelection{
     return NativeChatSelection("Video-${System.currentTimeMillis()}.mp4","video/mp4",bytes,duration)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun SeraCameraScreen(recipient:String,onDismiss:()->Unit,onMedia:(List<NativeChatSelection>)->Unit){
     val context=LocalContext.current
     val owner=LocalLifecycleOwner.current
