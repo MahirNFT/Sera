@@ -297,7 +297,7 @@ internal fun SeraMessagingWrapper(modifier:Modifier,palette:SeraChatPalette,over
         ){
             Column(Modifier.fillMaxSize().then(if(keyboardVisible)Modifier else Modifier.navigationBarsPadding())){
                 if(!keyboardVisible)Box(
-                    Modifier.fillMaxWidth().height(28.dp).background(palette.header)
+                    Modifier.fillMaxWidth().height(28.dp).background(inboxTeal)
                         .semantics{contentDescription="Resize messages";stateDescription=when{restingFraction<.8f->"Compact";restingFraction<.95f->"Default";else->"Expanded"}}
                         .draggable(
                             state=dragState,orientation=Orientation.Vertical,
@@ -307,7 +307,7 @@ internal fun SeraMessagingWrapper(modifier:Modifier,palette:SeraChatPalette,over
                         .clickable{restingFraction=if(restingFraction>=.95f).90f else 1f},
                     contentAlignment=Alignment.Center
                 ){
-                    Box(Modifier.size(width=38.dp,height=5.dp).clip(CircleShape).background(palette.muted.copy(alpha=.55f)))
+                    Box(Modifier.size(width=38.dp,height=5.dp).clip(CircleShape).background(Color.White))
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()){content()}
             }
