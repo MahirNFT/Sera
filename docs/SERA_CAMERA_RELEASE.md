@@ -5,3 +5,5 @@ Required before production: actual camera instrumentation, signed camera/calling
 
 ## Integrated editor milestone
 Integrated the published 1.0.165 stable commit a4b4bd934d38b15488fb12b3e4dbe523dd4b79eb. Added top/bottom text overlays, manual four-corner perspective correction, bounded MP4 keyframe-aligned trim and mute, and real video capture/remux and image transformation instrumentation. These changes await fresh CI. Still outstanding: encrypted capture draft recovery, annotation drawing, arbitrary crop and text positioning, video timeline covers/speed/multi-clip, automatic edge detection, translations, physical Android and actual authenticated media delivery; not yet a final APK.
+
+Encrypted account-and-conversation-scoped capture draft storage and restore/clear tests added. This is separate from the outbox, so reopening a camera draft cannot send a message. Pending CI and device lifecycle checks; remaining work includes drawing/free positioning, video covers/speed/multi-clip, automated document detection, translations and signed physical-device/media-delivery validation.

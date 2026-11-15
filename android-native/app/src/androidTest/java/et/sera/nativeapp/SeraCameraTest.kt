@@ -88,4 +88,18 @@ class SeraCameraTest{
         }finally{file.delete();bitmap.recycle()}
     }
 
+    @Test fun encryptedCameraDraftIsScopedAndDoesNotEnterOutbox(){
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val user=java.util.UUID.randomUUID().toString();val other=java.util.UUID.randomUUID().toString();val thread=java.util.UUID.randomUUID().toString()
+        val store=SeraCameraDraftStore(context)
+        val media=NativeChatSelection("draft.jpg","image/jpeg",byteArrayOf(-1,-40,-1,1))
+        try{
+            store.save(user,thread,SeraCaptureDraft("PHOTO",listOf(media)))
+            val loaded=SeraCameraDraftStore(context).load(user,thread)
+            assertNotNull(loaded);assertArrayEquals(media.bytes,loaded!!.items.first().bytes)
+            assertNull(store.load(other,thread));assertNull(NativeChatOutbox(context).load(user,thread))
+            store.clear(user,thread);assertNull(store.load(user,thread))
+        }finally{store.clear(user,thread)}
+    }
+
 }

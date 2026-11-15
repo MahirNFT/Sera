@@ -839,7 +839,7 @@ private class InboxController(
         val cameraOwner=selected?.id
         val cameraCall=LocalSeraGlobalCall.current?.pinned==true
         if(thread.cameraStudio&&cameraOwner!=null&&!cameraCall)key(userId,cameraOwner){
-            SeraCameraScreen(recipient=selected?.peerName.orEmpty(),onDismiss={thread.cameraStudio=false},onMedia={items->
+            SeraCameraScreen(recipient=selected?.peerName.orEmpty(),draftUser=userId,draftThread=cameraOwner,onDismiss={thread.cameraStudio=false},onMedia={items->
                 if(selected?.id==cameraOwner){if(items.size==1){attachment=items.first();album=emptyList()}else{album=items;attachment=null};error=""};thread.cameraStudio=false
             })
         }
