@@ -23,7 +23,7 @@ self.seraHandlePush=async data=>{
   // Never display another account's details, read/blocked messages, or denied previews.
   if(!response.ok||response.status!==200)return;
   const preview=await response.json();
-  const options={body:preview.body,tag,renotify:false,data:{sera:true,owner:data.recipient_id,kind:data.kind,conversation:data.conversation_id,message:data.message_id}};
+  const options={body:preview.body,tag,renotify:false,icon:"/sera-signature-symbol.svg",data:{sera:true,owner:data.recipient_id,kind:data.kind,conversation:data.conversation_id,message:data.message_id}};
   if(preview.avatar&&preview.mode!=="hidden")options.icon=preview.avatar;
   await self.registration.showNotification(preview.title||"Sera",options);
  }catch{/* The inbox remains the source of truth. Never put private data into fallback push payloads. */}

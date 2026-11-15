@@ -216,7 +216,7 @@ export function AuthForm({
           className="auth-wordmark auth-mobile-brand"
           aria-label="Sera home"
         >
-          Sera
+          <img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={28}/><span>Sera</span>
         </Link>
         {isEntry && (
           <nav
