@@ -50,7 +50,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{edit?:s
       <PortfolioEditor userId={user.id}/>
       <section className="account-security panel" aria-labelledby="profile-privacy-title">
         <h2 id="profile-privacy-title"><SettingsText id={11}/></h2>
-        <p>Choose who can open your professional member profile. Connections-only access is checked on the member page; public internet access requires separately publishing your portfolio below. Other community surfaces are still being reviewed.</p>
+        <p><SettingsText id={25}/></p>
         <form action={saveProfileVisibility} className="sera-visibility-form">
           <label htmlFor="professional-visibility"><SettingsText id={12}/></label>
           <select id="professional-visibility" name="visibility" defaultValue={visibilitySettings?.visibility || "members"}>
@@ -63,13 +63,13 @@ export default async function Page({searchParams}:{searchParams:Promise<{edit?:s
       </section>
       <section className="account-security panel" aria-labelledby="portfolio-publishing-title">
         <h2 id="portfolio-publishing-title"><SettingsText id={17}/></h2>
-        <p>Publishing is optional. Your professional name, headline, summary, location, skills, experience and education become visible on a shareable page. Your email, phone, CV and private activity are excluded. Changes to your professional information require republishing to update this public copy.</p>
-        <p><strong>Status:</strong> {publicPortfolio?.published ? "Published" : "Not published"}</p>
+        <p><SettingsText id={26}/></p>
+        <p><strong><SettingsText id={27}/></strong> {publicPortfolio?.published ? <SettingsText id={28}/> : <SettingsText id={29}/>}</p>
         <div className="sera-visibility-form">
-          <form action={updatePublicPortfolio}><input type="hidden" name="intent" value={publicPortfolio?.published ? "unpublish" : "publish"} /><button className="button" type="submit" disabled={!publicPortfolio?.published && visibilitySettings?.visibility !== "public"}>{publicPortfolio?.published ? "Unpublish portfolio" : "Publish portfolio"}</button></form>
+          <form action={updatePublicPortfolio}><input type="hidden" name="intent" value={publicPortfolio?.published ? "unpublish" : "publish"} /><button className="button" type="submit" disabled={!publicPortfolio?.published && visibilitySettings?.visibility !== "public"}>{publicPortfolio?.published ? <SettingsText id={30}/> : <SettingsText id={31}/>}</button></form>
           {publicPortfolio?.published && <Link className="inline-link" href={`/portfolio/${user.id}`}><SettingsText id={18}/></Link>}
         </div>
-        {visibilitySettings?.visibility !== "public" && !publicPortfolio?.published && <p>Choose Public internet above and save your preference before publishing.</p>}
+        {visibilitySettings?.visibility !== "public" && !publicPortfolio?.published && <p><SettingsText id={32}/></p>}
       </section>
       <section className="account-security panel" aria-labelledby="account-safety-title">
         <h2 id="account-safety-title"><SettingsText id={19}/></h2>
@@ -79,8 +79,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{edit?:s
       <div className="account-security panel">
         <h2><SettingsText id={22}/></h2>
         <p>
-          Use a unique password. A password-reset email confirms access to your
-          registered address before you choose a replacement.
+          <SettingsText id={33}/>
         </p>
         <Link className="inline-link" href="/forgot-password">
           <SettingsText id={23}/>
