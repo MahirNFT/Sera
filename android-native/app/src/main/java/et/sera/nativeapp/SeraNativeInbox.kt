@@ -964,7 +964,7 @@ private class InboxController(
                         if(card.optString("id")!=peer)return@withContext null
                         val name=card.optString("full_name").takeUnless{it.isBlank()||it=="null"}
                         val path=card.optString("avatar_path").takeIf{it.isNotBlank()&&it!="null"&&it.matches(Regex("[a-zA-Z0-9/_.-]+"))&&!it.contains("..")}
-                        val reuse=path!=null&&peer==prior?.peerId&&path==priorPath&&!prior.photo.isNullOrBlank()&&seraContinuityAvatarFresh(now,priorSignedAt)
+                        val reuse=path!=null&&peer==prior?.peerId&&path==priorPath&&!prior?.photo.isNullOrBlank()&&seraContinuityAvatarFresh(now,priorSignedAt)
                         val photo=if(reuse)prior?.photo else path?.let{runCatching{signedPostImage(token,it,"sera-account-private")}.getOrNull()}
                         SeraContinuityIdentity(peer,name,path,photo,if(reuse)priorSignedAt else if(photo!=null)now else 0L)
                     }
