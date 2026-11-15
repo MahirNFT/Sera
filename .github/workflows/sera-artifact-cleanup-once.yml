@@ -1,0 +1,53 @@
+name: Sera one-time old debug artifact cleanup
+on:
+  push:
+    branches: [maintenance/sera-artifact-cleanup-20261116]
+    paths:
+      - '.github/workflows/sera-artifact-cleanup-once.yml'
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    if: github.repository == 'Mahiruni/Sera' && github.ref == 'refs/heads/maintenance/sera-artifact-cleanup-20261116'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and delete seven explicitly selected old debug artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          items = [{"id":14107732995,"run":43580059333,"bytes":49471107},{"id":14108587818,"run":43580749424,"bytes":49472139},{"id":14107648877,"run":43578788966,"bytes":49470631},{"id":14107815622,"run":43578668791,"bytes":49469721},{"id":14107346245,"run":43576928300,"bytes":49469433},{"id":14107660179,"run":43576896797,"bytes":49469432},{"id":14106064962,"run":43576396667,"bytes":49463943}]
+          root = "https://api.github.com/repos/Mahiruni/Sera/actions/artifacts/"
+          headers = {"Authorization":"Bearer "+os.environ["GH_TOKEN"], "Accept":"application/vnd.github+json", "X-GitHub-Api-Version":"2022-11-28", "User-Agent":"Sera-artifact-maintenance"}
+          def request(id, method):
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(root+str(id),headers=headers,method=method),timeout=30) as r:
+                      return r.status, json.loads(r.read()) if method=="GET" else None
+              except urllib.error.HTTPError as e:
+                  if e.code == 404: return 404, None
+                  raise
+          verified = []
+          for x in items:
+              status,a = request(x["id"],"GET")
+              if status == 404:
+                  print("Already absent:",x["id"])
+                  continue
+              run=a.get("workflow_run") or {}
+              assert a["id"]==x["id"] and a["name"]=="SERA-Native-Phase1-debug-apk" and a["size_in_bytes"]==x["bytes"] and not a["expired"] and run.get("id")==x["run"] and run.get("head_branch")=="main" and a["created_at"][:10]=="2026-11-14", "Artifact metadata mismatch; no deletions performed"
+              verified.append(x)
+          total=0
+          for x in verified:
+              status,_=request(x["id"],"DELETE")
+              assert status in (204,404), "Unexpected deletion response"
+              after,_=request(x["id"],"GET")
+              assert after==404, "Artifact still exists"
+              if status==204: total+=x["bytes"]
+              print("Deleted and verified:",x["id"],x["bytes"])
+          print("Verified deleted bytes:",total)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write(f"Deleted {len(verified)} selected obsolete debug APK artifacts; {total} bytes removed. No source code or signed releases touched.\n")
+          PY
