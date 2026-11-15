@@ -145,6 +145,8 @@ private fun cameraVideo(file:File):NativeChatSelection{
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun SeraCameraScreen(recipient:String,onDismiss:()->Unit,onMedia:(List<NativeChatSelection>)->Unit,draftUser:String?=null,draftThread:String?=null){
     val context=LocalContext.current
+    val language=androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+    fun tr(s:String)=seraCameraLabel(language,s)
     val owner=LocalLifecycleOwner.current
     val executor=remember(context){ContextCompat.getMainExecutor(context)}
     val scope=rememberCoroutineScope()
@@ -284,10 +286,10 @@ private fun cameraVideo(file:File):NativeChatSelection{
     Dialog(onDismissRequest={closeCamera()},properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnBackPress=!busy,dismissOnClickOutside=false)){
         Column(Modifier.fillMaxSize().background(Color(0xFF101717)).systemBarsPadding().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                IconButton(onClick={closeCamera()},enabled=!busy&&draftReady){Icon(Icons.Outlined.Close,"Close camera",tint=Color.White)}
-                Column(Modifier.weight(1f)){Text("Sera Camera",color=Color.White,fontSize=19.sp);Text(if(review)"Review for $recipient" else "Capture · Create · Connect",color=Color(0xFFB8D6D4),fontSize=12.sp)}
-                if(!review){if(mode!=CameraMode.VIDEO)TextButton(onClick={timer=when(timer){0->3;3->10;else->0}},enabled=!busy){Text(if(timer==0)"Timer" else "${timer}s",color=Color.White)};IconButton(onClick={grid=!grid}){Icon(Icons.Outlined.GridOn,"Composition grid",tint=if(grid)Color(0xFF66DAD0)else Color.White)}
-                    if(mode!=CameraMode.VIDEO)IconButton(onClick={flash=when(flash){ImageCapture.FLASH_MODE_OFF->ImageCapture.FLASH_MODE_AUTO;ImageCapture.FLASH_MODE_AUTO->ImageCapture.FLASH_MODE_ON;else->ImageCapture.FLASH_MODE_OFF}}){Icon(Icons.Outlined.FlashOn,"Flash",tint=if(flash==ImageCapture.FLASH_MODE_OFF)Color.Gray else Color.White)}
+                IconButton(onClick={closeCamera()},enabled=!busy&&draftReady){Icon(Icons.Outlined.Close,tr("Close camera"),tint=Color.White)}
+                Column(Modifier.weight(1f)){Text("Sera Camera",color=Color.White,fontSize=19.sp);Text(if(review)tr("Review for")+" "+recipient else tr("Capture · Create · Connect"),color=Color(0xFFB8D6D4),fontSize=12.sp)}
+                if(!review){if(mode!=CameraMode.VIDEO)TextButton(onClick={timer=when(timer){0->3;3->10;else->0}},enabled=!busy){Text(if(timer==0)tr("Timer") else "${timer}s",color=Color.White)};IconButton(onClick={grid=!grid}){Icon(Icons.Outlined.GridOn,tr("Composition grid"),tint=if(grid)Color(0xFF66DAD0)else Color.White)}
+                    if(mode!=CameraMode.VIDEO)IconButton(onClick={flash=when(flash){ImageCapture.FLASH_MODE_OFF->ImageCapture.FLASH_MODE_AUTO;ImageCapture.FLASH_MODE_AUTO->ImageCapture.FLASH_MODE_ON;else->ImageCapture.FLASH_MODE_OFF}}){Icon(Icons.Outlined.FlashOn,tr("Flash"),tint=if(flash==ImageCapture.FLASH_MODE_OFF)Color.Gray else Color.White)}
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.Black),contentAlignment=Alignment.Center){
@@ -298,61 +300,63 @@ private fun cameraVideo(file:File):NativeChatSelection{
                         var bitmap by remember(file){mutableStateOf<Bitmap?>(null)}
                         LaunchedEffect(file){bitmap=withContext(Dispatchers.Default){BitmapFactory.decodeByteArray(file.bytes,0,file.bytes.size)}}
                         DisposableEffect(file){onDispose{bitmap?.recycle()}}
-                        bitmap?.let{Image(it.asImageBitmap(),"Captured photo",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
+                        bitmap?.let{Image(it.asImageBitmap(),tr("Captured photo"),Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
                     }
                 }else if(permission){AndroidView(factory={previewView},modifier=Modifier.fillMaxSize())
                     if(grid)androidx.compose.foundation.Canvas(Modifier.fillMaxSize()){for(i in 1..2){drawLine(Color.White.copy(alpha=.35f),androidx.compose.ui.geometry.Offset(size.width*i/3,0f),androidx.compose.ui.geometry.Offset(size.width*i/3,size.height));drawLine(Color.White.copy(alpha=.35f),androidx.compose.ui.geometry.Offset(0f,size.height*i/3),androidx.compose.ui.geometry.Offset(size.width,size.height*i/3))}}
                     if(camera==null)CircularProgressIndicator(color=cameraTeal)
-                }else Column(horizontalAlignment=Alignment.CenterHorizontally){Text("Camera permission is required",color=Color.White);TextButton(onClick={cameraPermission.launch(Manifest.permission.CAMERA)}){Text("Allow camera")}}
+                }else Column(horizontalAlignment=Alignment.CenterHorizontally){Text(tr("Camera permission is required"),color=Color.White);TextButton(onClick={cameraPermission.launch(Manifest.permission.CAMERA)}){Text(tr("Allow camera"))}}
                 if(countdown>0)Text(countdown.toString(),color=Color.White,fontSize=64.sp)
                 if(recording!=null)Surface(color=Color(0xFFB52D3E),shape=CircleShape,modifier=Modifier.align(Alignment.TopCenter).padding(14.dp)){Text("REC · ${seconds}s",color=Color.White,modifier=Modifier.padding(horizontal=16.dp,vertical=6.dp))}
             }
             if(error.isNotBlank())Text(error,color=Color(0xFFFFB4AB),fontSize=13.sp)
             if(review){
-                Text("${items.size} item(s) · ${items.sumOf{it.bytes.size}/1024} KB · Review before sending",color=Color.White,fontSize=12.sp)
+                Text("${items.size} · ${items.sumOf{it.bytes.size}/1024} KB · "+tr("Review before sending"),color=Color.White,fontSize=12.sp)
                 if(items.size>1)LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){itemsIndexed(items){i,file->Box(Modifier.border(2.dp,if(i==selected)cameraTeal else Color.Transparent,RoundedCornerShape(10.dp)).clickable{if(!busy){selected=i;undo=null}}){SeraAttachmentThumbnail(file,cameraTeal)}}}
                 if(items.getOrNull(selected)?.mime?.startsWith("image/")==true)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    listOf(SeraPhotoEdit.ROTATE to "Rotate",SeraPhotoEdit.SQUARE to "Square crop",SeraPhotoEdit.MONOCHROME to "B&W",SeraPhotoEdit.WARM to "Warm",SeraPhotoEdit.BRIGHTEN to "Brighten").forEach{(edit,label)->TextButton(enabled=!busy,onClick={val index=selected;val original=items[index];busy=true;scope.launch{try{val changed=withContext(Dispatchers.Default){seraCameraEdit(original,edit)};undo=original;items=items.mapIndexed{i,item->if(i==index)changed else item}}catch(e:Exception){error="Could not edit photo"}finally{busy=false}}}){Text(label,color=Color.White)}}
-                    TextButton(enabled=!busy,onClick={textOverlay="";editDialog="text"}){Text("Text",color=Color.White)}
-                    if(mode==CameraMode.DOCUMENT)TextButton(enabled=!busy,onClick={editDialog="corners"}){Text("Correct edges",color=Color.White)}
-                    TextButton(enabled=!busy&&undo!=null,onClick={val old=undo;if(old!=null){items=items.mapIndexed{i,item->if(i==selected)old else item};undo=null}}){Text("Undo",color=Color.White)}
-                    TextButton(enabled=!busy&&selected>0,onClick={val next=items.toMutableList();java.util.Collections.swap(next,selected,selected-1);items=next;selected--;undo=null}){Text("Move left",color=Color.White)}
+                    listOf(SeraPhotoEdit.ROTATE to "Rotate",SeraPhotoEdit.SQUARE to "Square crop",SeraPhotoEdit.MONOCHROME to "B&W",SeraPhotoEdit.WARM to "Warm",SeraPhotoEdit.BRIGHTEN to "Brighten").forEach{(edit,label)->TextButton(enabled=!busy,onClick={val index=selected;val original=items[index];busy=true;scope.launch{try{val changed=withContext(Dispatchers.Default){seraCameraEdit(original,edit)};undo=original;items=items.mapIndexed{i,item->if(i==index)changed else item}}catch(e:Exception){error="Could not edit photo"}finally{busy=false}}}){Text(tr(label),color=Color.White)}}
+                    TextButton(enabled=!busy,onClick={textOverlay="";editDialog="text"}){Text(tr("Text"),color=Color.White)}
+                    TextButton(enabled=!busy,onClick={editDialog="draw"}){Text(tr("Draw"),color=Color.White)}
+                    if(mode==CameraMode.DOCUMENT)TextButton(enabled=!busy,onClick={editDialog="corners"}){Text(tr("Correct edges"),color=Color.White)}
+                    TextButton(enabled=!busy&&undo!=null,onClick={val old=undo;if(old!=null){items=items.mapIndexed{i,item->if(i==selected)old else item};undo=null}}){Text(tr("Undo"),color=Color.White)}
+                    TextButton(enabled=!busy&&selected>0,onClick={val next=items.toMutableList();java.util.Collections.swap(next,selected,selected-1);items=next;selected--;undo=null}){Text(tr("Move left"),color=Color.White)}
                 }
                 if(editItem?.mime=="video/mp4")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-                    TextButton(enabled=!busy&&clipDuration>=500,onClick={editDialog="trim"}){Text("Trim & sound",color=Color.White)}
-                    TextButton(enabled=!busy&&undo!=null,onClick={undo?.let{old->items=listOf(old);undo=null}}){Text("Undo",color=Color.White)}
+                    TextButton(enabled=!busy&&clipDuration>=500,onClick={editDialog="trim"}){Text(tr("Trim & sound"),color=Color.White)}
+                    TextButton(enabled=!busy&&undo!=null,onClick={undo?.let{old->items=listOf(old);undo=null}}){Text(tr("Undo"),color=Color.White)}
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-                    TextButton(enabled=!busy,onClick={undo=null;items=items.filterIndexed{i,_->i!=selected};selected=0;if(items.isEmpty())review=false}){Text("Remove",color=Color.White)}
-                    TextButton(enabled=!busy&&mode!=CameraMode.VIDEO&&items.size<4,onClick={undo=null;review=false}){Text("Add another",color=Color.White)}
-                    TextButton(enabled=!busy,onClick={undo=null;items=emptyList();review=false}){Text("Retake",color=Color.White)}
+                    TextButton(enabled=!busy,onClick={undo=null;items=items.filterIndexed{i,_->i!=selected};selected=0;if(items.isEmpty())review=false}){Text(tr("Remove"),color=Color.White)}
+                    TextButton(enabled=!busy&&mode!=CameraMode.VIDEO&&items.size<4,onClick={undo=null;review=false}){Text(tr("Add another"),color=Color.White)}
+                    TextButton(enabled=!busy,onClick={undo=null;items=emptyList();review=false}){Text(tr("Retake"),color=Color.White)}
                 }
-                if(draftSaved)Text("Private draft saved",color=Color(0xFFB8D6D4),fontSize=11.sp)
-                Button(enabled=!busy&&draftReady,onClick={busy=true;handingOff=true;scope.launch{try{val result=if(mode==CameraMode.DOCUMENT)listOf(withContext(Dispatchers.IO){seraCameraDocument(items)})else items;draftMutex.withLock{withContext(Dispatchers.IO){if(draftUser!=null&&draftThread!=null)draftStore?.clear(draftUser,draftThread)}};onMedia(result)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){error=e.message?:"Could not prepare attachment";handingOff=false}finally{busy=false}}},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=cameraTeal)){Text(if(mode==CameraMode.DOCUMENT)"Add PDF to chat" else "Add to chat")}
+                if(draftSaved)Text(tr("Private draft saved"),color=Color(0xFFB8D6D4),fontSize=11.sp)
+                Button(enabled=!busy&&draftReady,onClick={busy=true;handingOff=true;scope.launch{try{val result=if(mode==CameraMode.DOCUMENT)listOf(withContext(Dispatchers.IO){seraCameraDocument(items)})else items;draftMutex.withLock{withContext(Dispatchers.IO){if(draftUser!=null&&draftThread!=null)draftStore?.clear(draftUser,draftThread)}};onMedia(result)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){error=e.message?:"Could not prepare attachment";handingOff=false}finally{busy=false}}},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=cameraTeal)){Text(if(mode==CameraMode.DOCUMENT)tr("Add PDF to chat") else tr("Add to chat"))}
             }else{
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){CameraMode.entries.forEach{m->TextButton(enabled=!busy&&draftReady,onClick={if(mode!=m){items=emptyList();mode=m}},colors=ButtonDefaults.textButtonColors(contentColor=if(mode==m)Color(0xFF66DAD0)else Color.White)){Text(m.name)}}}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){CameraMode.entries.forEach{m->TextButton(enabled=!busy&&draftReady,onClick={if(mode!=m){items=emptyList();mode=m}},colors=ButtonDefaults.textButtonColors(contentColor=if(mode==m)Color(0xFF66DAD0)else Color.White)){Text(tr(m.name))}}}
                 if(mode==CameraMode.VIDEO)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.Center){availableQualities.forEach{q->TextButton(enabled=!busy,onClick={quality=q}){Text(q.label,color=if(q==quality)Color(0xFF66DAD0)else Color.White)}}}
-                if(mode==CameraMode.VIDEO)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){Text("Sound",color=Color.White);Switch(checked=sound,onCheckedChange={if(it&&!granted(context,Manifest.permission.RECORD_AUDIO))micPermission.launch(Manifest.permission.RECORD_AUDIO)else sound=it},enabled=!busy);Text(" · Up to 30s / 5 MB",color=Color.White,fontSize=11.sp)}
+                if(mode==CameraMode.VIDEO)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){Text(tr("Sound"),color=Color.White);Switch(checked=sound,onCheckedChange={if(it&&!granted(context,Manifest.permission.RECORD_AUDIO))micPermission.launch(Manifest.permission.RECORD_AUDIO)else sound=it},enabled=!busy);Text(tr(" · Up to 30s / 5 MB"),color=Color.White,fontSize=11.sp)}
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
-                    IconButton(onClick={gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))},enabled=!busy&&draftReady){Icon(Icons.Outlined.PhotoLibrary,"Gallery",tint=Color.White)}
-                    Box(Modifier.size(76.dp).border(3.dp,Color.White,CircleShape).padding(7.dp).clip(CircleShape).background(if(recording!=null)Color(0xFFDA424C)else if(mode==CameraMode.VIDEO)cameraTeal else Color.White).semantics{contentDescription=if(recording!=null)"Stop recording" else if(mode==CameraMode.VIDEO)"Record video" else "Take photo"}.clickable(enabled=draftReady&&camera!=null&&(!busy||recording!=null),role=Role.Button){shutter()},contentAlignment=Alignment.Center){if(recording!=null)Icon(Icons.Outlined.Stop,"Stop recording",tint=Color.White)}
-                    IconButton(onClick={front=!front},enabled=!busy){Icon(Icons.Outlined.Cameraswitch,"Switch camera",tint=Color.White)}
+                    IconButton(onClick={gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))},enabled=!busy&&draftReady){Icon(Icons.Outlined.PhotoLibrary,tr("Gallery"),tint=Color.White)}
+                    Box(Modifier.size(76.dp).border(3.dp,Color.White,CircleShape).padding(7.dp).clip(CircleShape).background(if(recording!=null)Color(0xFFDA424C)else if(mode==CameraMode.VIDEO)cameraTeal else Color.White).semantics{contentDescription=if(recording!=null)tr("Stop recording") else if(mode==CameraMode.VIDEO)tr("Record video") else tr("Take photo")}.clickable(enabled=draftReady&&camera!=null&&(!busy||recording!=null),role=Role.Button){shutter()},contentAlignment=Alignment.Center){if(recording!=null)Icon(Icons.Outlined.Stop,tr("Stop recording"),tint=Color.White)}
+                    IconButton(onClick={front=!front},enabled=!busy){Icon(Icons.Outlined.Cameraswitch,tr("Switch camera"),tint=Color.White)}
                 }
-                if(recording!=null)TextButton(onClick={runCatching{if(paused)recording?.resume()else recording?.pause();paused=!paused}}){Text(if(paused)"Resume" else "Pause",color=Color.White)}
+                if(recording!=null)TextButton(onClick={runCatching{if(paused)recording?.resume()else recording?.pause();paused=!paused}}){Text(if(paused)tr("Resume") else tr("Pause"),color=Color.White)}
                 if(busy&&recording==null)LinearProgressIndicator(Modifier.fillMaxWidth(),color=cameraTeal)
-                Text("Private capture · Nothing is sent until you send in chat",color=Color(0xFFB8D6D4),fontSize=11.sp,modifier=Modifier.align(Alignment.CenterHorizontally))
+                Text(tr("Private capture · Nothing is sent until you send in chat"),color=Color(0xFFB8D6D4),fontSize=11.sp,modifier=Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
-    if(editDialog=="text")AlertDialog(onDismissRequest={editDialog=null},title={Text("Photo text")},text={
-        Column{OutlinedTextField(value=textOverlay,onValueChange={textOverlay=it.take(80)},label={Text("Text overlay")},singleLine=true);Row(verticalAlignment=Alignment.CenterVertically){Text("Place at top");Switch(checked=textTop,onCheckedChange={textTop=it})}}
-    },confirmButton={TextButton(enabled=textOverlay.isNotBlank(),onClick={val value=textOverlay;val top=textTop;editDialog=null;applyEdit{seraCameraText(it,value,top)}}){Text("Apply")}},dismissButton={TextButton(onClick={editDialog=null}){Text("Cancel")}})
-    if(editDialog=="trim")AlertDialog(onDismissRequest={editDialog=null},title={Text("Trim video")},text={
-        Column{Text("Start ${(clipRange.start*clipDuration/1000).toInt()}s · End ${(clipRange.endInclusive*clipDuration/1000).toInt()}s")
+    if(editDialog=="text")AlertDialog(onDismissRequest={editDialog=null},title={Text(tr("Photo text"))},text={
+        Column{OutlinedTextField(value=textOverlay,onValueChange={textOverlay=it.take(80)},label={Text(tr("Text overlay"))},singleLine=true);Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Place at top"));Switch(checked=textTop,onCheckedChange={textTop=it})}}
+    },confirmButton={TextButton(enabled=textOverlay.isNotBlank(),onClick={val value=textOverlay;val top=textTop;editDialog=null;applyEdit{seraCameraText(it,value,top)}}){Text(tr("Apply"))}},dismissButton={TextButton(onClick={editDialog=null}){Text(tr("Cancel"))}})
+    if(editDialog=="trim")AlertDialog(onDismissRequest={editDialog=null},title={Text(tr("Trim video"))},text={
+        Column{Text(tr("Start")+" ${(clipRange.start*clipDuration/1000).toInt()}s · "+tr("End")+" ${(clipRange.endInclusive*clipDuration/1000).toInt()}s")
             RangeSlider(value=clipRange,onValueChange={clipRange=it},valueRange=0f..1f)
-            Row(verticalAlignment=Alignment.CenterVertically){Text("Mute original sound");Switch(checked=muteClip,onCheckedChange={muteClip=it})}
-            Text("Start aligns to a video keyframe for reliable playback.",fontSize=12.sp)}
-    },confirmButton={TextButton(enabled=(clipRange.endInclusive-clipRange.start)*clipDuration>=500,onClick={val start=(clipRange.start*clipDuration).toLong();val end=(clipRange.endInclusive*clipDuration).toLong();val mute=muteClip;editDialog=null;applyEdit{seraCameraTrim(context,it,start,end,mute)}}){Text("Apply")}},dismissButton={TextButton(onClick={editDialog=null}){Text("Cancel")}})
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Mute original sound"));Switch(checked=muteClip,onCheckedChange={muteClip=it})}
+            Text(tr("Start aligns to a video keyframe for reliable playback."),fontSize=12.sp)}
+    },confirmButton={TextButton(enabled=(clipRange.endInclusive-clipRange.start)*clipDuration>=500,onClick={val start=(clipRange.start*clipDuration).toLong();val end=(clipRange.endInclusive*clipDuration).toLong();val mute=muteClip;editDialog=null;applyEdit{seraCameraTrim(context,it,start,end,mute)}}){Text(tr("Apply"))}},dismissButton={TextButton(onClick={editDialog=null}){Text(tr("Cancel"))}})
+    if(editDialog=="draw"&&editItem!=null)SeraCameraMarkup(editItem,onDismiss={editDialog=null},onApply={strokes->editDialog=null;applyEdit{seraCameraDraw(it,strokes)}})
     if(editDialog=="corners"&&editItem!=null)SeraCameraCorners(editItem,onDismiss={editDialog=null},onApply={corners->editDialog=null;applyEdit{seraCameraDeskew(it,corners)}})
 
 }

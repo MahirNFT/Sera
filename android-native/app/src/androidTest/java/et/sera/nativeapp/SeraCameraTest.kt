@@ -104,4 +104,18 @@ class SeraCameraTest{
         }finally{store.clear(user,thread)}
     }
 
+    @Test fun cameraLabelsAndMarkup(){
+        assertEquals("PHOTO",seraCameraLabel("en","PHOTO"))
+        assertEquals("ፎቶ",seraCameraLabel("am","PHOTO"))
+        assertEquals("SUURAA",seraCameraLabel("om","PHOTO"))
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val file=File.createTempFile("markup",".jpg",context.cacheDir)
+        val bitmap=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888)
+        try{bitmap.eraseColor(android.graphics.Color.WHITE);file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.JPEG,90,it)}
+            val original=seraCameraPhoto(file)
+            val marked=seraCameraDraw(original,listOf(SeraCameraStroke(listOf(androidx.compose.ui.geometry.Offset(.1f,.1f),androidx.compose.ui.geometry.Offset(.9f,.9f)),android.graphics.Color.RED,.02f)))
+            assertFalse(original.bytes.contentEquals(marked.bytes))
+        }finally{file.delete();bitmap.recycle()}
+    }
+
 }

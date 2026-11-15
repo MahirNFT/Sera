@@ -19,15 +19,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable internal fun SeraCameraCorners(file:NativeChatSelection,onDismiss:()->Unit,onApply:(FloatArray)->Unit){
+    val language=androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+    fun tr(s:String)=seraCameraLabel(language,s)
     var bitmap by remember(file){mutableStateOf<android.graphics.Bitmap?>(null)}
     var points by remember(file){mutableStateOf(listOf(Offset(.06f,.06f),Offset(.94f,.06f),Offset(.94f,.94f),Offset(.06f,.94f)))}
     LaunchedEffect(file){bitmap=withContext(Dispatchers.Default){BitmapFactory.decodeByteArray(file.bytes,0,file.bytes.size,BitmapFactory.Options().apply{inSampleSize=2})}}
     DisposableEffect(file){onDispose{bitmap?.recycle()}}
-    AlertDialog(onDismissRequest=onDismiss,title={Text("Correct document edges")},text={
-        Column{Text("Drag the four teal corners to match the page.")
+    AlertDialog(onDismissRequest=onDismiss,title={Text(tr("Correct document edges"))},text={
+        Column{Text(tr("Drag the four teal corners to match the page."))
             val image=bitmap
             if(image!=null)Box(Modifier.fillMaxWidth().aspectRatio(image.width.toFloat()/image.height).heightIn(max=360.dp)){
-                Image(image.asImageBitmap(),"Document",Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+                Image(image.asImageBitmap(),tr("Document"),Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
                 val latest by rememberUpdatedState(points)
                 Canvas(Modifier.fillMaxSize().pointerInput(file){
                     var index=-1
@@ -37,5 +39,5 @@ import kotlinx.coroutines.withContext
                 }){val positions=points.map{Offset(it.x*size.width,it.y*size.height)};val path=Path().apply{moveTo(positions[0].x,positions[0].y);positions.drop(1).forEach{lineTo(it.x,it.y)};close()};drawPath(path,Color(0xFF43D6C8).copy(alpha=.16f));positions.forEachIndexed{i,p->drawLine(Color(0xFF43D6C8),p,positions[(i+1)%4],strokeWidth=3.dp.toPx());drawCircle(Color.White,10.dp.toPx(),p);drawCircle(Color(0xFF087E83),7.dp.toPx(),p)}}
             }else CircularProgressIndicator()
         }
-    },confirmButton={TextButton(enabled=bitmap!=null,onClick={onApply(points.flatMap{listOf(it.x,it.y)}.toFloatArray())}){Text("Correct")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}})
+    },confirmButton={TextButton(enabled=bitmap!=null,onClick={onApply(points.flatMap{listOf(it.x,it.y)}.toFloatArray())}){Text(tr("Correct"))}},dismissButton={TextButton(onClick=onDismiss){Text(tr("Cancel"))}})
 }

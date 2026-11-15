@@ -30,6 +30,18 @@ private fun cameraEditBitmap(file:NativeChatSelection,edit:(Bitmap)->Bitmap):Nat
         return file.copy(bytes=stream.toByteArray())
     }finally{output?.takeIf{it!==original}?.recycle();original.recycle()}
 }
+internal fun seraCameraDraw(file:NativeChatSelection,strokes:List<SeraCameraStroke>):NativeChatSelection{
+    require(strokes.size in 1..30&&strokes.all{it.points.size in 2..600&&it.width in .005f.. .04f&&it.points.all{p->p.x in 0f..1f&&p.y in 0f..1f}})
+    return cameraEditBitmap(file){original->
+        val result=original.copy(Bitmap.Config.ARGB_8888,true)
+        val canvas=Canvas(result)
+        strokes.forEach{stroke->
+            val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=stroke.color;strokeWidth=stroke.width*minOf(result.width,result.height);strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND;style=Paint.Style.STROKE}
+            val path=android.graphics.Path();stroke.points.forEachIndexed{i,p->if(i==0)path.moveTo(p.x*result.width,p.y*result.height)else path.lineTo(p.x*result.width,p.y*result.height)}
+            canvas.drawPath(path,paint)
+        };result
+    }
+}
 internal fun seraCameraText(file:NativeChatSelection,text:String,top:Boolean):NativeChatSelection{
     require(text.isNotBlank()&&text.length<=80)
     return cameraEditBitmap(file){original->
