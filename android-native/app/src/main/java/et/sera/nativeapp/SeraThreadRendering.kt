@@ -45,7 +45,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.History
@@ -129,7 +129,7 @@ import java.net.URL
                 SeraConversationCallEntry(token,userId,conversation.id,conversation.peerName,conversation.photo?:fallbackPhoto,ink=Color.White,accent=Color.White,onAudioStart=onAudioStart,onHistory=onHistory,showHistoryIcon=false)
                 if(!compact)IconButton(onClick=onSearch,modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.Search,"Search messages",tint=inboxInk)}
                 Box{
-                    IconButton(onClick={threadMenu=true},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.Menu,"Conversation settings",tint=inboxInk)}
+                    IconButton(onClick={threadMenu=true},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.MoreVert,"Conversation settings",tint=inboxInk)}
                     DropdownMenu(expanded=threadMenu,onDismissRequest={threadMenu=false}){
                         DropdownMenuItem(text={Text("Starred messages")},leadingIcon={Icon(Icons.Outlined.StarBorder,null)},onClick={threadMenu=false;onStarred()})
                         DropdownMenuItem(text={Text("Scheduled messages")},leadingIcon={Icon(Icons.Outlined.Schedule,null)},onClick={threadMenu=false;onScheduled()})
