@@ -28,10 +28,11 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 // Official Sera Signature Direction 03 artwork, normalized to the 108-unit splash canvas.
-private const val SIGNATURE_S = "M72.5 8C55.5 10 33.5 17.5 20 27.5C8 36.5 11 47 24.5 52.5C31.5 55.5 40 57 49 58.5C54.5 54.5 57 50 53 45.5C50.5 42.5 45 40 38 37.5C45 33 54.5 30.5 63 27C72 23 77 15 78 9C78 7.5 75.5 7.5 72.5 8Z M49.5 41.5C63.5 43.5 77.5 50.5 81.5 59.5C86.5 71.5 73.5 82 55.5 90.5C44 96 29 99.5 15.5 102C13 102.5 12.5 100.5 14 96.5C18 84.5 27 76.5 38.5 71C49.5 66 60.5 61 61 54.5C62 50 58 45.5 49.5 41.5Z"
-private const val SIGNATURE_ACCENT = "M86.5 8L93.5 8Q96 8 96 10.5L96 17.5Q96 20 93.5 20L86.5 20Q84 20 84 17.5L84 10.5Q84 8 86.5 8Z"
+internal const val SERA_LOGO_UPPER = "M125 10C91 14 47 29 20 49C-4 67 2 88 29 99C43 105 60 108 78 111C89 103 94 94 86 85C81 79 70 74 56 69C70 60 89 55 106 48C124 40 134 24 136 12C136 9 131 9 125 10Z"
+internal const val SERA_LOGO_LOWER = "M79 77C107 81 135 95 143 113C153 137 127 158 91 175C68 186 38 193 11 198C6 199 5 195 8 187C16 163 34 147 57 136C79 126 101 116 102 103C104 94 96 85 79 77Z"
+internal const val SERA_LOGO_ACCENT = "M153 10H167A5 5 0 0 1 172 15V29A5 5 0 0 1 167 34H153A5 5 0 0 1 148 29V15A5 5 0 0 1 153 10Z"
 private val signatureTeal = Color(0xFF0D7C86)
-private val signatureMint = Color(0xFFC4B5FD)
+private val signaturePurple = Color(0xFF7C3AED)
 
 private fun smoothSegment(position: Float, start: Float, end: Float): Float {
     val t = ((position - start) / (end - start)).coerceIn(0f, 1f)
@@ -56,8 +57,9 @@ internal fun SeraSignatureIntro(
     val readyNow = rememberUpdatedState(destinationReady)
     val onWhiteNow = rememberUpdatedState(onWhiteFrame)
     val onCompleteNow = rememberUpdatedState(onComplete)
-    val logoPath = remember { PathParser().parsePathString(SIGNATURE_S).toPath() }
-    val accentPath = remember { PathParser().parsePathString(SIGNATURE_ACCENT).toPath() }
+    val upper = remember { PathParser().parsePathString(SERA_LOGO_UPPER).toPath() }
+    val lower = remember { PathParser().parsePathString(SERA_LOGO_LOWER).toPath() }
+    val accentPath = remember { PathParser().parsePathString(SERA_LOGO_ACCENT).toPath() }
 
     LaunchedEffect(Unit) {
         val animationsEnabled = ValueAnimator.areAnimatorsEnabled()
@@ -88,7 +90,7 @@ internal fun SeraSignatureIntro(
             if (frame >= 0.94f) {
                 drawRect(Color.White)
             } else {
-                drawRect(signatureTeal)
+                drawRect(Color.White)
 
                 // Scene 1: logo awakens; scene 2: almost-imperceptible rotation.
                 val awaken = smoothSegment(frame, 0.02f, 0.22f)
@@ -98,7 +100,7 @@ internal fun SeraSignatureIntro(
                     3.35f * expansion
                 val tilt = if (frame < 0.50f)
                     (1.2 * sin((frame / 0.50f).toDouble() * PI)).toFloat() else 0f
-                val visibility = (0.86f + 0.14f * awaken).coerceIn(0f, 1f)
+                val visibility = (1f - expansion).coerceIn(0f, 1f)
 
                 // Scale the ORIGINAL vector geometry. The silhouette itself
                 // grows a rounded white boundary until the entire screen is white.
@@ -116,20 +118,10 @@ internal fun SeraSignatureIntro(
                     )
                     rotate(tilt, pivot = Offset(54f, 54f))
                 }) {
-                    if (expansion > 0f) {
-                        drawPath(
-                            logoPath,
-                            color = Color.White,
-                            style = Stroke(
-                                width = 520f * expansion.pow(2.15f),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round
-                            )
-                        )
-                    }
-                    drawPath(logoPath, color = Color.White.copy(alpha = visibility))
-                    if (expansion < 0.76f) {
-                        drawPath(accentPath, color = signatureMint.copy(alpha = 1f - expansion / 0.76f))
+                    withTransform({ translate(10f,3f); scale(.5f,.5f,pivot=Offset.Zero) }) {
+                        drawPath(upper, color = signatureTeal.copy(alpha = visibility))
+                        drawPath(lower, color = signaturePurple.copy(alpha = visibility))
+                        drawPath(accentPath, color = signaturePurple.copy(alpha = visibility))
                     }
                 }
             }
