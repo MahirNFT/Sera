@@ -1,0 +1,56 @@
+/* Sera shared input system — text entry only; no checkbox, file, slider or button changes. */
+:root {
+  --sera-input-bg:#f7fbfa; --sera-input-ink:#18383d; --sera-input-line:#cbdedb;
+  --sera-input-placeholder:#546e71; --sera-input-focus:#087e83; --sera-input-ring:#087e8322;
+}
+html[data-sera-theme=dark] {
+  --sera-input-bg:#1b2b2e; --sera-input-ink:#edf8f6; --sera-input-line:#3b5355;
+  --sera-input-placeholder:#a9bfbd; --sera-input-focus:#83d7ca; --sera-input-ring:#83d7ca22;
+}
+:where(input:not([type]),input:is([type=text],[type=email],[type=password],[type=search],[type=tel],[type=url],[type=number]),textarea) {
+  font-family:inherit; font-size:16px; line-height:1.55; box-sizing:border-box; min-width:0;
+  max-width:100%; color:var(--sera-input-ink); caret-color:var(--sera-input-focus);
+}
+:where(.live-form,.profile-editor,.auth-form,.sera-control-surface,.sera-premium-details,.sera-premium-headline)
+:is(input:not([type]),input:is([type=text],[type=email],[type=password],[type=search],[type=tel],[type=url],[type=number]),textarea) {
+  width:100%; min-height:48px; padding:12px 14px; border:1px solid var(--sera-input-line);
+  border-radius:16px; background:var(--sera-input-bg); color:var(--sera-input-ink);
+  font-family:inherit; font-size:16px; line-height:1.55;
+}
+:where(.live-form,.profile-editor,.auth-form,.sera-control-surface,.sera-premium-details,.sera-premium-headline)
+:is(input:not([type]),input:is([type=text],[type=email],[type=password],[type=search],[type=tel],[type=url],[type=number]),textarea):focus-visible {
+  border-color:var(--sera-input-focus); outline:2px solid var(--sera-input-focus); outline-offset:2px;
+}
+:where(.live-form,.profile-editor,.auth-form,.sera-control-surface,.sera-premium-details,.sera-premium-headline)
+:is(input,textarea)::placeholder { color:var(--sera-input-placeholder); opacity:1; }
+:where(.live-form,.profile-editor,.sera-control-surface) textarea { min-height:112px; resize:vertical; }
+.sera-premium-composer .sera-premium-editor {
+  width:100%; box-sizing:border-box; border-radius:20px; border:1px solid var(--sera-input-line);
+  background:var(--sera-input-bg); min-height:220px;
+}
+.sera-premium-composer .sera-premium-editor textarea {
+  width:100%; min-width:0; min-height:220px; padding:18px 16px 42px;
+  font-family:inherit; font-size:17px; line-height:1.65; letter-spacing:0;
+  color:var(--sera-input-ink); background:transparent; resize:vertical;
+}
+.sera-premium-composer .sera-premium-editor textarea::placeholder { color:var(--sera-input-placeholder); }
+.sera-premium-composer .sera-premium-editor:focus-within {
+  border-color:var(--sera-input-focus); box-shadow:0 0 0 3px var(--sera-input-ring);
+}
+.sera-chat-page .sera-chat-compose-row textarea {
+  min-width:0; min-height:52px; max-height:180px; font-family:inherit; font-size:16px;
+  line-height:1.55; padding:12px 15px; border-radius:24px;
+}
+.sera-chat-page .sera-chat-list-search input { font-family:inherit; font-size:16px; min-width:0; }
+.sera-conversation-composer textarea { width:100%; min-height:72px; font-family:inherit; font-size:16px; line-height:1.55; }
+@media(max-width:600px) {
+  .sera-social-composer-dialog .sera-compose-dialog-content { padding-inline:12px; }
+  .sera-social-composer-dialog .sera-premium-composer .sera-premium-editor textarea { min-height:200px; padding-inline:14px; }
+}
+@media(max-width:600px) and (max-height:520px) {
+  .sera-social-composer-dialog:has(textarea:focus) .sera-premium-composer .sera-premium-editor,
+  .sera-social-composer-dialog:has(textarea:focus) .sera-premium-composer .sera-premium-editor textarea { min-height:132px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .sera-premium-editor,.sera-chat-compose-row textarea { transition:none; }
+}

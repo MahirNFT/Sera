@@ -1,0 +1,39 @@
+name: Language Engine QA
+on:
+  push:
+    branches: [feature/sera-language-engine-1, feature/sera-premium-inputs]
+  pull_request:
+    branches: [release/sera-stable-integration]
+    paths:
+      - "lib/i18n.ts"
+      - "lib/locales.ts"
+      - "components/store.tsx"
+      - "android-native/app/src/main/res/**"
+      - "tests/language-engine.test.ts"
+      - "app/sera-premium-inputs.css"
+      - "android-native/app/src/main/java/**"
+permissions:
+  contents: read
+concurrency:
+  group: language-engine-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  language:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: python3 android-native/scripts/check_locales.py
+      - run: npm ci
+      - run: node --import tsx --test tests/language-engine.test.ts
+      - run: npm run typecheck
+      - run: npm test
+
+  native-visual:
+    uses: ./.github/workflows/messaging-native-visual.yml
+    with:
+      live_calling: true

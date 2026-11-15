@@ -15,8 +15,8 @@ const allLocales = [
   },
   {
     code: "om",
-    name: "Afaan Oromo",
-    native: "Afaan Oromo",
+    name: "Afaan Oromoo",
+    native: "Afaan Oromoo",
     status: "in-progress",
     dir: "ltr",
   },
@@ -61,4 +61,14 @@ export function pageLanguage(path: string, preference: LocaleCode): LocaleCode {
   if (path === "/om" || path === "/ar" || path === "/en") return "en";
   if (["/","/about","/how-it-works","/help","/contact","/privacy","/terms","/opportunities","/education","/institutions","/guides","/languages"].includes(path)||path.startsWith("/guides/")) return "en";
   return contentLanguage(preference);
+}
+
+// A saved explicit choice always wins; otherwise respect the browser's preferred locales.
+export function preferredLocale(saved: unknown, languages: readonly string[]): LocaleCode {
+  if (isLocale(saved)) return saved;
+  for (const language of languages) {
+    const code = language.toLowerCase().split(/[-_]/)[0];
+    if (isLocale(code)) return code;
+  }
+  return "en";
 }

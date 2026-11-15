@@ -5,7 +5,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 @Composable internal fun SeraAdaptiveSettings(){
     val context=LocalContext.current.applicationContext
     val policy by SeraAdaptiveRuntime.policy.collectAsState()

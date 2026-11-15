@@ -21,11 +21,8 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Send
@@ -48,7 +45,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -164,7 +160,7 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
         val keyboardOpen=WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
         Column(
             Modifier.fillMaxWidth().heightIn(max = 720.dp)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(if(keyboardOpen)4.dp else 12.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -195,20 +191,11 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                     .padding(vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(if(keyboardOpen)6.dp else 16.dp)
             ) {
-            BasicTextField(
-                value = editor, onValueChange = {
-                    if (it.text.length <= if(kind=="quote")600 else 10000) { editor = it; saved = false }
-                },
-                enabled=!publishing,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp)
-                    .background(soft,RoundedCornerShape(20.dp)).border(1.dp,line,RoundedCornerShape(20.dp)),
-                textStyle=TextStyle(color=ink,fontSize=19.sp,lineHeight=27.sp),
-                cursorBrush=SolidColor(accent),
-                decorationBox={inner->Box(Modifier.fillMaxWidth().padding(16.dp)){if(body.isEmpty())Text(stringResource(R.string.composer_placeholder),color=muted,fontSize=18.sp);inner()}},
-                singleLine=false,
-                keyboardOptions = seraMultilineKeyboard,
-                minLines = 8,
-                maxLines=20
+            SeraPostTextInput(
+                value=editor,onValueChange={
+                    if(it.text.length<=if(kind=="quote")600 else 10000){editor=it;saved=false}
+                },enabled=!publishing,keyboardOpen=keyboardOpen,
+                ink=ink,muted=muted,surface=soft,line=line,accent=accent
             )
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 SeraComposerTool("Photos",Icons.Outlined.Image,actionInk,soft,line,!publishing,Modifier.weight(1f),compact=keyboardOpen){
@@ -248,14 +235,14 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                         }
                     }
                 }
-                if(kind=="quote")OutlinedTextField(value=quoteSource,onValueChange={quoteSource=it.take(120)},label={Text("Quote attribution (optional)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                if(kind=="quote")OutlinedTextField(value=quoteSource,onValueChange={quoteSource=it.take(120)},label={Text("Quote attribution (optional)")},modifier=Modifier.fillMaxWidth(),singleLine=true, textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedButton(onClick={detailsOpen=!detailsOpen},enabled=!publishing,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,line),contentPadding=PaddingValues(horizontal=if(keyboardOpen)8.dp else 14.dp,vertical=if(keyboardOpen)2.dp else 12.dp),colors=ButtonDefaults.outlinedButtonColors(containerColor=soft,contentColor=ink)){
                     Icon(Icons.Outlined.EditNote,null,Modifier.size(21.dp),tint=actionInk)
                     Spacer(Modifier.width(10.dp))
                     Text(if(detailsOpen)"Hide post details" else "Add headline, skills or project details",modifier=Modifier.weight(1f),fontSize=13.sp)
                     Icon(if(detailsOpen)Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight,null,Modifier.size(19.dp),tint=muted)
                 }
-                if(detailsOpen){OutlinedTextField(value=title,onValueChange={title=it.take(140)},label={Text("Headline")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(value=category,onValueChange={category=it.take(60)},label={Text("Category")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(value=location,onValueChange={location=it.take(120)},label={Text("Location")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(value=skills,onValueChange={skills=it.take(400)},label={Text("Skills (comma separated)")},modifier=Modifier.fillMaxWidth());OutlinedTextField(value=projectUrl,onValueChange={projectUrl=it.take(500)},label={Text("Project link (https://)")},modifier=Modifier.fillMaxWidth(),singleLine=true)}
+                if(detailsOpen){OutlinedTextField(value=title,onValueChange={title=it.take(140)},label={Text("Headline")},modifier=Modifier.fillMaxWidth(),singleLine=true, textStyle = seraInputTextStyle(), shape = SeraInputShape);OutlinedTextField(value=category,onValueChange={category=it.take(60)},label={Text("Category")},modifier=Modifier.fillMaxWidth(),singleLine=true, textStyle = seraInputTextStyle(), shape = SeraInputShape);OutlinedTextField(value=location,onValueChange={location=it.take(120)},label={Text("Location")},modifier=Modifier.fillMaxWidth(),singleLine=true, textStyle = seraInputTextStyle(), shape = SeraInputShape);OutlinedTextField(value=skills,onValueChange={skills=it.take(400)},label={Text("Skills (comma separated)")},modifier=Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape);OutlinedTextField(value=projectUrl,onValueChange={projectUrl=it.take(500)},label={Text("Project link (https://)")},modifier=Modifier.fillMaxWidth(),singleLine=true, textStyle = seraInputTextStyle(), shape = SeraInputShape)}
                 if(!keyboardOpen)Text("${body.length} / ${if(kind=="quote")600 else 10000}",style=MaterialTheme.typography.labelSmall,color=muted)
                 if (selectedImages.isNotEmpty()) Text("Photos are uploaded securely.", style = MaterialTheme.typography.bodySmall, color = accent)
             }

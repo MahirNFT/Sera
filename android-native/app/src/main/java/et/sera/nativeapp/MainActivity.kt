@@ -34,9 +34,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
-import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.setContent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -71,6 +68,7 @@ class MainActivity : AppCompatActivity() {
         // Android 12+ and earlier versions show the same static S mark first.
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        SeraLocalePreferences.migrateLegacy(this)
         callback.value = intent?.data?.takeIf { isSeraOAuthCallback(it) }
         pushKind.value = SeraActivityPush.launchDestination(intent)?:seraLaunchDestination(intent)
         SeraPush.channel(this)
@@ -85,6 +83,7 @@ class MainActivity : AppCompatActivity() {
             isAppearanceLightNavigationBars = !playIntro
         }
         setContent {
+          SeraLocaleScope {
             var introVisible by remember { mutableStateOf(playIntro) }
             var destinationReady by remember { mutableStateOf(false) }
             Box(Modifier.fillMaxSize()) {
@@ -108,6 +107,7 @@ class MainActivity : AppCompatActivity() {
                     onComplete = { introVisible = false }
                 )
             }
+          }
         }
     }
     override fun onResume(){super.onResume();SeraMessageAlerts.setForeground(true)}
@@ -512,17 +512,30 @@ internal fun SeraApp(
         dataLoading = false
     }
     if (showComposer && accessToken != null && authenticatedUserId.isNotBlank()) SeraComposer(userId = authenticatedUserId, token = accessToken!!, initialKind=composerInitialKind, onPublished = { showComposer = false; composerInitialKind=null; refresh++ }, onDismiss = { showComposer = false; composerInitialKind=null })
+    var fontImportResult by remember { mutableStateOf<Boolean?>(null) }
+    val fontPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { fontImportResult = SeraBenaiahFont.install(context.applicationContext, uri) }
+    }
     if (showLanguagePicker) {
-        val locales = listOf("en" to "English", "am" to "አማርኛ", "om" to "Afaan Oromo")
+        val locales = listOf("en" to "English", "am" to "አማርኛ", "om" to "Afaan Oromoo")
         AlertDialog(onDismissRequest = { showLanguagePicker = false },
             title = { Text(stringResource(R.string.language)) },
             text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 locales.forEach { (code, name) ->
                     TextButton(onClick = {
                         showLanguagePicker = false
-                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
+                        SeraLocalePreferences.select(context, code)
                     }, modifier = Modifier.fillMaxWidth()) { Text(name) }
                 }
+                HorizontalDivider()
+                Text(stringResource(R.string.language_benaiah_title), style=MaterialTheme.typography.titleSmall, modifier=Modifier.padding(top=8.dp))
+                Text(stringResource(R.string.language_benaiah_description), style=MaterialTheme.typography.bodySmall)
+                TextButton(onClick={fontPicker.launch(arrayOf("*/*"))}, modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.language_benaiah_import)) }
+                val revision=SeraBenaiahFont.revision
+                if (remember(revision){SeraBenaiahFont.installed(context)}) {
+                    TextButton(onClick={scope.launch{SeraBenaiahFont.remove(context.applicationContext);fontImportResult=null}}) { Text(stringResource(R.string.language_benaiah_remove)) }
+                }
+                fontImportResult?.let { ok -> Text(stringResource(if(ok)R.string.language_benaiah_success else R.string.language_benaiah_invalid), style=MaterialTheme.typography.bodySmall, color=if(ok)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             } },
             confirmButton = { TextButton(onClick = { showLanguagePicker = false }) { Text(stringResource(R.string.close)) } })
     }
@@ -531,7 +544,7 @@ internal fun SeraApp(
     val appColors=seraColorScheme(systemDark)
     MaterialTheme(
         colorScheme = appColors,
-        typography = SeraTypography,
+        typography = seraLocaleTypography(SeraTypography),
         shapes = SeraShapes
     ) {
         SeraLinkNavigation(accessToken,authenticatedUserId,onSection={section->navigateTo(when(section){"feed"->"Home";"jobs"->"Jobs";"discover"->"Search";"connections"->"Network";"settings"->"Settings";"workspace"->"Workspace";"notifications"->"Notifications";"saved"->"Saved";"messages"->"Inbox";else->"Profile"})}){
@@ -543,15 +556,15 @@ internal fun SeraApp(
                 }
             } else if(restoreError.isNotBlank()&&accessToken==null){
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-                    Text("Connection unavailable",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-                    Text("Your saved session is safe. Reconnect to continue.",modifier=Modifier.padding(vertical=12.dp))
-                    Button(onClick={restoreAttempt++}){Text("Retry")}
-                    TextButton(onClick={session.clear();SeraAccountSnapshot.clear();restoreError=""}){Text("Sign in instead")}
+                    Text(stringResource(R.string.connection_unavailable),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                    Text(stringResource(R.string.saved_session_safe),modifier=Modifier.padding(vertical=12.dp))
+                    Button(onClick={restoreAttempt++}){Text(stringResource(R.string.retry))}
+                    TextButton(onClick={session.clear();SeraAccountSnapshot.clear();restoreError=""}){Text(stringResource(R.string.sign_in_instead))}
                 }
             } else if (oauthProcessing) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
                     Text("Sera",style=MaterialTheme.typography.headlineLarge,color=teal,fontWeight=FontWeight.Bold)
-                    Spacer(Modifier.height(24.dp));CircularProgressIndicator(color=teal);Spacer(Modifier.height(16.dp));Text("Connecting securely…",style=MaterialTheme.typography.titleMedium);Text("Preparing your workspace",style=MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(24.dp));CircularProgressIndicator(color=teal);Spacer(Modifier.height(16.dp));Text(stringResource(R.string.connecting_securely),style=MaterialTheme.typography.titleMedium);Text(stringResource(R.string.preparing_workspace),style=MaterialTheme.typography.bodySmall)
                 }
             } else if (accessToken == null && freshInstallation && !permissionSetupDone && oauthCallback==null && pushKind==null) {
                 SeraPermissionSetup(onComplete={finishPermissionSetup()},onLanguage={showLanguagePicker=true})

@@ -1,6 +1,5 @@
 package et.sera.nativeapp
 
-import androidx.compose.ui.res.stringResource
 
 import android.content.Context
 import kotlinx.coroutines.launch
@@ -147,13 +146,11 @@ private fun SeraSocialFirstSignIn(
             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text(
-                "Welcome back",
+            Text(stringResource(R.string.welcome),
                 fontSize = 21.sp, lineHeight = 25.sp, letterSpacing = (-0.6).sp,
                 fontWeight = FontWeight.ExtraBold, color = entryInk
             )
-            Text(
-                "Sign in to SERA.",
+            Text(stringResource(R.string.sign_in_to_sera),
                 fontSize = 12.sp, color = entryMuted
             )
             OutlinedButton(
@@ -167,7 +164,7 @@ private fun SeraSocialFirstSignIn(
             ) {
                 Text("G", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4285F4))
                 Spacer(Modifier.width(11.dp))
-                Text(if(googleBusy)"Connecting securely…" else "Continue with Google", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = entryInk)
+                Text(stringResource(if(googleBusy)R.string.connecting_securely else R.string.auth_google), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = entryInk)
             }
             Button(
                 onClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); val error=beginNativeOAuth(context, "linkedin_oidc"); onOAuthError(error);pending=error.isBlank() },
@@ -186,7 +183,7 @@ private fun SeraSocialFirstSignIn(
                 Spacer(Modifier.width(11.dp))
                 Text(stringResource(R.string.continue_linkedin), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             }
-            if (pending) { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text("Complete secure sign-in",fontSize=12.sp,color=entryMuted);TextButton(onClick={cancelNativeOAuth(context);pending=false;onOAuthError("")}){Text(stringResource(R.string.cancel))}} }
+            if (pending) { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text(stringResource(R.string.auth_complete_secure),fontSize=12.sp,color=entryMuted);TextButton(onClick={cancelNativeOAuth(context);pending=false;onOAuthError("")}){Text(stringResource(R.string.cancel))}} }
             if (oauthError.isNotBlank()) Text(oauthError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
 
             Row(
@@ -208,7 +205,7 @@ private fun SeraSocialFirstSignIn(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = entryTeal, unfocusedBorderColor = Color(0xFFD1DEDD),
                     focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
-                )
+                ), textStyle = seraInputTextStyle()
             )
             OutlinedTextField(
                 value = password, onValueChange = onPasswordChange, singleLine = true,
@@ -219,7 +216,7 @@ private fun SeraSocialFirstSignIn(
                 trailingIcon = {
                     IconButton(onClick = onTogglePassword) {
                         Icon(if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = if (showPassword) "Hide password" else "Show password",
+                            contentDescription = stringResource(if(showPassword)R.string.auth_hide_password else R.string.auth_show_password),
                             tint = entryTeal, modifier = Modifier.size(19.dp))
                     }
                 },
@@ -228,7 +225,7 @@ private fun SeraSocialFirstSignIn(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = entryTeal, unfocusedBorderColor = Color(0xFFD1DEDD),
                     focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
-                )
+                ), textStyle = seraInputTextStyle()
             )
             TextButton(
                 onClick = onRecover, modifier = Modifier.align(Alignment.End).height(30.dp),
@@ -260,7 +257,7 @@ private fun SeraSocialFirstSignIn(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("New to SERA? ", fontSize = 12.sp, color = entryMuted)
+                Text(stringResource(R.string.auth_new), fontSize = 12.sp, color = entryMuted)
                 TextButton(onClick = onRegister, contentPadding = PaddingValues(horizontal = 2.dp)) {
                     Text(stringResource(R.string.create_account), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = entryTeal)
                 }
@@ -309,51 +306,48 @@ fun SeraGuestEntry(
                 if (entryPage == "welcome") {
                     Spacer(Modifier.height(9.dp))
                     Surface(color = entryMint, shape = RoundedCornerShape(50)) {
-                        Text(
-                            "A PLACE FOR YOUR NEXT CHAPTER",
+                        Text(stringResource(R.string.auth_chapter),
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             fontSize = 10.sp, fontWeight = FontWeight.Bold, color = entryTeal, letterSpacing = 1.sp
                         )
                     }
-                    Text(
-                        "Your work.\nYour people.\nYour next move.",
+                    Text(stringResource(R.string.auth_work_people),
                         fontSize = 37.sp, lineHeight = 43.sp, fontWeight = FontWeight.Bold, color = entryInk
                     )
-                    Text(
-                        "A professional space to share what you create, discover opportunities and make meaningful connections.",
+                    Text(stringResource(R.string.auth_professional_space),
                         style = MaterialTheme.typography.bodyLarge, color = entryMuted
                     )
                     Surface(color = entryDark, shape = RoundedCornerShape(25.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Surface(shape = CircleShape, color = Color(0xFF75E2CE)) { Spacer(Modifier.size(8.dp)) }
-                                Text("YOUR PROFESSIONAL WORLD", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = Color(0xFFACE7DB), letterSpacing = 1.sp)
+                                Text(stringResource(R.string.feed_title), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = Color(0xFFACE7DB), letterSpacing = 1.sp)
                             }
-                            Text("Ideas worth sharing.\nWork worth seeing.", fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Build your identity • Grow your network • Find your path", fontSize = 12.sp, color = Color(0xFFDBEFEC))
+                            Text(stringResource(R.string.auth_ideas), fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(stringResource(R.string.auth_identity), fontSize = 12.sp, color = Color(0xFFDBEFEC))
                         }
                     }
-                    GuestFeature("◎", "Connect with professionals", "Build meaningful relationships around your skills.")
-                    GuestFeature("▣", "Explore jobs and projects", "Discover career paths, opportunities and talent.")
-                    GuestFeature("✦", "Showcase your work", "Share expertise, ideas and portfolios.")
+                    GuestFeature("◎", stringResource(R.string.auth_connect_professionals), stringResource(R.string.auth_connect_detail))
+                    GuestFeature("▣", stringResource(R.string.auth_jobs_projects), stringResource(R.string.auth_jobs_detail))
+                    GuestFeature("✦", stringResource(R.string.auth_showcase), stringResource(R.string.auth_showcase_detail))
                     Button(
                         onClick = { entryPage = "register" },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = entryTeal),
                         shape = RoundedCornerShape(17.dp)
-                    ) { Text("Create your account  →", fontWeight = FontWeight.Bold) }
+                    ) { Text(stringResource(R.string.create_account), fontWeight = FontWeight.Bold) }
                     OutlinedButton(
                         onClick = { entryPage = "signin" },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         border = BorderStroke(1.dp, entryTeal),
                         shape = RoundedCornerShape(17.dp)
                     ) { Text(stringResource(R.string.sign_in_to_sera), fontWeight = FontWeight.SemiBold, color = entryTeal) }
-                    Text("Create your SERA profile without leaving the Android app.", style = MaterialTheme.typography.bodySmall, color = entryMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.auth_create_native), style = MaterialTheme.typography.bodySmall, color = entryMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     TextButton(onClick = { entryPage = "signin" }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Sign in with email to continue in the Android app", color = entryTeal, textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.auth_email_continue), color = entryTeal, textAlign = TextAlign.Center)
                     }
                     TextButton(onClick = { openSeraSite(linkHandler, "") }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Explore SERA before joining", color = entryInk)
+                        Text(stringResource(R.string.auth_explore_first), color = entryInk)
                     }
                 } else if (entryPage == "recover") {
                     SeraNativePasswordRecovery(onBack = { entryPage = "signin" })
@@ -380,7 +374,7 @@ fun SeraGuestEntry(
                     )
                 }
                 Spacer(Modifier.height(5.dp))
-                Text("Sera  •  Your profile. Your work. Your future.",
+                Text(stringResource(R.string.auth_footer),
                     style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
                     color = entryMuted, modifier = Modifier.fillMaxWidth())
             }

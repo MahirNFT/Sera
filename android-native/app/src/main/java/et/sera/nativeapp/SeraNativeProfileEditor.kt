@@ -100,32 +100,32 @@ internal fun SeraNativeProfileEditor(
     }
     if (showDiscard) AlertDialog(
         onDismissRequest = { showDiscard = false },
-        title = { Text("Discard profile changes?") },
-        text = { Text("Unsaved changes to your professional profile will be lost.") },
-        confirmButton = { TextButton(onClick = { showDiscard = false; onDismiss() }) { Text("Discard") } },
-        dismissButton = { TextButton(onClick = { showDiscard = false }) { Text("Continue editing") } },
+        title = { Text(stringResource(R.string.profile_editor_discard_question)) },
+        text = { Text(stringResource(R.string.profile_editor_discard_detail)) },
+        confirmButton = { TextButton(onClick = { showDiscard = false; onDismiss() }) { Text(stringResource(R.string.profile_editor_discard)) } },
+        dismissButton = { TextButton(onClick = { showDiscard = false }) { Text(stringResource(R.string.profile_editor_continue)) } },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
     )
     SeraSignatureSheet(onDismissRequest = { requestClose() }) {
         Column(Modifier.fillMaxWidth().heightIn(max = 690.dp).imePadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Edit professional profile", style = MaterialTheme.typography.headlineSmall)
-            Text("Present your skills, experience and professional story.",
+            Text(stringResource(R.string.profile_editor_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.profile_editor_detail),
                 style = MaterialTheme.typography.bodySmall)
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             if (!loading && error.isBlank() || !loading && form.fullName.isNotBlank()) {
                 OutlinedTextField(form.fullName, { if (it.length <= 100) form = form.copy(fullName = it) },
-                    label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    label = { Text(stringResource(R.string.auth_full_name)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedTextField(form.headline, { if (it.length <= 160) form = form.copy(headline = it) },
-                    label = { Text("Professional headline") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text(stringResource(R.string.profile_editor_headline)) }, modifier = Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedTextField(form.location, { if (it.length <= 120) form = form.copy(location = it) },
-                    label = { Text("Location") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text(stringResource(R.string.search_location)) }, modifier = Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedTextField(form.skills, { if (it.length <= 1000) form = form.copy(skills = it) },
-                    label = { Text("Skills") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    label = { Text(stringResource(R.string.profile_editor_skills)) }, modifier = Modifier.fillMaxWidth(), minLines = 2, textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedTextField(form.summary, { if (it.length <= 2000) form = form.copy(summary = it) },
-                    label = { Text("About me") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                    label = { Text(stringResource(R.string.profile_editor_about)) }, modifier = Modifier.fillMaxWidth(), minLines = 3, textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 Button(onClick = {
                     saving = true
                     error = ""
@@ -136,7 +136,7 @@ internal fun SeraNativeProfileEditor(
                     }
                 }, enabled = !saving && form.fullName.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text(if (saving) "Saving…" else "Save changes")
+                    Text(if (saving) stringResource(R.string.profile_editor_saving) else stringResource(R.string.profile_editor_save))
                 }
             }
         }

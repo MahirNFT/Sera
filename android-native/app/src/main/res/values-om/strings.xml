@@ -33,4 +33,27 @@
 <string name="new_feed_posts">Maxxansoota haaraa ↑</string><string name="feed_cached_preview">Dursaa maxxansoota olkaa’amanii · wal simsiisaa</string>
 <string name="feed_loading_slow">Maxxansoonni suuta fe’amaa jiru. Maaloo irra deebi’ii yaali.</string>
 <string name="feed_live_preview">Dursaa maxxansootaa · wal simsiisaa</string>
+<string name="app_name">Sera</string>
+<string name="tagline">Addunyaa ogummaa kee wal qunnamsiisi.</string>
+<string name="signing_in">Seenaa jira…</string>
+<string name="signin_hint">Akkaawuntii Sera kee duraan jiru fayyadamuun seeni.</string>
+<string name="feed_title">Addunyaa ogummaa kee</string>
+<string name="feed_subtitle">Yaadota, dandeettii fi carraawwan</string>
+<string name="feed_empty">Amma maxxansi hin jiru. Maxxansoonni haaraan asitti mul’atu.</string>
+<string name="share_post">Maxxansa Sera qoodi</string>
+<string name="publishing">Maxxansaa jira…</string>
+<string name="community_comment">Yaada hawaasaa</string>
+<string name="profile_photo">Suuraa piroofaayilii</string>
+<string name="post_image">Suuraa maxxansaa</string>
+<string name="professional">Ogeessa Sera</string>
+<string name="composer_hint">Yaadota, hojii fi milkaa’ina kee namoota waliin wal qunnamtuuf qoodi.</string>
+<string name="keep_later">Boodaaf olkaa’i</string>
+<string name="composer_notice">Maxxansoonni osoo hawaasaaf hin mul’atin nageenyaaf ni ilaalamu. Wiixineen hanga maxxanfamutti meeshaa kana irratti olkaa’ama.</string>
+<string name="profile_identity">Eenyummaa ogummaa kee</string>
+<string name="profile_pending">Piroofaayilii gulaaluu, CV olkaa’uu fi hojiiwwan kee bulchuun appii kana waliin wal qabsiifamaa jira.</string>
+<string name="connection_unavailable">Walqunnamtiin hin argamu</string>
+<string name="saved_session_safe">Haalli seensaa kee olkaa’ame nagaadha. Itti fufuuf irra deebi’ii wal qunnami.</string>
+<string name="sign_in_instead">Bakka isaa seeni</string>
+<string name="connecting_securely">Nageenyaan wal qunnamaa jira…</string>
+<string name="preparing_workspace">Iddoo hojii kee qopheessaa jira</string>
 </resources>
