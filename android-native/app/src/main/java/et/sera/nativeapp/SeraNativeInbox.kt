@@ -405,6 +405,7 @@ private class InboxThreadState {
     var queued by mutableStateOf<NativePending?>(null)
     var retrySignal by mutableIntStateOf(0)
     var attachmentStudio by mutableStateOf(false)
+    var cameraStudio by mutableStateOf(false)
     var textQueue by mutableStateOf<List<NativeQueuedText>>(emptyList())
     var textAcknowledged by mutableStateOf<List<NativeMessage>>(emptyList())
     var textLoaded by mutableStateOf(false)
@@ -817,6 +818,14 @@ private class InboxController(
         SeraNativeMessageDialogs(remove=remove,reaction=reaction,forwarding=forwarding,conversations=conversations,token=token,userId=userId,forwardClient=forwardClient,
             onRemoveDismiss={remove=null},onReactionDismiss={reaction=null},onForwardDismiss={forwarding=null},
             onReact={message,emoji->react(message,emoji)},onChanged={refresh++;reload()},onError={error=it})
+        val cameraOwner=selected?.id
+        val cameraCall=LocalSeraGlobalCall.current?.pinned==true
+        if(thread.cameraStudio&&cameraOwner!=null&&!cameraCall)key(userId,cameraOwner){
+            SeraCameraScreen(recipient=selected?.peerName.orEmpty(),onDismiss={thread.cameraStudio=false},onMedia={items->
+                if(selected?.id==cameraOwner){if(items.size==1){attachment=items.first();album=emptyList()}else{album=items;attachment=null};error=""};thread.cameraStudio=false
+            })
+        }
+        LaunchedEffect(cameraCall,cameraOwner){if(cameraCall||cameraOwner==null)thread.cameraStudio=false}
         SeraNativeAttachmentPicker(token=token,userId=userId,conversationId=selected?.id,open=attachmentStudio,onDismiss={attachmentStudio=false},
             onChecking={checkingFile=it},onSelected={attachment=it;album=emptyList();error=""},onAlbum={album=it;attachment=null;error=""},onShare={url->if(parseSeraMeeting(url)!=null&&draft.isNotBlank()){error="Finish your existing draft before adding a meeting."}else{val next=draft.trimEnd()+(if(draft.isBlank())"" else "\n")+url;if(next.length<=4000){draft=next;selected?.id?.let{runCatching{savedDrafts?.write(userId,it,next)}}}else error="Message is too long to add this link."}},onError={error=it})
         LaunchedEffect(messages,mediaViewer){val file=mediaViewer;if(file!=null&&messages.none{m->!m.unsent&&m.files.any{it.path==file.path}})mediaViewer=null}
@@ -1010,8 +1019,10 @@ private class InboxController(
     @Composable
     fun RenderComposer(conversation: NativeConversation, inboxInk: Color, inboxSoft: Color, muted: Color, accent: Color) {
         val haptics = LocalHapticFeedback.current
+        val callHost=LocalSeraGlobalCall.current
         SeraNativeComposer(draft=draft,attachment=attachment,album=album,reply=reply,queued=queued,sending=sending,checkingFile=checkingFile||!thread.textLoaded,connectionAvailable=connectionAvailable,sendFailed=sendFailed,transferProgress=transferProgress,recordingVoice=recordingVoice,ink=inboxInk,soft=inboxSoft,muted=muted,accent=accent,teal=seraChatColors().button,playback=playback,
             onDraftChange={draft=it;typingPulse++;runCatching{savedDrafts?.write(userId,conversation.id,it)}},
+            onCamera={if(callHost?.pinned==true){error="Finish your call before opening the camera."}else{playback.pause();thread.cameraStudio=true}},
             onAttach={attachmentStudio=true;haptics.performHapticFeedback(HapticFeedbackType.LongPress)},
             onRemoveAttachment={attachment=null},onRemovePhoto={index->val next=album.filterIndexed{i,_->i!=index};if(next.size==1){attachment=next.first();album=emptyList()}else album=next},onCancelReply={reply=null},onCancelUpload={val q=queued;val transfer=activeTransfer;if(q!=null&&transfer?.requestCancel()==true){queued=q.copy(paused=true);scope.launch(Dispatchers.IO){runCatching{transfer.disconnect();check(outbox!=null);outbox.setPaused(userId,conversation.id,q.clientId,true)}.onFailure{withContext(Dispatchers.Main){error="Could not persist upload pause. Keep this conversation open."}}}}},onRetry={val q=queued;if(q!=null&&q.paused){scope.launch{val saved=withContext(Dispatchers.IO){runCatching{check(outbox!=null);outbox.setPaused(userId,conversation.id,q.clientId,false)}};if(saved.isSuccess&&selected?.id==conversation.id){queued=q.copy(paused=false);retrySignal++}else error="Could not resume pending upload."}}else retrySignal++},
             onEditQueued={val q=queued;if(q!=null)scope.launch{withContext(Dispatchers.IO){runCatching{outbox?.remove(userId,conversation.id,q.clientId)}};queued=null;draft=q.body;attachment=q.file;album=q.album;sendFailed=false}},
