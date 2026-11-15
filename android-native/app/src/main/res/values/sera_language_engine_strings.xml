@@ -174,4 +174,15 @@
     <string name="drawer_check_updates">Check for updates</string>
     <string name="drawer_not_checked">Not checked yet</string>
     <string name="drawer_up_to_date">Up to date</string>
+    <string name="profile_editor_discard_question">Discard profile changes?</string>
+    <string name="profile_editor_discard_detail">Unsaved changes to your professional profile will be lost.</string>
+    <string name="profile_editor_discard">Discard</string>
+    <string name="profile_editor_continue">Continue editing</string>
+    <string name="profile_editor_title">Edit professional profile</string>
+    <string name="profile_editor_detail">Present your skills, experience and professional story.</string>
+    <string name="profile_editor_headline">Professional headline</string>
+    <string name="profile_editor_skills">Skills</string>
+    <string name="profile_editor_about">About me</string>
+    <string name="profile_editor_saving">Saving…</string>
+    <string name="profile_editor_save">Save changes</string>
 </resources>
