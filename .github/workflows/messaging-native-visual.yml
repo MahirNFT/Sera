@@ -1,7 +1,7 @@
 name: SERA Native Messaging Visual Regression
 on:
   push:
-    branches: [main, feature/sera-control-center-1]
+    branches: [main, feature/sera-control-center-1, feature/sera-messaging-fluid-164]
     paths:
       - 'android-native/**'
       - 'android-native/app/src/main/java/et/sera/nativeapp/SeraChatDesign.kt'
@@ -78,6 +78,8 @@ jobs:
             mkdir -p native-messaging-qa
             adb exec-out run-as et.sera.nativeapp cat files/messaging-qa/compact-bubbles.png > native-messaging-qa/compact-bubbles.png
             test -s native-messaging-qa/compact-bubbles.png
+            adb exec-out run-as et.sera.nativeapp cat files/messaging-qa/approved-message-actions.png > native-messaging-qa/approved-message-actions.png
+            test -s native-messaging-qa/approved-message-actions.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
