@@ -19,6 +19,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.outlined.StarBorder
@@ -93,6 +101,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMessage?,userId:String,peerName:String,token:String,playback:SeraChatPlayback,maxBubbleWidth:androidx.compose.ui.unit.Dp,inboxInk:Color,inboxSoft:Color,chatSurface:Color,muted:Color,accent:Color,outgoing:Color,incoming:Color,menuOpen:Boolean,onMenu:(Boolean)->Unit,onReply:()->Unit,onReact:()->Unit,onForward:()->Unit,onCopy:()->Unit,onUnsend:()->Unit,onReaction:(String)->Unit,onImage:(NativeChatFile)->Unit,onError:(String)->Unit,conversationId:String="",onLibraryChanged:()->Unit={},readOnly:Boolean=false,onQuote:(String)->Unit={},highlighted:Boolean=false,selectionMode:Boolean=false,selected:Boolean=false,onSelect:()->Unit={},peerPhoto:String?=null,showPeerAvatar:Boolean=false,reservePeerAvatar:Boolean=false,onMeetingResponse:((NativeMessage,String)->Unit)?=null){
     val palette=seraChatColors()
@@ -112,23 +121,29 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                     if(info)SeraMessageInfo(message,own,onDismiss={info=false})
                     var editOpen by remember(message.id){mutableStateOf(false)}
                     if(editOpen)SeraEditMessageDialog(token,message,onDismiss={editOpen=false},onSaved={editOpen=false;onLibraryChanged()})
-                    var optionsOpen by remember(message.id){mutableStateOf(false)}
-                    val actions: @Composable () -> Unit = {
-                        if(!message.unsent&&!readOnly&&!selectionMode) Box {
-                            DropdownMenu(expanded=menuOpen||optionsOpen,onDismissRequest={onMenu(false);optionsOpen=false},shape=RoundedCornerShape(18.dp),containerColor=palette.canvas) {
-                                SeraEmojiReactionStrip(onReaction={emoji->onReaction(emoji);onMenu(false);optionsOpen=false})
-                                HorizontalDivider()
-
-                                DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.Check,null)},text={Text("Select message")},onClick={onMenu(false);optionsOpen=false;onSelect()})
-                                DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.Reply,null)},text={Text("Reply")},onClick={onReply();onMenu(false);optionsOpen=false})
-                                DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.Forward,null)},text={Text("Forward")},onClick={onForward();onMenu(false);optionsOpen=false})
-                                if(message.body.isNotBlank())DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.ContentCopy,null)},text={Text("Copy text")},onClick={onCopy();onMenu(false);optionsOpen=false})
-                                if(conversationId.isNotBlank())SeraMessageLibraryActions(token,conversationId,message,userId,menuOpen||optionsOpen,onClose={onMenu(false);optionsOpen=false},onChanged=onLibraryChanged,onError=onError)
-                                if(own&&message.files.isEmpty()&&seraCanEdit(message.createdAt))DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.Edit,null)},text={Text("Edit message")},onClick={editOpen=true;onMenu(false);optionsOpen=false})
-                                if(own)DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.Info,null)},text={Text("Message info")},onClick={info=true;onMenu(false);optionsOpen=false})
-                                if(own)DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.DeleteOutline,null,tint=MaterialTheme.colorScheme.error)},text={Text("Unsend",color=MaterialTheme.colorScheme.error)},onClick={onUnsend();onMenu(false);optionsOpen=false})
+                    val expanded=menuOpen&&!message.unsent&&!readOnly&&!selectionMode
+                    val bring=remember(message.id){BringIntoViewRequester()}
+                    LaunchedEffect(expanded){if(expanded){withFrameNanos{};bring.bringIntoView()}}
+                    val closeMenu={onMenu(false)}
+                    Column(Modifier.fillMaxWidth().bringIntoViewRequester(bring),horizontalAlignment=if(own)Alignment.End else Alignment.Start){
+                    if(expanded){
+                        Surface(color=palette.surface,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,palette.border),shadowElevation=3.dp,modifier=Modifier.widthIn(max=390.dp).testTag("sera_message_actions_"+message.id)){
+                            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=4.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically){
+                                SeraCompactMessageAction(Icons.Outlined.Reply,"Reply","Reply"){closeMenu();onReply()}
+                                SeraCompactMessageAction(Icons.Outlined.Forward,"Forward","Forward"){closeMenu();onForward()}
+                                if(message.body.isNotBlank())SeraCompactMessageAction(Icons.Outlined.ContentCopy,"Copy","Copy text"){closeMenu();onCopy()}
+                                if(conversationId.isNotBlank())SeraMessageLibraryActions(token,conversationId,message,userId,true,onClose=closeMenu,onChanged=onLibraryChanged,onError=onError,compact=true)
+                                if(own)SeraCompactMessageAction(Icons.Outlined.Info,"Info","Message info"){closeMenu();info=true}
+                                if(own)SeraCompactMessageAction(Icons.Outlined.DeleteOutline,"Unsend","Unsend",destructive=true){closeMenu();onUnsend()}
+                                SeraCompactMessageAction(Icons.Outlined.Check,"Select","Select message"){closeMenu();onSelect()}
+                                if(own&&message.files.isEmpty()&&seraCanEdit(message.createdAt))SeraCompactMessageAction(Icons.Outlined.Edit,"Edit","Edit message"){closeMenu();editOpen=true}
                             }
                         }
+                        Spacer(Modifier.height(4.dp))
+                        Surface(color=palette.surface,shape=CircleShape,border=BorderStroke(1.dp,palette.border),shadowElevation=2.dp,modifier=Modifier.testTag("sera_message_reactions_"+message.id)){
+                            SeraEmojiReactionStrip(onReaction={emoji->closeMenu();onReaction(emoji)},onMore={closeMenu();onReact()})
+                        }
+                        Spacer(Modifier.height(4.dp))
                     }
                     val time = runCatching { java.time.Instant.parse(message.createdAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("")
                     val read = message.readAt.isNotBlank() && message.readAt != "null"
@@ -151,7 +166,7 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                             if(kotlin.math.abs(swipe)>4f)Box(Modifier.align(if(own)Alignment.CenterEnd else Alignment.CenterStart).size(36.dp),contentAlignment=Alignment.Center){Icon(Icons.Outlined.Reply,null,tint=accent.copy(alpha=(kotlin.math.abs(swipe)/swipeThreshold).coerceIn(.25f,1f)),modifier=Modifier.size(20.dp))}
                             SeraCompactMessageBubble(own=own,
                             color = if(message.unsent) inboxSoft else if (own) outgoing else incoming,
-                            modifier = Modifier.widthIn(max = ((if(selectionMode)maxBubbleWidth*.86f else maxBubbleWidth)-44.dp).coerceAtLeast(80.dp)).testTag("sera_message_"+message.id).then(if(highlight>0f)Modifier.border(2.dp,accent.copy(alpha=highlight),seraChatBubbleShape(own))else Modifier).then(if(!message.unsent&&!readOnly&&!selectionMode)Modifier.semantics{onLongClick(label="Message actions and reactions"){onMenu(true);true};customActions=listOf(CustomAccessibilityAction("Reply"){onReply();true},CustomAccessibilityAction("Quick reaction"){onReaction("❤️");true},CustomAccessibilityAction("Message options"){optionsOpen=true;true})}else Modifier).offset{IntOffset(swipeOffset.roundToInt(),0)}.then(if(!message.unsent&&!readOnly&&!selectionMode)Modifier.pointerInput(message.id){detectTapGestures(onLongPress={latestMenu(true)},onDoubleTap={haptics.performHapticFeedback(HapticFeedbackType.LongPress);latestReaction("❤️")})}.pointerInput(message.id,own,swipeThreshold){detectHorizontalDragGestures(onDragStart={armed=false},onDragCancel={swipe=0f;armed=false},onDragEnd={if(kotlin.math.abs(swipe)>=swipeThreshold)latestReply();swipe=0f;armed=false},onHorizontalDrag={change,amount->change.consume();swipe=seraReplyDrag(swipe,amount,own,swipeThreshold);val reached=kotlin.math.abs(swipe)>=swipeThreshold;if(reached&&!armed)haptics.performHapticFeedback(HapticFeedbackType.LongPress);armed=reached})}else Modifier)) {
+                            modifier = Modifier.widthIn(max = ((if(selectionMode)maxBubbleWidth*.86f else maxBubbleWidth)-44.dp).coerceAtLeast(80.dp)).testTag("sera_message_"+message.id).then(if(expanded||highlight>0f)Modifier.border(2.dp,accent.copy(alpha=if(expanded)1f else highlight),seraChatBubbleShape(own))else Modifier).then(if(!message.unsent&&!readOnly&&!selectionMode)Modifier.semantics{onLongClick(label="Message actions and reactions"){onMenu(true);true};customActions=listOf(CustomAccessibilityAction("Reply"){onReply();true},CustomAccessibilityAction("Quick reaction"){onReaction("❤️");true},CustomAccessibilityAction("Message options"){onMenu(true);true})}else Modifier).offset{IntOffset(swipeOffset.roundToInt(),0)}.then(if(!message.unsent&&!readOnly&&!selectionMode)Modifier.pointerInput(message.id){detectTapGestures(onTap={latestMenu(false)},onLongPress={latestMenu(true)},onDoubleTap={haptics.performHapticFeedback(HapticFeedbackType.LongPress);latestReaction("❤️")})}.pointerInput(message.id,own,swipeThreshold){detectHorizontalDragGestures(onDragStart={armed=false},onDragCancel={swipe=0f;armed=false},onDragEnd={if(kotlin.math.abs(swipe)>=swipeThreshold)latestReply();swipe=0f;armed=false},onHorizontalDrag={change,amount->change.consume();swipe=seraReplyDrag(swipe,amount,own,swipeThreshold);val reached=kotlin.math.abs(swipe)>=swipeThreshold;if(reached&&!armed)haptics.performHapticFeedback(HapticFeedbackType.LongPress);armed=reached})}else Modifier)) {
                                 if(message.forwarded&&!message.unsent)Text("Forwarded",style=seraChatMeta(MaterialTheme.typography.labelSmall),color=if(own)palette.outgoingMeta else accent)
                                 if(message.replyId.isNotBlank()&&!message.unsent){val original=originalMessage;Surface(color=if(own)palette.outgoingQuote else palette.quote,shape=RoundedCornerShape(12.dp),modifier=Modifier.padding(bottom=5.dp).testTag("sera_quote_"+message.id).then(if(!readOnly&&!selectionMode)Modifier.clickable{onQuote(message.replyId)}else Modifier)){Row(Modifier.height(IntrinsicSize.Min)){Box(Modifier.width(3.dp).fillMaxHeight().background(if(own)palette.outgoingLink else accent));Column(Modifier.padding(horizontal=10.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(if(original?.senderId==userId)"You" else peerName,style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.SemiBold,color=if(own)palette.outgoingLink else accent,maxLines=1);Text(if(original?.unsent==true)"Message unsent" else original?.body?.take(100)?:"Earlier message",style=MaterialTheme.typography.bodySmall,color=if(own)palette.onOutgoing else inboxInk,maxLines=2,overflow=TextOverflow.Ellipsis)}}}}
                                 val meeting=if(message.unsent)null else parseSeraMeeting(message.body)
@@ -178,17 +193,29 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                                 }
                         }
 
-                        actions() }
+                        }
                         if(!own&&time.isNotBlank())Text(time,color=muted,fontSize=10.sp,maxLines=1,modifier=Modifier.testTag("sera_message_time_"+message.id))
                         }
                     }
+                    }
 }
 
-@Composable internal fun SeraEmojiReactionStrip(onReaction:(String)->Unit){
-    Row(Modifier.padding(horizontal=6.dp).width(264.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+@Composable internal fun SeraCompactMessageAction(icon:ImageVector,label:String,description:String,enabled:Boolean=true,destructive:Boolean=false,onClick:()->Unit){
+    val p=seraChatColors()
+    val tint=if(destructive)MaterialTheme.colorScheme.error else p.accent
+    Column(Modifier.width(46.dp).heightIn(min=52.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled=enabled,onClick=onClick).semantics{contentDescription=description}.padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+        Icon(icon,null,tint=if(enabled)tint else p.muted.copy(alpha=.55f),modifier=Modifier.size(19.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(label,fontSize=10.sp,lineHeight=12.sp,color=if(enabled)(if(destructive)tint else p.ink)else p.muted, textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
+}
+
+@Composable internal fun SeraEmojiReactionStrip(onReaction:(String)->Unit,onMore:(()->Unit)?=null){
+    Row(Modifier.widthIn(max=320.dp).horizontalScroll(rememberScrollState()).padding(horizontal=3.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
         listOf("👍","❤️","😂","😮","😢","🔥").forEach{emoji->
-            TextButton(onClick={onReaction(emoji)},contentPadding=PaddingValues(0.dp),modifier=Modifier.size(44.dp).semantics{contentDescription="React "+emoji}){Text(emoji,fontSize=23.sp)}
+            TextButton(onClick={onReaction(emoji)},contentPadding=PaddingValues(0.dp),modifier=Modifier.size(42.dp).semantics{contentDescription="React "+emoji}){Text(emoji,fontSize=22.sp)}
         }
+        if(onMore!=null)IconButton(onClick=onMore,modifier=Modifier.size(42.dp)){Icon(Icons.Outlined.Add,"More reactions",tint=seraChatColors().accent)}
     }
 }
 
