@@ -1,7 +1,7 @@
 <resources>
     <!-- Shared native brand splash; OS splash and Compose use the same S shape. -->
     <style name="Theme.Sera.Launch" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/sera_teal</item>
+        <item name="windowSplashScreenBackground">@color/sera_logo_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/sera_signature_system</item>
         <item name="postSplashScreenTheme">@style/Theme.Sera</item>
     </style>
