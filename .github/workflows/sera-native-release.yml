@@ -7,6 +7,7 @@ on:
     paths:
       - 'android-native/release-version.properties'
       - '.github/workflows/sera-native-release.yml'
+      - 'android-native/app/src/main/java/et/sera/nativeapp/SeraAutoUpdate.kt'
   workflow_dispatch:
     inputs:
       version_code:
