@@ -950,12 +950,24 @@ private class InboxController(
             if(thread.detailsOpen||thread.libraryMode!=null||global.historicalTarget!=null||thread.cachedHistory||!connectionAvailable)return@LaunchedEffect
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
                 val seen=mutableSetOf<String>()
-                snapshotFlow{val layout=messageListState.layoutInfo;layout.visibleItemsInfo.filter{isReceiptVisible(it.offset,it.size,layout.viewportStartOffset,layout.viewportEndOffset)}.map{it.key.toString()}.toSet() to messages}
-                    .collectLatest{(visible,latest)->
-                        delay(600)
-                        val ids=latest.filter{(it.id in visible||messageTimelineKey(it) in visible)&&isUnreadIncoming(it,userId)&&it.id !in seen}.map{it.id}.take(100)
-                        if(ids.isNotEmpty()){val r=withContext(Dispatchers.IO){chatRpc(token,"sera_message_receipt",JSONObject().put("p_conversation",c.id).put("p_ids",JSONArray(ids)).put("p_read",true))};if(r.first!=null){seen.addAll(ids);SeraUnreadRefresh.changed()}}
+                // Unrelated edits, reactions and delivery updates must not reset the dwell timer.
+                snapshotFlow{
+                    val layout=messageListState.layoutInfo
+                    val visible=layout.visibleItemsInfo.filter{isReceiptVisible(it.offset,it.size,layout.viewportStartOffset,layout.viewportEndOffset)}.map{it.key.toString()}.toSet()
+                    messages.filter{(it.id in visible||messageTimelineKey(it) in visible)&&isUnreadIncoming(it,userId)}.map{it.id}.take(100).toSet()
+                }.collectLatest{visibleUnread->
+                    delay(600)
+                    val ids=visibleUnread.filterNot{it in seen}
+                    if(ids.isNotEmpty()){
+                        val payload=JSONObject().put("p_conversation",c.id).put("p_ids",JSONArray(ids)).put("p_read",true)
+                        for(attempt in 0..2){
+                            val r=withContext(Dispatchers.IO){SeraHttp.rest(token,"rpc/sera_message_receipt","POST",payload)}
+                            if(r.status in 200..299){seen.addAll(ids);SeraUnreadRefresh.changed();break}
+                            if(!seraTextRetryable(r.status)||attempt==2)break
+                            delay(seraTextRetryDelay(r.status,attempt))
+                        }
                     }
+                }
             }
         }
     }
