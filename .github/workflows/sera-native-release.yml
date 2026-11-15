@@ -55,6 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -234,7 +235,17 @@ jobs:
             --title "SERA Android v${VERSION_NAME}" \
             --notes "$NOTES" \
             --latest
+      - name: Activate signed update inside Sera
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/sera-stable-integration'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SERA_RELEASE_NOTES="$(gh release view "android-v$VERSION_NAME" --json body --jq .body)"
+          node scripts/publish-native-distribution.mjs "$VERSION_NAME" "$VERSION_CODE" .
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: SERA-signed-release-${{ env.VERSION_NAME }}
           path: |

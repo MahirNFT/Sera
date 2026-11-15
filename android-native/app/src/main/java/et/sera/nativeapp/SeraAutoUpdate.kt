@@ -22,6 +22,21 @@ internal data class SeraRelease(val versionCode: Int, val versionName: String, v
 /** Accept only published APK assets from the official SERA GitHub repository. */
 internal data class SeraUpdateCheck(val release:SeraRelease?=null,val successful:Boolean=false)
 
+/** Keep first-party signed APK URLs intact even when the source repo is private. */
+internal fun seraUpdateDownloadUrl(name: String, address: String, abi: String?): String? {
+    if (!name.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+"))) return null
+    val parsed = runCatching { URL(address) }.getOrNull() ?: return null
+    if (parsed.protocol != "https" || parsed.userInfo != null || parsed.port != -1 || parsed.ref != null) return null
+    val validAbi = abi?.takeIf { it in setOf("arm64-v8a","armeabi-v7a","x86_64","x86") }
+    val firstParty = parsed.host == "sera.hisabtech.com" &&
+        parsed.path == "/downloads/sera-android.apk" &&
+        (parsed.query == "version=$name" || (validAbi != null && parsed.query == "version=$name&abi=$validAbi"))
+    val officialRelease = parsed.host == "github.com" && parsed.query == null &&
+        (parsed.path == "/Mahiruni/Sera/releases/download/android-v$name/SERA-$name.apk" ||
+        (validAbi != null && parsed.path == "/Mahiruni/Sera/releases/download/android-v$name/SERA-$name-$validAbi.apk"))
+    return address.takeIf { firstParty || officialRelease }
+}
+
 internal suspend fun checkSeraUpdateResult(): SeraUpdateCheck = withContext(Dispatchers.IO) {
     fetchSeraUpdate(Build.SUPPORTED_ABIS.firstOrNull { it in setOf("arm64-v8a","armeabi-v7a","x86_64","x86") })
 }
@@ -40,24 +55,10 @@ private fun fetchSeraUpdate(abi:String?): SeraUpdateCheck {
             val code = data.optInt("versionCode", 0)
             val name = data.optString("versionName")
             val address = data.optString("apkUrl")
-            val parsed = URL(address)
             val sha256 = data.optString("sha256").lowercase()
-            val firstParty = parsed.host == "sera.hisabtech.com" &&
-                parsed.path == "/downloads/sera-android.apk" &&
-                (parsed.query == "version=$name" ||
-                 (abi != null && parsed.query == "version=$name&abi=$abi"))
-            val officialRelease = parsed.host == "github.com" &&
-                (parsed.path == "/Mahiruni/Sera/releases/download/android-v$name/SERA-$name.apk" ||
-                 (abi!=null && parsed.path == "/Mahiruni/Sera/releases/download/android-v$name/SERA-$name-$abi.apk"))
-            if (!name.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")) ||
-                !sha256.matches(Regex("[0-9a-f]{64}")) ||
-                code <= 0 || parsed.protocol != "https" ||
-                parsed.userInfo != null || parsed.port != -1 || (officialRelease && parsed.query != null) || !(firstParty || officialRelease))
-                return SeraUpdateCheck()
+            val directDownload = seraUpdateDownloadUrl(name, address, abi) ?: return SeraUpdateCheck()
+            if (!sha256.matches(Regex("[0-9a-f]{64}")) || code <= 0) return SeraUpdateCheck()
             if (code <= BuildConfig.VERSION_CODE) return SeraUpdateCheck(successful=true)
-            // Keep the first-party download URL intact: the source repository may
-            // be private. The server selects the immutable signed APK.
-            val directDownload = address
             val highlights = data.optJSONArray("highlights")?.let { arr -> (0 until minOf(arr.length(),8)).map { arr.optString(it).take(48) }.filter { it.isNotBlank() } }.orEmpty()
             SeraUpdateCheck(SeraRelease(code, name, directDownload, data.optString("notes").take(600), sha256, highlights),true)
         } finally { connection.disconnect() }
