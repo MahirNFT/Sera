@@ -110,6 +110,29 @@ internal class SeraNativeRtc(private val context:Context,config:JSONObject,priva
                 }finally{onMain{engine.close()}}
             }
         }
+        /** Actual camera frames, not only an SDP offer. Called by the signed QA runner
+         *  with an emulator camera, CAMERA permission and a visible Activity. */
+        @JvmStatic fun verifySignedCamera(context:Context,main:java.util.concurrent.Executor){
+            fun <T> onMain(block:()->T):T{
+                val task=java.util.concurrent.FutureTask<T>{block()}
+                main.execute(task);return task.get(20,java.util.concurrent.TimeUnit.SECONDS)
+            }
+            val config=JSONObject().put("iceServers",org.json.JSONArray().put(JSONObject()
+                .put("urls","turn:127.0.0.1:3478?transport=udp")
+                .put("username","smoke-test").put("credential","smoke-test")))
+            val engine=onMain{SeraNativeRtc(context,config,manageAudioFocus=false,videoMode=true){}}
+            val frames=java.util.concurrent.atomic.AtomicReference(java.util.concurrent.CountDownLatch(1))
+            val sink=VideoSink{frame->if(frame.buffer.width>0&&frame.buffer.height>0)frames.get().countDown()}
+            try{
+                onMain{checkNotNull(engine.localCameraTrack).addSink(sink);check(engine.camera(true)){"Camera capture failed to start"}}
+                check(frames.get().await(15,java.util.concurrent.TimeUnit.SECONDS)){"No local camera frames received"}
+                onMain{check(engine.camera(false)){"Camera capture failed to stop"}}
+                frames.set(java.util.concurrent.CountDownLatch(1))
+                onMain{check(engine.camera(true)){"Camera capture failed to restart"}}
+                check(frames.get().await(15,java.util.concurrent.TimeUnit.SECONDS)){"No camera frames after restart"}
+                onMain{engine.camera(false);engine.localCameraTrack?.removeSink(sink)}
+            }finally{onMain{runCatching{engine.localCameraTrack?.removeSink(sink)};engine.close()}}
+        }
         private var initialized=false
         @Synchronized private fun ensureInitialized(context:Context){
             if(!initialized){

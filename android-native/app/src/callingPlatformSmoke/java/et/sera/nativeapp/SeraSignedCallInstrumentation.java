@@ -77,6 +77,13 @@ public final class SeraSignedCallInstrumentation extends Instrumentation {
             engine.getMethod("verifySignedVideoEngine", Context.class, Executor.class)
                 .invoke(null, target, main);
             result.putString("sera_video_smoke", "passed");
+            if(options!=null&&"true".equals(options.getString("camera_qa"))){
+                Intent visible=new Intent(Intent.ACTION_MAIN).setClassName(target.getPackageName(),"et.sera.nativeapp.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivitySync(visible);
+                waitForIdleSync();
+                engine.getMethod("verifySignedCamera", Context.class, Executor.class).invoke(null,target,main);
+                result.putString("sera_camera_smoke","passed");
+            }
             if (options != null && "true".equals(options.getString("relay_qa"))) {
                 engine.getMethod("verifyRelayRecovery", Context.class, Executor.class, String.class, String.class, String.class)
                     .invoke(null, target, main, options.getString("turn_url"), options.getString("turn_username"), options.getString("turn_credential"));
