@@ -116,7 +116,7 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                     val actions: @Composable () -> Unit = {
                         if(!message.unsent&&!readOnly&&!selectionMode) Box {
                             DropdownMenu(expanded=menuOpen||optionsOpen,onDismissRequest={onMenu(false);optionsOpen=false},shape=RoundedCornerShape(18.dp),containerColor=palette.canvas) {
-                                SeraEmojiReactionStrip(onReaction={emoji->onReaction(emoji);onMenu(false);onMenu(false);optionsOpen=false})
+                                SeraEmojiReactionStrip(onReaction={emoji->onReaction(emoji);onMenu(false);optionsOpen=false})
                                 HorizontalDivider()
 
                                 DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.Check,null)},text={Text("Select message")},onClick={onMenu(false);optionsOpen=false;onSelect()})
