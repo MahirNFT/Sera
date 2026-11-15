@@ -26,6 +26,7 @@ class SeraCameraTest{
         compose.waitUntil(20000){compose.onAllNodesWithText("Add to chat").fetchSemanticsNodes().isNotEmpty()}
         compose.runOnIdle{assertTrue(result.isEmpty())}
         compose.onNodeWithText("Add to chat").performClick()
+        compose.waitUntil(10000){result.isNotEmpty()}
         compose.runOnIdle{assertEquals(1,result.size);assertEquals("image/jpeg",result.first().mime);assertTrue(result.first().bytes.size in 1..SERA_CAMERA_LIMIT)}
     }
     @Test fun photoNormalizationRotationAndPdfExport(){
@@ -60,6 +61,7 @@ class SeraCameraTest{
         compose.waitUntil(25000){compose.onAllNodesWithText("Add to chat").fetchSemanticsNodes().isNotEmpty()}
         compose.runOnIdle{assertTrue(result.isEmpty())}
         compose.onNodeWithText("Add to chat").performClick()
+        compose.waitUntil(10000){result.isNotEmpty()}
         compose.runOnIdle{assertEquals(1,result.size);assertEquals("video/mp4",result.first().mime)}
         val video=result.first()
         val duration=seraCameraVideoDuration(context,video)

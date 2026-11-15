@@ -55,6 +55,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.ByteArrayOutputStream
 
@@ -168,6 +170,7 @@ private fun cameraVideo(file:File):NativeChatSelection{
     var draftReady by remember(draftUser,draftThread){mutableStateOf(draftUser==null||draftThread==null)}
     var draftSaved by remember{mutableStateOf(false)}
     var handingOff by remember{mutableStateOf(false)}
+    val draftMutex=remember{Mutex()}
     var selected by remember{mutableIntStateOf(0)}
     var timer by remember{mutableIntStateOf(0)}
     var countdown by remember{mutableIntStateOf(0)}
@@ -271,16 +274,17 @@ private fun cameraVideo(file:File):NativeChatSelection{
         val store=draftStore
         if(draftReady&&store!=null&&draftUser!=null&&draftThread!=null&&!handingOff){
             val snapshot=items;val captureMode=mode.name
-            try{withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){if(snapshot.isEmpty())store.clear(draftUser,draftThread)else store.save(draftUser,draftThread,SeraCaptureDraft(captureMode,snapshot))};draftSaved=snapshot.isNotEmpty()}catch(e:Exception){draftSaved=false;error="Could not save private draft. Keep this camera open."}
+            try{draftMutex.withLock{if(!handingOff){withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){if(snapshot.isEmpty())store.clear(draftUser,draftThread)else store.save(draftUser,draftThread,SeraCaptureDraft(captureMode,snapshot))};draftSaved=snapshot.isNotEmpty()}}}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){draftSaved=false;error="Could not save private draft. Keep this camera open."}
         }
     }
     val editItem=items.getOrNull(selected)
     LaunchedEffect(editItem){clipRange=0f..1f;muteClip=false;clipDuration=if(editItem?.mime=="video/mp4")withContext(Dispatchers.IO){runCatching{seraCameraVideoDuration(context,editItem)}.getOrDefault(0L)}else 0L}
     fun applyEdit(transform:(NativeChatSelection)->NativeChatSelection){val index=selected;val original=items.getOrNull(index)?:return;busy=true;scope.launch{try{val changed=withContext(Dispatchers.IO){transform(original)};if(alive){undo=original;items=items.mapIndexed{i,item->if(i==index)changed else item}}}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){error=e.message?:"Could not edit media"}finally{busy=false}}}
-    Dialog(onDismissRequest={if(!busy&&draftReady)onDismiss()},properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnBackPress=!busy,dismissOnClickOutside=false)){
+    fun closeCamera(){if(busy||!draftReady)return;val store=draftStore;if(store==null||draftUser==null||draftThread==null){onDismiss();return};busy=true;handingOff=true;val snapshot=items;val captureMode=mode.name;scope.launch{try{draftMutex.withLock{withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){if(snapshot.isEmpty())store.clear(draftUser,draftThread)else store.save(draftUser,draftThread,SeraCaptureDraft(captureMode,snapshot))}};onDismiss()}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){error="Could not save private draft. Try again.";handingOff=false}finally{busy=false}}}
+    Dialog(onDismissRequest={closeCamera()},properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnBackPress=!busy,dismissOnClickOutside=false)){
         Column(Modifier.fillMaxSize().background(Color(0xFF101717)).systemBarsPadding().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                IconButton(onClick=onDismiss,enabled=!busy&&draftReady){Icon(Icons.Outlined.Close,"Close camera",tint=Color.White)}
+                IconButton(onClick={closeCamera()},enabled=!busy&&draftReady){Icon(Icons.Outlined.Close,"Close camera",tint=Color.White)}
                 Column(Modifier.weight(1f)){Text("Sera Camera",color=Color.White,fontSize=19.sp);Text(if(review)"Review for $recipient" else "Capture · Create · Connect",color=Color(0xFFB8D6D4),fontSize=12.sp)}
                 if(!review){if(mode!=CameraMode.VIDEO)TextButton(onClick={timer=when(timer){0->3;3->10;else->0}},enabled=!busy){Text(if(timer==0)"Timer" else "${timer}s",color=Color.White)};IconButton(onClick={grid=!grid}){Icon(Icons.Outlined.GridOn,"Composition grid",tint=if(grid)Color(0xFF66DAD0)else Color.White)}
                     if(mode!=CameraMode.VIDEO)IconButton(onClick={flash=when(flash){ImageCapture.FLASH_MODE_OFF->ImageCapture.FLASH_MODE_AUTO;ImageCapture.FLASH_MODE_AUTO->ImageCapture.FLASH_MODE_ON;else->ImageCapture.FLASH_MODE_OFF}}){Icon(Icons.Outlined.FlashOn,"Flash",tint=if(flash==ImageCapture.FLASH_MODE_OFF)Color.Gray else Color.White)}
@@ -324,13 +328,13 @@ private fun cameraVideo(file:File):NativeChatSelection{
                     TextButton(enabled=!busy,onClick={undo=null;items=emptyList();review=false}){Text("Retake",color=Color.White)}
                 }
                 if(draftSaved)Text("Private draft saved",color=Color(0xFFB8D6D4),fontSize=11.sp)
-                Button(enabled=!busy&&draftReady,onClick={busy=true;handingOff=true;scope.launch{try{val result=if(mode==CameraMode.DOCUMENT)listOf(withContext(Dispatchers.IO){seraCameraDocument(items)})else items;withContext(Dispatchers.IO){if(draftUser!=null&&draftThread!=null)draftStore?.clear(draftUser,draftThread)};onMedia(result)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){error=e.message?:"Could not prepare attachment";handingOff=false}finally{busy=false}}},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=cameraTeal)){Text(if(mode==CameraMode.DOCUMENT)"Add PDF to chat" else "Add to chat")}
+                Button(enabled=!busy&&draftReady,onClick={busy=true;handingOff=true;scope.launch{try{val result=if(mode==CameraMode.DOCUMENT)listOf(withContext(Dispatchers.IO){seraCameraDocument(items)})else items;draftMutex.withLock{withContext(Dispatchers.IO){if(draftUser!=null&&draftThread!=null)draftStore?.clear(draftUser,draftThread)}};onMedia(result)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){error=e.message?:"Could not prepare attachment";handingOff=false}finally{busy=false}}},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=cameraTeal)){Text(if(mode==CameraMode.DOCUMENT)"Add PDF to chat" else "Add to chat")}
             }else{
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){CameraMode.entries.forEach{m->TextButton(enabled=!busy,onClick={if(mode!=m){items=emptyList();mode=m}},colors=ButtonDefaults.textButtonColors(contentColor=if(mode==m)Color(0xFF66DAD0)else Color.White)){Text(m.name)}}}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){CameraMode.entries.forEach{m->TextButton(enabled=!busy&&draftReady,onClick={if(mode!=m){items=emptyList();mode=m}},colors=ButtonDefaults.textButtonColors(contentColor=if(mode==m)Color(0xFF66DAD0)else Color.White)){Text(m.name)}}}
                 if(mode==CameraMode.VIDEO)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.Center){availableQualities.forEach{q->TextButton(enabled=!busy,onClick={quality=q}){Text(q.label,color=if(q==quality)Color(0xFF66DAD0)else Color.White)}}}
                 if(mode==CameraMode.VIDEO)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){Text("Sound",color=Color.White);Switch(checked=sound,onCheckedChange={if(it&&!granted(context,Manifest.permission.RECORD_AUDIO))micPermission.launch(Manifest.permission.RECORD_AUDIO)else sound=it},enabled=!busy);Text(" · Up to 30s / 5 MB",color=Color.White,fontSize=11.sp)}
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
-                    IconButton(onClick={gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))},enabled=!busy){Icon(Icons.Outlined.PhotoLibrary,"Gallery",tint=Color.White)}
+                    IconButton(onClick={gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))},enabled=!busy&&draftReady){Icon(Icons.Outlined.PhotoLibrary,"Gallery",tint=Color.White)}
                     Box(Modifier.size(76.dp).border(3.dp,Color.White,CircleShape).padding(7.dp).clip(CircleShape).background(if(recording!=null)Color(0xFFDA424C)else if(mode==CameraMode.VIDEO)cameraTeal else Color.White).semantics{contentDescription=if(recording!=null)"Stop recording" else if(mode==CameraMode.VIDEO)"Record video" else "Take photo"}.clickable(enabled=draftReady&&camera!=null&&(!busy||recording!=null),role=Role.Button){shutter()},contentAlignment=Alignment.Center){if(recording!=null)Icon(Icons.Outlined.Stop,"Stop recording",tint=Color.White)}
                     IconButton(onClick={front=!front},enabled=!busy){Icon(Icons.Outlined.Cameraswitch,"Switch camera",tint=Color.White)}
                 }
