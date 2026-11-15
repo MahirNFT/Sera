@@ -3,7 +3,7 @@ on:
   # A version-file change requests one signed native release from main or
   # the explicitly approved Android release candidate. Same QA gates apply.
   push:
-    branches: [main, release/sera-stable-integration, feature/sera-messaging-intelligence-165]
+    branches: [main, release/sera-stable-integration, feature/sera-messaging-intelligence-165, feature/sera-camera-166]
     paths:
       - 'android-native/release-version.properties'
       - '.github/workflows/sera-native-release.yml'
