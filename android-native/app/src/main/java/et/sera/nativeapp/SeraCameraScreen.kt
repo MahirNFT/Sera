@@ -167,6 +167,12 @@ private fun cameraVideo(file:File):NativeChatSelection{
     var timer by remember{mutableIntStateOf(0)}
     var countdown by remember{mutableIntStateOf(0)}
     var undo by remember{mutableStateOf<NativeChatSelection?>(null)}
+    var editDialog by remember{mutableStateOf<String?>(null)}
+    var textOverlay by remember{mutableStateOf("")}
+    var textTop by remember{mutableStateOf(false)}
+    var clipRange by remember{mutableStateOf(0f..1f)}
+    var clipDuration by remember{mutableLongStateOf(0L)}
+    var muteClip by remember{mutableStateOf(false)}
     var alive by remember{mutableStateOf(true)}
     val previewView=remember(context){PreviewView(context).apply{implementationMode=PreviewView.ImplementationMode.COMPATIBLE;scaleType=PreviewView.ScaleType.FILL_CENTER}}
     val cameraPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){permission=it}
@@ -253,6 +259,9 @@ private fun cameraVideo(file:File):NativeChatSelection{
             if(imported.mime.startsWith("image/")){val temp=cameraTemp(context,"jpg");try{temp.writeBytes(imported.bytes);seraCameraPhoto(temp)}finally{temp.delete()}}else imported
         };items=listOf(file);mode=if(file.mime=="video/mp4")CameraMode.VIDEO else CameraMode.PHOTO;selected=0;review=true}catch(e:Exception){error=e.message?:"Could not import media"}finally{busy=false}}}
     }
+    val editItem=items.getOrNull(selected)
+    LaunchedEffect(editItem){clipRange=0f..1f;muteClip=false;clipDuration=if(editItem?.mime=="video/mp4")withContext(Dispatchers.IO){runCatching{seraCameraVideoDuration(context,editItem)}.getOrDefault(0L)}else 0L}
+    fun applyEdit(transform:(NativeChatSelection)->NativeChatSelection){val index=selected;val original=items.getOrNull(index)?:return;busy=true;scope.launch{try{val changed=withContext(Dispatchers.IO){transform(original)};if(alive){undo=original;items=items.mapIndexed{i,item->if(i==index)changed else item}}}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){error=e.message?:"Could not edit media"}finally{busy=false}}}
     Dialog(onDismissRequest={if(!busy)onDismiss()},properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnBackPress=!busy,dismissOnClickOutside=false)){
         Column(Modifier.fillMaxSize().background(Color(0xFF101717)).systemBarsPadding().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -285,8 +294,14 @@ private fun cameraVideo(file:File):NativeChatSelection{
                 if(items.size>1)LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){itemsIndexed(items){i,file->Box(Modifier.border(2.dp,if(i==selected)cameraTeal else Color.Transparent,RoundedCornerShape(10.dp)).clickable{if(!busy){selected=i;undo=null}}){SeraAttachmentThumbnail(file,cameraTeal)}}}
                 if(items.getOrNull(selected)?.mime?.startsWith("image/")==true)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     listOf(SeraPhotoEdit.ROTATE to "Rotate",SeraPhotoEdit.SQUARE to "Square crop",SeraPhotoEdit.MONOCHROME to "B&W",SeraPhotoEdit.WARM to "Warm",SeraPhotoEdit.BRIGHTEN to "Brighten").forEach{(edit,label)->TextButton(enabled=!busy,onClick={val index=selected;val original=items[index];busy=true;scope.launch{try{val changed=withContext(Dispatchers.Default){seraCameraEdit(original,edit)};undo=original;items=items.mapIndexed{i,item->if(i==index)changed else item}}catch(e:Exception){error="Could not edit photo"}finally{busy=false}}}){Text(label,color=Color.White)}}
+                    TextButton(enabled=!busy,onClick={textOverlay="";editDialog="text"}){Text("Text",color=Color.White)}
+                    if(mode==CameraMode.DOCUMENT)TextButton(enabled=!busy,onClick={editDialog="corners"}){Text("Correct edges",color=Color.White)}
                     TextButton(enabled=!busy&&undo!=null,onClick={val old=undo;if(old!=null){items=items.mapIndexed{i,item->if(i==selected)old else item};undo=null}}){Text("Undo",color=Color.White)}
                     TextButton(enabled=!busy&&selected>0,onClick={val next=items.toMutableList();java.util.Collections.swap(next,selected,selected-1);items=next;selected--;undo=null}){Text("Move left",color=Color.White)}
+                }
+                if(editItem?.mime=="video/mp4")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                    TextButton(enabled=!busy&&clipDuration>=500,onClick={editDialog="trim"}){Text("Trim & sound",color=Color.White)}
+                    TextButton(enabled=!busy&&undo!=null,onClick={undo?.let{old->items=listOf(old);undo=null}}){Text("Undo",color=Color.White)}
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
                     TextButton(enabled=!busy,onClick={undo=null;items=items.filterIndexed{i,_->i!=selected};selected=0;if(items.isEmpty())review=false}){Text("Remove",color=Color.White)}
@@ -309,4 +324,15 @@ private fun cameraVideo(file:File):NativeChatSelection{
             }
         }
     }
+    if(editDialog=="text")AlertDialog(onDismissRequest={editDialog=null},title={Text("Photo text")},text={
+        Column{OutlinedTextField(value=textOverlay,onValueChange={textOverlay=it.take(80)},label={Text("Text overlay")},singleLine=true);Row(verticalAlignment=Alignment.CenterVertically){Text("Place at top");Switch(checked=textTop,onCheckedChange={textTop=it})}}
+    },confirmButton={TextButton(enabled=textOverlay.isNotBlank(),onClick={val value=textOverlay;val top=textTop;editDialog=null;applyEdit{seraCameraText(it,value,top)}}){Text("Apply")}},dismissButton={TextButton(onClick={editDialog=null}){Text("Cancel")}})
+    if(editDialog=="trim")AlertDialog(onDismissRequest={editDialog=null},title={Text("Trim video")},text={
+        Column{Text("Start ${(clipRange.start*clipDuration/1000).toInt()}s · End ${(clipRange.endInclusive*clipDuration/1000).toInt()}s")
+            RangeSlider(value=clipRange,onValueChange={clipRange=it},valueRange=0f..1f)
+            Row(verticalAlignment=Alignment.CenterVertically){Text("Mute original sound");Switch(checked=muteClip,onCheckedChange={muteClip=it})}
+            Text("Start aligns to a video keyframe for reliable playback.",fontSize=12.sp)}
+    },confirmButton={TextButton(enabled=(clipRange.endInclusive-clipRange.start)*clipDuration>=500,onClick={val start=(clipRange.start*clipDuration).toLong();val end=(clipRange.endInclusive*clipDuration).toLong();val mute=muteClip;editDialog=null;applyEdit{seraCameraTrim(context,it,start,end,mute)}}){Text("Apply")}},dismissButton={TextButton(onClick={editDialog=null}){Text("Cancel")}})
+    if(editDialog=="corners"&&editItem!=null)SeraCameraCorners(editItem,onDismiss={editDialog=null},onApply={corners->editDialog=null;applyEdit{seraCameraDeskew(it,corners)}})
+
 }

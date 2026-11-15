@@ -1,0 +1,109 @@
+package et.sera.nativeapp
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import kotlin.math.hypot
+
+/** Small, bounded JPEG transformations; edits never overwrite the original selection. */
+private fun cameraEditBitmap(file:NativeChatSelection,edit:(Bitmap)->Bitmap):NativeChatSelection{
+    require(file.mime=="image/jpeg")
+    val original=BitmapFactory.decodeByteArray(file.bytes,0,file.bytes.size)?:error("Unreadable image")
+    var output:Bitmap?=null
+    try{
+        val result=edit(original);output=result
+        val stream=ByteArrayOutputStream();var q=90
+        do{stream.reset();check(result.compress(Bitmap.CompressFormat.JPEG,q,stream));q-=10}while(stream.size()>SERA_CAMERA_LIMIT&&q>=40)
+        require(stream.size() in 1..SERA_CAMERA_LIMIT){"Edited image is too large"}
+        return file.copy(bytes=stream.toByteArray())
+    }finally{output?.takeIf{it!==original}?.recycle();original.recycle()}
+}
+internal fun seraCameraText(file:NativeChatSelection,text:String,top:Boolean):NativeChatSelection{
+    require(text.isNotBlank()&&text.length<=80)
+    return cameraEditBitmap(file){original->
+        val result=original.copy(Bitmap.Config.ARGB_8888,true)
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.WHITE;textSize=(result.width/22f).coerceAtLeast(14f);typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL);setShadowLayer(3f,1f,2f,android.graphics.Color.BLACK)}
+        val maxWidth=result.width*.88f
+        if(paint.measureText(text)>maxWidth)paint.textSize*=maxWidth/paint.measureText(text)
+        Canvas(result).drawText(text,result.width*.06f,if(top)result.height*.10f else result.height*.91f,paint)
+        result
+    }
+}
+internal fun seraCameraDeskew(file:NativeChatSelection,corners:FloatArray):NativeChatSelection{
+    require(corners.size==8&&corners.all{it in 0f..1f})
+    // Ordered clockwise: TL, TR, BR, BL. Reject collapsed or self-intersecting quads.
+    val cross=(0..3).map{i->val j=(i+1)%4;val k=(i+2)%4;(corners[j*2]-corners[i*2])*(corners[k*2+1]-corners[j*2+1])-(corners[j*2+1]-corners[i*2+1])*(corners[k*2]-corners[j*2])}
+    require(cross.all{it>.015f}){"Keep all four document corners in order"}
+    return cameraEditBitmap(file){original->
+        val src=FloatArray(8){i->corners[i]*if(i%2==0)original.width else original.height}
+        fun distance(a:Int,b:Int)=hypot((src[a*2]-src[b*2]).toDouble(),(src[a*2+1]-src[b*2+1]).toDouble())
+        val w=maxOf(distance(0,1),distance(3,2)).toInt().coerceIn(32,2000)
+        val h=maxOf(distance(0,3),distance(1,2)).toInt().coerceIn(32,2000)
+        val dst=floatArrayOf(0f,0f,w.toFloat(),0f,w.toFloat(),h.toFloat(),0f,h.toFloat())
+        val transform=Matrix();check(transform.setPolyToPoly(src,0,dst,0,4)){"Could not correct document"}
+        Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also{output->Canvas(output).apply{drawColor(android.graphics.Color.WHITE);drawBitmap(original,transform,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))}}
+    }
+}
+internal fun seraCameraVideoDuration(context:Context,file:NativeChatSelection):Long{
+    val temp=File.createTempFile("duration-",".mp4",context.cacheDir)
+    val r=MediaMetadataRetriever()
+    try{temp.writeBytes(file.bytes);r.setDataSource(temp.path);return r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf{it>0}?:error("Video duration unavailable")}
+    finally{runCatching{r.release()};temp.delete()}
+}
+/** Lossless MP4 remux. Start snaps to next video sync frame so the result is independently decodable. */
+internal fun seraCameraTrim(context:Context,file:NativeChatSelection,startMs:Long,endMs:Long,mute:Boolean):NativeChatSelection{
+    require(file.mime=="video/mp4"&&startMs>=0&&endMs-startMs>=500)
+    val source=File.createTempFile("clip-in-",".mp4",context.cacheDir)
+    val destination=File.createTempFile("clip-out-",".mp4",context.cacheDir)
+    val extractor=MediaExtractor();var muxer:MediaMuxer?=null;var started=false
+    try{
+        source.writeBytes(file.bytes);extractor.setDataSource(source.path)
+        val video=(0 until extractor.trackCount).firstOrNull{extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true}?:error("No video track")
+        extractor.selectTrack(video);extractor.seekTo(startMs*1000,MediaExtractor.SEEK_TO_NEXT_SYNC)
+        val actual=extractor.sampleTime
+        require(actual>=0&&actual<endMs*1000){"No keyframe in selected range. Choose a longer clip."}
+        extractor.unselectTrack(video)
+        val out=MediaMuxer(destination.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);muxer=out
+        val map=linkedMapOf<Int,Int>()
+        for(i in 0 until extractor.trackCount){
+            val format=extractor.getTrackFormat(i);val mime=format.getString(MediaFormat.KEY_MIME).orEmpty()
+            if(i==video||(!mute&&mime.startsWith("audio/"))){map[i]=out.addTrack(format);extractor.selectTrack(i)}
+        }
+        val format=extractor.getTrackFormat(video)
+        if(format.containsKey(MediaFormat.KEY_ROTATION)){val rotation=format.getInteger(MediaFormat.KEY_ROTATION);if(rotation in listOf(0,90,180,270))out.setOrientationHint(rotation)}
+        out.start();started=true;extractor.seekTo(actual,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        val buffer=ByteBuffer.allocateDirect(SERA_CAMERA_LIMIT);val info=MediaCodec.BufferInfo()
+        var videoSamples=0
+        while(extractor.sampleTrackIndex>=0){
+            val track=extractor.sampleTrackIndex;val time=extractor.sampleTime
+            if(time>=endMs*1000)break
+            if(time>=actual&&track in map){
+                buffer.clear();val count=extractor.readSampleData(buffer,0)
+                if(count<0)break
+                val flags=if(extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC !=0)MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                info.set(0,count,time-actual,flags);out.writeSampleData(map.getValue(track),buffer,info)
+                if(track==video)videoSamples++
+            }
+            if(!extractor.advance())break
+        }
+        require(videoSamples>0){"Empty clip"}
+        out.stop();started=false;out.release();muxer=null
+        require(destination.length() in 1..SERA_CAMERA_LIMIT.toLong()){"Edited video exceeds 5 MB"}
+        val retriever=MediaMetadataRetriever()
+        val duration=try{retriever.setDataSource(destination.path);retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull()?:error("Could not validate clip")}finally{retriever.release()}
+        require(duration>0)
+        return file.copy(bytes=destination.readBytes(),durationMs=duration)
+    }finally{if(started)runCatching{muxer?.stop()};runCatching{muxer?.release()};extractor.release();source.delete();destination.delete()}
+}
