@@ -823,7 +823,7 @@ private class InboxController(
         mediaViewer?.let{file->SeraPrivateImageViewer(token,file,onDismiss={mediaViewer=null})}
         // The system keyboard owns Back while visible; do not close the thread.
         val imeVisible=WindowInsets.ime.getBottom(LocalDensity.current)>0
-        BackHandler(selected != null && !imeVisible) { if(thread.selectedMessages.isNotEmpty())thread.selectedMessages=emptySet() else if(thread.detailsOpen)thread.detailsOpen=false else if(onThreadExit!=null)onThreadExit() else {selected = null; messages = emptyList(); error = ""} }
+        BackHandler(selected != null && !imeVisible) { if(menu!=null)menu=null else if(thread.selectedMessages.isNotEmpty())thread.selectedMessages=emptySet() else if(thread.detailsOpen)thread.detailsOpen=false else if(onThreadExit!=null)onThreadExit() else {selected = null; messages = emptyList(); error = ""} }
     }
 
     @Composable
