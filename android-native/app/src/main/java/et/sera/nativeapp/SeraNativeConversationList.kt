@@ -138,7 +138,7 @@ import java.net.URL
                 itemsIndexed(filtered, key = { _,c -> c.id }, contentType = { _,_ -> "conversation" }) { index,conversation ->
                     Column(Modifier.fillMaxWidth()) {
                     Surface(shape=RoundedCornerShape(14.dp),color=if(conversation.unread>0)inboxSoft else chatSurface,
-                        modifier=Modifier.fillMaxWidth().combinedClickable(onClick={onSelect(conversation)},onLongClick={revealed=if(revealed==conversation.id)null else conversation.id})) {
+                        modifier=Modifier.fillMaxWidth().testTag("sera_inbox_row_"+conversation.id).combinedClickable(onClick={onSelect(conversation)},onLongClick={revealed=if(revealed==conversation.id)null else conversation.id})) {
                         Row(Modifier.padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                             Box(Modifier.size(48.dp).clip(CircleShape).background(inboxSoft),contentAlignment=Alignment.Center){
                                 Text(conversation.peerName.take(1).uppercase(),color=inboxTeal,fontWeight=FontWeight.Bold)
@@ -156,10 +156,10 @@ import java.net.URL
                             }
                         }
                     }
-                    androidx.compose.animation.AnimatedVisibility(visible=revealed==conversation.id&&userId.isNotBlank()){
+                    androidx.compose.animation.AnimatedVisibility(visible=revealed==conversation.id){
                         Column(Modifier.fillMaxWidth().padding(start=60.dp,end=4.dp)){
                         TextButton(onClick={revealed=null;confirmCall=conversation},modifier=Modifier.testTag("sera_inbox_call_${conversation.id}")){Text("Call")}
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                        if(userId.isNotBlank())Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
                             TextButton(enabled=!busy,onClick={quick(conversation,"pin",!conversation.pinned)}){Text(if(conversation.pinned)"Unpin" else "Pin",fontSize=11.sp)}
                             TextButton(enabled=!busy,onClick={quick(conversation,"archive",!conversation.archived)}){Text(if(conversation.archived)"Restore" else "Archive",fontSize=11.sp)}
                             TextButton(enabled=!busy,onClick={quick(conversation,"unread",!conversation.markedUnread)}){Text(if(conversation.markedUnread)"Clear" else "Unread",fontSize=11.sp)}
