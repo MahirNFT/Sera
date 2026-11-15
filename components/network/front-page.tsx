@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Languages, LogIn, Moon, Sun, UserRoundPlus } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { ArrowUpRight, BriefcaseBusiness, CircleHelp, Compass, Info, Languages, LogIn, Menu, UsersRound, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useSera } from "@/components/store";
 
 type MarketingLocale = "en" | "am" | "om";
@@ -12,6 +12,13 @@ type Feature = { number: string; label: string; title: string; body: string };
 type JourneyStep = { number: string; title: string; body: string };
 type MarketingCopy = {
   primaryNavigation: string;
+  menuLabel: string;
+  closeMenu: string;
+  menuHeading: string;
+  menuDescription: string;
+  menuSupport: string;
+  menuHowItWorks: string;
+  menuHelp: string;
   languageLabel: string;
   navPlatform: string;
   navOpportunities: string;
@@ -19,8 +26,6 @@ type MarketingCopy = {
   navAbout: string;
   signIn: string;
   createAccount: string;
-  switchToDark: string;
-  switchToLight: string;
   heroOrbitWords: [string, string, string];
   heroImageAlt: string;
   heroTitle: string;
@@ -57,7 +62,14 @@ type MarketingCopy = {
 
 const copy: Record<MarketingLocale, MarketingCopy> = {
   en: {
-    primaryNavigation: "Primary navigation",
+    primaryNavigation: "Sera navigation",
+    menuLabel: "Open navigation menu",
+    closeMenu: "Close navigation menu",
+    menuHeading: "Explore Sera",
+    menuDescription: "Explore what Sera brings together for your professional life.",
+    menuSupport: "Support",
+    menuHowItWorks: "How it works",
+    menuHelp: "Help center",
     languageLabel: "Choose language",
     navPlatform: "Platform",
     navOpportunities: "Opportunities",
@@ -65,8 +77,6 @@ const copy: Record<MarketingLocale, MarketingCopy> = {
     navAbout: "About Sera",
     signIn: "Sign in",
     createAccount: "Create account",
-    switchToDark: "Dark mode",
-    switchToLight: "Light mode",
     heroOrbitWords: ["Your work", "Your people", "Your next chapter"],
     heroImageAlt: "An Ethiopian professional smiling as she uses her phone.",
     heroTitle: "A career is more than",
@@ -154,7 +164,14 @@ const copy: Record<MarketingLocale, MarketingCopy> = {
     footerTagline: "Connect. Create. Grow.",
   },
   am: {
-    primaryNavigation: "ዋና ማውጫ",
+    primaryNavigation: "የSera ማውጫ",
+    menuLabel: "የማውጫ ምናሌን ክፈት",
+    closeMenu: "የማውጫ ምናሌን ዝጋ",
+    menuHeading: "Seraን ያስሱ",
+    menuDescription: "ለሙያ ሕይወትዎ Sera የሚያቀርበውን ያስሱ።",
+    menuSupport: "ድጋፍ",
+    menuHowItWorks: "እንዴት እንደሚሰራ",
+    menuHelp: "የእገዛ ማዕከል",
     languageLabel: "ቋንቋ ይምረጡ",
     navPlatform: "መድረኩ",
     navOpportunities: "ዕድሎች",
@@ -162,8 +179,6 @@ const copy: Record<MarketingLocale, MarketingCopy> = {
     navAbout: "ስለ Sera",
     signIn: "ግባ",
     createAccount: "መለያ ፍጠር",
-    switchToDark: "የጨለማ ገጽታ",
-    switchToLight: "የብርሃን ገጽታ",
     heroOrbitWords: ["ሥራዎ", "ሰዎችዎ", "ቀጣዩ ምዕራፍዎ"],
     heroImageAlt: "በሙያዊ ልብስ ስልኳን እየተጠቀመች ፈገግ የምትል ኢትዮጵያዊት ባለሙያ።",
     heroTitle: "ሙያዎ ከሥራ መደብ",
@@ -229,7 +244,14 @@ const copy: Record<MarketingLocale, MarketingCopy> = {
     footerTagline: "ይገናኙ። ይፍጠሩ። ያድጉ።",
   },
   om: {
-    primaryNavigation: "Baafata ijoo",
+    primaryNavigation: "Baafata Sera",
+    menuLabel: "Baafata navigeshinii bani",
+    closeMenu: "Baafata navigeshinii cufi",
+    menuHeading: "Sera sakatta’i",
+    menuDescription: "Wanta Sera jireenya ogummaa keetiif walitti fidu sakatta’i.",
+    menuSupport: "Deeggarsa",
+    menuHowItWorks: "Akkamitti hojjetu",
+    menuHelp: "Gargaarsa",
     languageLabel: "Afaan filadhu",
     navPlatform: "Sera irratti",
     navOpportunities: "Carraawwan",
@@ -237,8 +259,6 @@ const copy: Record<MarketingLocale, MarketingCopy> = {
     navAbout: "Waa'ee Sera",
     signIn: "Seeni",
     createAccount: "Herrega bani",
-    switchToDark: "Haala dukkanaa",
-    switchToLight: "Haala ifaa",
     heroOrbitWords: ["Hojiin kee", "Namoota kee", "Carraa itti aanu"],
     heroImageAlt: "Ogeettii Itoophiyaa uffata ogummaa uffatte bilbila ishee fayyadamaa seeqxu.",
     heroTitle: "Ogummaan kee maqaa hojii",
@@ -305,43 +325,6 @@ const copy: Record<MarketingLocale, MarketingCopy> = {
   },
 };
 
-function subscribeTheme(callback: () => void) {
-  window.addEventListener("sera:theme", callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener("sera:theme", callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
-function themeSnapshot() {
-  return document.documentElement.dataset.seraTheme === "dark" ? "dark" : "light";
-}
-
-function MarketingThemeToggle({ text }: { text: MarketingCopy }) {
-  const theme = useSyncExternalStore(subscribeTheme, themeSnapshot, () => "light");
-  return (
-    <button
-      type="button"
-      className="sm-theme-toggle"
-      aria-label={theme === "light" ? text.switchToDark : text.switchToLight}
-      onClick={() => {
-        const next = theme === "light" ? "dark" : "light";
-        document.documentElement.dataset.seraTheme = next;
-        try {
-          localStorage.setItem("sera-theme", next);
-        } catch {
-          // The current page still switches when storage is blocked.
-        }
-        window.dispatchEvent(new Event("sera:theme"));
-      }}
-    >
-      {theme === "light" ? <Moon size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />}
-      <span>{theme === "light" ? text.switchToDark : text.switchToLight}</span>
-    </button>
-  );
-}
-
 function BrandLockup() {
   return (
     <Link href="/" className="sm-brand" aria-label="Sera home">
@@ -368,28 +351,52 @@ export function NetworkFrontPage({ locale = "en" }: { locale?: MarketingLocale }
   const text = copy[locale];
   const router = useRouter();
   const { setLang } = useSera();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuDialog = useRef<HTMLDialogElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const dialog = menuDialog.current;
+    if (!dialog) return;
+
+    if (menuOpen) {
+      if (!dialog.open) dialog.showModal();
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = previousOverflow;
+        if (dialog.open) dialog.close();
+      };
+    }
+
+    if (dialog.open) dialog.close();
+  }, [menuOpen]);
+
+  const closeMenu = () => setMenuOpen(false);
+  const menuItems = [
+    { href: "#platform", label: text.navPlatform, icon: Compass, number: "01" },
+    { href: "/jobs", label: text.navOpportunities, icon: BriefcaseBusiness, number: "02" },
+    { href: "#teams", label: text.navTeams, icon: UsersRound, number: "03" },
+    { href: "/about", label: text.navAbout, icon: Info, number: "04" },
+  ];
+
   return (
     <div className="sera-marketing-page" lang={locale}>
       <header className="sm-header">
         <div className="sm-header-inner">
           <BrandLockup />
-          <nav className="sm-primary-nav" aria-label={text.primaryNavigation}>
-            <Link href="#platform">{text.navPlatform}</Link>
-            <Link href="/jobs">{text.navOpportunities}</Link>
-            <Link href="#teams">{text.navTeams}</Link>
-            <Link href="/about">{text.navAbout}</Link>
-          </nav>
           <div className="sm-header-actions">
+            <Link href="/sign-in" className="sm-sign-in">
+              <LogIn className="sm-auth-icon" size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{text.signIn}</span>
+            </Link>
             <div className="sm-language-picker">
-              <Languages size={16} strokeWidth={1.9} aria-hidden="true" />
-              <span className="sm-language-code" aria-hidden="true">
-                {locale === "am" ? "አማ" : locale === "om" ? "OM" : "EN"}
-              </span>
-              <ChevronDown className="sm-language-chevron" size={13} aria-hidden="true" />
+              <Languages size={19} strokeWidth={1.9} aria-hidden="true" />
               <select
                 id="sera-marketing-language"
                 className="sm-language-select"
                 aria-label={text.languageLabel}
+                title={text.languageLabel}
                 value={locale}
                 onChange={(event) => {
                   const next = event.target.value as MarketingLocale;
@@ -402,18 +409,86 @@ export function NetworkFrontPage({ locale = "en" }: { locale?: MarketingLocale }
                 <option value="om">Afaan Oromoo</option>
               </select>
             </div>
-            <MarketingThemeToggle text={text} />
-            <Link href="/sign-in" className="sm-sign-in">
-              <LogIn className="sm-auth-icon" size={15} strokeWidth={2} aria-hidden="true" />
-              <span>{text.signIn}</span>
-            </Link>
-            <Link href="/sign-up" className="sm-button sm-button-small">
-              <UserRoundPlus className="sm-auth-icon" size={15} strokeWidth={2} aria-hidden="true" />
-              <span>{text.createAccount}</span>
-            </Link>
+            <button
+              ref={menuTrigger}
+              type="button"
+              className="sm-icon-button sm-menu-trigger"
+              aria-label={text.menuLabel}
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              aria-controls="sera-site-menu"
+              onClick={() => setMenuOpen(true)}
+            >
+              <Menu size={20} strokeWidth={1.9} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </header>
+
+      <dialog
+        ref={menuDialog}
+        id="sera-site-menu"
+        className="sm-menu-dialog"
+        aria-labelledby="sera-menu-title"
+        onCancel={() => setMenuOpen(false)}
+        onClose={() => {
+          setMenuOpen(false);
+          menuTrigger.current?.focus();
+        }}
+        onClick={(event) => {
+          if (event.target === menuDialog.current) setMenuOpen(false);
+        }}
+      >
+        <div className="sm-menu-panel">
+          <div className="sm-menu-heading">
+            <div>
+              <span className="sm-menu-kicker">SERA · PROFESSIONAL NETWORK</span>
+              <h2 id="sera-menu-title">{text.menuHeading}</h2>
+              <p>{text.menuDescription}</p>
+            </div>
+            <button
+              type="button"
+              className="sm-icon-button sm-menu-close"
+              aria-label={text.closeMenu}
+              onClick={closeMenu}
+            >
+              <X size={19} strokeWidth={1.9} aria-hidden="true" />
+            </button>
+          </div>
+          <nav className="sm-menu-nav" aria-label={text.primaryNavigation}>
+            {menuItems.map(({ href, label, icon: Icon, number }) => (
+              <Link
+                href={href}
+                className="sm-menu-link"
+                key={href}
+                onClick={closeMenu}
+              >
+                <span className="sm-menu-number">{number}</span>
+                <span className="sm-menu-icon">
+                  <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <span className="sm-menu-label">{label}</span>
+                <ArrowUpRight size={17} strokeWidth={1.8} aria-hidden="true" />
+              </Link>
+            ))}
+          </nav>
+          <div className="sm-menu-secondary">
+            <span className="sm-menu-secondary-title">{text.menuSupport}</span>
+            <Link href="/how-it-works" onClick={closeMenu}>
+              {text.menuHowItWorks}<ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+            <Link href="/help" onClick={closeMenu}>
+              <CircleHelp size={16} aria-hidden="true" />
+              {text.menuHelp}<ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="sm-menu-legal">
+            <Link href="/privacy" onClick={closeMenu}>{text.footerPrivacy}</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/terms" onClick={closeMenu}>{text.footerTerms}</Link>
+          </div>
+        </div>
+      </dialog>
 
       <main id="main-content" className="sm-content" tabIndex={-1}>
         <section className="sm-hero" aria-labelledby="sm-hero-title">
