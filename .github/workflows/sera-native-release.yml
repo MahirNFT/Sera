@@ -3,9 +3,10 @@ on:
   # A version-file change requests one signed native release from main or
   # the explicitly approved Android release candidate. Same QA gates apply.
   push:
-    branches: [main, release/sera-stable-integration]
+    branches: [main, release/sera-stable-integration, feature/sera-messaging-intelligence-165]
     paths:
       - 'android-native/release-version.properties'
+      - '.github/workflows/sera-native-release.yml'
   workflow_dispatch:
     inputs:
       version_code:
@@ -196,6 +197,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
           script: |
             bash android-native/scripts/verify_signed_upgrade.sh
             bash android-native/scripts/verify_signed_call_engine.sh

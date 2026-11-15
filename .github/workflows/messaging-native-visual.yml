@@ -1,7 +1,7 @@
 name: SERA Native Messaging Visual Regression
 on:
   push:
-    branches: [main, feature/sera-control-center-1, feature/sera-messaging-fluid-164, feature/sera-camera-166]
+    branches: [main, feature/sera-control-center-1, feature/sera-messaging-fluid-164, feature/sera-messaging-intelligence-165, feature/sera-camera-166]
     paths:
       - 'android-native/**'
       - 'android-native/app/src/main/java/et/sera/nativeapp/SeraChatDesign.kt'

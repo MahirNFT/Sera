@@ -164,7 +164,7 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
         val generation=++peerGeneration
         return SeraNativeRtc(context,c,videoMode=videoMode,onRemoteVideo={track->scope.launch{if(generation==peerGeneration)remoteVideo=track}}){state->scope.launch{
             if(rtc!=null&&generation==peerGeneration&&!cancelRequested){when(state){"connected"->{recoverySince=0;phase="Connected";if(started==0L)started=SystemClock.elapsedRealtime()};"connecting","disconnected","failed"->if(row?.state=="accepted"&&!busy){if(recoverySince==0L)recoverySince=SystemClock.elapsedRealtime();phase=if(started>0)"Reconnecting…" else "Connecting…"}}}
-        }}.also{rtc=it;it.setVideoQuality(videoCap,videoSaver);if(videoMode&&cameraWanted&&lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){cameraOn=it.camera(true);if(!cameraOn)error="Camera unavailable. Your audio call continues."}}
+        }}.also{rtc=it;it.setVideoQuality(videoCap,videoSaver)}
     }
     suspend fun prepareWithFallback(fresh:JSONObject,invitation:CallRow?):String{
         val attempts=seraRelayAttempts(fresh)
@@ -317,13 +317,20 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
     }
     val incoming=row?.state=="ringing"&&row?.callee==userId&&phase.isBlank()
     var resumed by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
+    // Start camera only after both parties accept and media connects, not during relay retries.
+    LaunchedEffect(row?.id,row?.state,phase,resumed,minimized,cameraWanted,rtc){
+        if(videoMode&&row?.state=="accepted"&&phase=="Connected"&&resumed&&!minimized&&cameraWanted&&!cameraOn){
+            cameraOn=rtc?.camera(true)==true
+            if(!cameraOn){cameraWanted=false;error="Camera unavailable. Your audio call continues."}
+        }
+    }
     LaunchedEffect(minimized,resumed){if((minimized||!resumed)&&cameraOn){cameraWanted=false;rtc?.camera(false);cameraOn=false}}
     val latestRow by rememberUpdatedState(row)
     val latestPhase by rememberUpdatedState(phase)
     DisposableEffect(lifecycle,conversation){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
             if(event==Lifecycle.Event.ON_RESUME){resumed=true;micGranted=ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED}
-            if(event==Lifecycle.Event.ON_PAUSE){resumed=false;if(cameraOn||cameraWanted){cameraWanted=false;rtc?.camera(false);cameraOn=false}}
+            if(event==Lifecycle.Event.ON_PAUSE){resumed=false;if(cameraOn||cameraWanted&&!permissionPending){cameraWanted=false;rtc?.camera(false);cameraOn=false}}
             if(event==Lifecycle.Event.ON_STOP){
                 val current=latestRow
                 if(current!=null&&current.state=="ringing"&&current.callee==userId&&latestPhase.isBlank()){
@@ -332,7 +339,7 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
             }
         }
         lifecycle.addObserver(observer)
-        onDispose{lifecycle.removeObserver(observer);preparation?.cancel();rtc?.close();SeraCallForeground.stop(context,foregroundLease)}
+        onDispose{lifecycle.removeObserver(observer);preparation?.cancel();closePeer();SeraCallForeground.stop(context,foregroundLease)}
     }
     LaunchedEffect(incoming,resumed,row?.id,host?.pendingAnswerId,permissionPending){
         val id=row?.id
@@ -357,7 +364,7 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
     LaunchedEffect(phase,row?.id,resumed){
         if(phase=="Calling…"&&resumed){
             val tone=runCatching{android.media.ToneGenerator(android.media.AudioManager.STREAM_VOICE_CALL,35)}.getOrNull()
-            try{while(true){tone?.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE,1000);delay(4000)}}finally{tone?.stopTone();tone?.release()}
+            try{while(true){runCatching{tone?.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE,1000)};delay(4000)}}finally{runCatching{tone?.stopTone()};runCatching{tone?.release()}}
         }
     }
     val active=row!=null||phase.isNotBlank()
@@ -417,11 +424,11 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
                 Spacer(Modifier.size(48.dp))
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                val engine=rtc;val egl=engine?.videoEgl;val remote=remoteVideo;val local=engine?.localCameraTrack
-                if(videoMode&&!incoming&&egl!=null&&(remote!=null||cameraOn&&local!=null)){
+                val engine=rtc;val remote=remoteVideo;val local=engine?.localCameraTrack
+                if(videoMode&&!incoming&&engine!=null&&engine.videoEgl!=null&&(remote!=null||cameraOn&&local!=null)){
                     Box(Modifier.fillMaxWidth().height(250.dp).background(Color(0xFF102326),RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))){
-                        if(remote!=null)SeraCallVideoView(remote,egl,false,Modifier.fillMaxSize())
-                        if(cameraOn&&local!=null)SeraCallVideoView(local,egl,true,Modifier.align(Alignment.BottomEnd).padding(8.dp).width(88.dp).height(116.dp))
+                        if(remote!=null)SeraCallVideoView(remote,engine,false,Modifier.fillMaxSize())
+                        if(cameraOn&&local!=null)SeraCallVideoView(local,engine,true,Modifier.align(Alignment.BottomEnd).padding(8.dp).width(88.dp).height(116.dp))
                     }
                 }else SeraVoiceAvatar(name,photo,teal,seraCallShouldAnimate(started,cancelRequested,incoming||active))
                 Spacer(Modifier.height(20.dp))

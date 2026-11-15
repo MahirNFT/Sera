@@ -188,7 +188,10 @@ private fun loadNativeMessages(token: String, conversationId: String, limit:Int=
         "professional_messages?select=id,sender_id,body,read_at,created_at,delivered_at,reply_to_id,is_forwarded,unsent_at,client_message_id,edited_at,sera_private_message_reads(read_at),professional_message_reactions(member_id,emoji),professional_message_attachments(file_name,mime_type,storage_path,byte_size,duration_ms,position)&conversation_id=eq.$conversationId&order=created_at.desc,id.desc&limit=$limit"+(ids?.let{"&id=in.("+it.joinToString(",")+")"}?:""))
     if (raw == null) return null to error
     val parsed=parseNativeMessageRows(raw)
-    if(parsed.first!=null&&ids==null&&generation!=null)runCatching{cache?.write(owner,conversationId,raw,generation)}
+    if(parsed.first!=null&&generation!=null)runCatching{
+        if(ids==null)cache?.write(owner,conversationId,raw,generation)
+        else if(parsed.first!!.map{it.id}.toSet()==ids.toSet())cache?.writeDelta(owner,conversationId,raw,generation)
+    }
     return parsed
 }
 private fun parseNativeMessageRows(raw:String):Pair<List<NativeMessage>?,String>{
@@ -346,6 +349,7 @@ private fun SeraNativeInboxContent(token:String,userId:String,modifier:Modifier,
     controller.TextEffects()
     controller.Dialogs()
     controller.ConversationPolling()
+    controller.ThreadIdentityRefresh()
     controller.PrefetchRecentConversation()
     controller.MessagePolling()
     controller.ReadReceipts()
@@ -587,9 +591,9 @@ private class InboxController(
             val ids=(hint as? SeraMessageSyncHint.Rows)?.ids?.takeIf{thread.initialMessagesLoaded&&!thread.cachedHistory&&it.isNotEmpty()&&it.size<=64}
             val result=withContext(Dispatchers.IO){
                 if(ids!=null){
-                    val delta=loadNativeMessages(token,conversation.id,ids.size,ids.toList())
+                    val delta=loadNativeMessages(token,conversation.id,ids.size,ids.toList(),cache=cache,owner=userId)
                     val rows=delta.first
-                    if(rows!=null&&rows.map{it.id}.toSet()==ids){cache?.invalidateThread(userId,conversation.id);seraMergeMessageDelta(existing,rows,limit) to ""}
+                    if(rows!=null&&rows.map{it.id}.toSet()==ids){seraMergeMessageDelta(existing,rows,limit) to ""}
                     else loadNativeMessages(token,conversation.id,limit,cache=cache,owner=userId)
                 }else loadNativeMessages(token,conversation.id,limit,cache=cache,owner=userId)
             }
@@ -781,7 +785,7 @@ private class InboxController(
             thread.textQueue=thread.textQueue.map{if(it.id==id)it.copy(stage=TextSendStage.Saving)else it}
             persistText(c.id,p)
         }else if(p.stage==TextSendStage.Failed){
-            thread.textQueue=thread.textQueue.map{if(it.id==id)it.copy(stage=TextSendStage.Ready)else it}
+            thread.textQueue=thread.textQueue.map{if(it.id==id)it.copy(stage=TextSendStage.Ready,retryAttempt=0,retryable=true)else it}
         }
     }
     @Composable
@@ -794,22 +798,36 @@ private class InboxController(
             // If storage could not open, preserve the current draft and let the
             // next send surface a storage error rather than pretending it sent.
         }
-        LaunchedEffect(connectionAvailable){if(connectionAvailable)thread.textQueue=thread.textQueue.map{if(it.stage==TextSendStage.Failed)it.copy(stage=TextSendStage.Ready)else it}}
+        LaunchedEffect(connectionAvailable){if(connectionAvailable)thread.textQueue=thread.textQueue.map{if(it.stage==TextSendStage.Failed&&it.retryable)it.copy(stage=TextSendStage.Ready,retryAttempt=0)else it}}
         val next=thread.textQueue.firstOrNull{it.stage==TextSendStage.Saving||it.stage==TextSendStage.Ready}?.takeIf{it.stage==TextSendStage.Ready}
-        LaunchedEffect(token,selected?.id,next?.id,connectionAvailable){
+        LaunchedEffect(token,userId,selected?.id,next?.id,connectionAvailable,lifecycle){
             val c=selected?:return@LaunchedEffect
             val p=next?:return@LaunchedEffect
             if(!connectionAvailable)return@LaunchedEffect
-            val result=withContext(Dispatchers.IO){sendNativeMessageV2(token,userId,c.id,p.id,p.body,null,p.replyId)}
-            val id=result.first
-            if(id!=null){
-                // Server ID is authoritative; retain a compact acknowledged echo
-                // until realtime/polling provides the actual server row.
-                thread.textAcknowledged=(thread.textAcknowledged+p.acknowledged(id,userId)).takeLast(100)
-                withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){runCatching{outbox?.removeText(userId,c.id,p.id)}}
-                thread.textQueue=thread.textQueue.filterNot{it.id==p.id}
-                if(selected?.id==c.id){chime();reload()}
-            }else thread.textQueue=thread.textQueue.map{if(it.id==p.id)it.copy(stage=TextSendStage.Failed)else it}
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+                var attempt=0
+                while(selected?.id==c.id&&connectionAvailable){
+                    val result=withContext(Dispatchers.IO){sendSeraQueuedText(token,c.id,p)}
+                    val id=result.id
+                    if(id!=null){
+                        // Acknowledge immediately; notification dispatch is separate from the send response.
+                        thread.textAcknowledged=(thread.textAcknowledged+p.acknowledged(id,userId)).takeLast(100)
+                        withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){runCatching{outbox?.removeText(userId,c.id,p.id)}}
+                        thread.textQueue=thread.textQueue.filterNot{it.id==p.id}
+                        scope.launch(Dispatchers.IO){runCatching{SeraPush.dispatch(token,"message",id)}}
+                        if(selected?.id==c.id){chime();reload()}
+                        break
+                    }
+                    val retryable=seraTextRetryable(result.status)
+                    if(!retryable||attempt>=2){
+                        thread.textQueue=thread.textQueue.map{if(it.id==p.id)it.copy(stage=TextSendStage.Failed,retryable=retryable,retryAttempt=0)else it}
+                        break
+                    }
+                    attempt++
+                    thread.textQueue=thread.textQueue.map{if(it.id==p.id)it.copy(retryAttempt=attempt)else it}
+                    delay(seraTextRetryDelay(result.status,attempt-1))
+                }
+            }
         }
     }
 
@@ -861,6 +879,40 @@ private class InboxController(
         }
     }
 
+    /** Cached inbox rows intentionally omit expiring private photo URLs.
+     * Refresh the active participant independently of full inbox polling.
+     */
+    @Composable
+    fun ThreadIdentityRefresh(){
+        val link=LocalSeraLink.current
+        val activeCall=LocalSeraGlobalCall.current?.pinned==true
+        LaunchedEffect(token,userId,selected?.id,lifecycle,link.available,activeCall){
+            val conversation=selected?:return@LaunchedEffect
+            if(!link.available)return@LaunchedEffect
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+                while(true){
+                    val identity=withContext(Dispatchers.IO){
+                        val peer=resolveNativeMessagePeer(token,userId,conversation.id)?:return@withContext null
+                        val raw=inboxRequest(token,"rpc/member_cards","POST",JSONObject().put("ids",JSONArray().put(peer))).first?:return@withContext null
+                        val card=runCatching{JSONArray(raw).optJSONObject(0)}.getOrNull()?:return@withContext null
+                        if(card.optString("id")!=peer)return@withContext null
+                        val name=card.optString("full_name").takeUnless{it.isBlank()||it=="null"}
+                        val path=card.optString("avatar_path").takeIf{it.isNotBlank()&&it!="null"&&it.matches(Regex("[a-zA-Z0-9/_.-]+"))&&!it.contains("..")}
+                        val photo=path?.let{runCatching{signedPostImage(token,it,"sera-account-private")}.getOrNull()}
+                        Triple(peer,name,photo)
+                    }
+                    val current=selected
+                    if(identity!=null&&current?.id==conversation.id){
+                        val updated=current.copy(peerId=identity.first,peerName=identity.second?:current.peerName,photo=identity.third)
+                        if(updated!=current)selected=updated
+                        conversations=conversations.map{if(it.id==updated.id&&it.peerId==updated.peerId)it.copy(peerName=updated.peerName,photo=updated.photo)else it}
+                    }
+                    delay(seraSecondarySyncDelay(link,activeCall,120000L))
+                }
+            }
+        }
+    }
+
     @Composable
     fun PrefetchRecentConversation(){
         val link=LocalSeraLink.current
@@ -907,12 +959,24 @@ private class InboxController(
             if(thread.detailsOpen||thread.libraryMode!=null||global.historicalTarget!=null||thread.cachedHistory||!connectionAvailable)return@LaunchedEffect
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
                 val seen=mutableSetOf<String>()
-                snapshotFlow{val layout=messageListState.layoutInfo;layout.visibleItemsInfo.filter{isReceiptVisible(it.offset,it.size,layout.viewportStartOffset,layout.viewportEndOffset)}.map{it.key.toString()}.toSet() to messages}
-                    .collectLatest{(visible,latest)->
-                        delay(600)
-                        val ids=latest.filter{(it.id in visible||messageTimelineKey(it) in visible)&&isUnreadIncoming(it,userId)&&it.id !in seen}.map{it.id}.take(100)
-                        if(ids.isNotEmpty()){val r=withContext(Dispatchers.IO){chatRpc(token,"sera_message_receipt",JSONObject().put("p_conversation",c.id).put("p_ids",JSONArray(ids)).put("p_read",true))};if(r.first!=null){seen.addAll(ids);SeraUnreadRefresh.changed()}}
+                // Unrelated edits, reactions and delivery updates must not reset the dwell timer.
+                snapshotFlow{
+                    val layout=messageListState.layoutInfo
+                    val visible=layout.visibleItemsInfo.filter{isReceiptVisible(it.offset,it.size,layout.viewportStartOffset,layout.viewportEndOffset)}.map{it.key.toString()}.toSet()
+                    messages.filter{(it.id in visible||messageTimelineKey(it) in visible)&&isUnreadIncoming(it,userId)}.map{it.id}.take(100).toSet()
+                }.collectLatest{visibleUnread->
+                    delay(600)
+                    val ids=visibleUnread.filterNot{it in seen}
+                    if(ids.isNotEmpty()){
+                        val payload=JSONObject().put("p_conversation",c.id).put("p_ids",JSONArray(ids)).put("p_read",true)
+                        for(attempt in 0..2){
+                            val r=withContext(Dispatchers.IO){SeraHttp.rest(token,"rpc/sera_message_receipt","POST",payload)}
+                            if(r.status in 200..299){seen.addAll(ids);SeraUnreadRefresh.changed();break}
+                            if(!seraTextRetryable(r.status)||attempt==2)break
+                            delay(seraTextRetryDelay(r.status,attempt))
+                        }
                     }
+                }
             }
         }
     }

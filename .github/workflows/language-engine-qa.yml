@@ -1,7 +1,7 @@
 name: Language Engine QA
 on:
   push:
-    branches: [feature/sera-language-engine-1, feature/sera-premium-inputs]
+    branches: [feature/sera-language-engine-1, feature/sera-premium-inputs, feature/sera-messaging-intelligence-165]
   pull_request:
     branches: [release/sera-stable-integration]
     paths:
