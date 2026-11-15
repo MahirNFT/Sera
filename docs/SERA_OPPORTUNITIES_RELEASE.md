@@ -1,0 +1,7 @@
+# Sera Opportunities — standalone release foundation
+Base: 1.0.168 candidate ce972a8. Do not merge or publish ahead of verified Continuity and Camera Studio. Version not assigned.
+Approved visual: Jobs / Marketplace in the existing Jobs destination; no header, dock, branding, feed, inbox or calling changes.
+This increment adds a native segmented entry, keeps the existing real Jobs list/composer/employer messaging, and creates an authenticated marketplace catalog with category/search/detail, honest unavailable/empty states and localized new strings.
+The SQL under docs is a staging-only schema proposal. No database changes applied. The catalog cannot show real listings until its authorized backend is deployed. No mock listings in production.
+Next: isolated staging SQL validation and role tests; seller submissions and ownership, moderation/reporting, listing photos/storage, saved listings, seller conversation routing, pagination and caching, native job detail salary/pay period, daily/gig/remote work types with corresponding server validation, application pipeline and employer tools, complete 3-language coverage and visual QA against approved mockup. Existing job composer currently supports only four work types; do not advertise broader posting until backend and native constraints are upgraded.
+Before release: stable-baseline integration, native build, visual/localization checks, cross-account RLS tests, device tests and signed APK upgrade. Do not change release-version.properties on this branch yet.
