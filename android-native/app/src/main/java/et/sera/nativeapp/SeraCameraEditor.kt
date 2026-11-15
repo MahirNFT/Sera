@@ -53,6 +53,28 @@ internal fun seraCameraText(file:NativeChatSelection,text:String,top:Boolean):Na
         result
     }
 }
+/** Conservative high-contrast paper bounds. Suggestions require a bright interior
+ * and darker surrounding edges; uncertain photos retain the manual four-corner tool. */
+internal fun seraCameraSuggestEdges(file:NativeChatSelection):FloatArray?{
+    val original=BitmapFactory.decodeByteArray(file.bytes,0,file.bytes.size,BitmapFactory.Options().apply{inSampleSize=4})?:return null
+    val scaled=Bitmap.createScaledBitmap(original,96,96,true)
+    try{
+        val pixels=IntArray(96*96);scaled.getPixels(pixels,0,96,0,0,96,96)
+        fun luma(p:Int)=((p shr 16 and 255)*30+(p shr 8 and 255)*59+(p and 255)*11)/100
+        val gray=pixels.map(::luma);val bright=gray.count{it>=195}
+        if(bright<96*96*.18||bright>96*96*.88)return null
+        val rows=(0 until 96).filter{y->(0 until 96).count{x->gray[y*96+x]>=195}>=38}
+        val cols=(0 until 96).filter{x->(0 until 96).count{y->gray[y*96+x]>=195}>=38}
+        if(rows.size<35||cols.size<35)return null
+        val t=rows.first();val b=rows.last();val l=cols.first();val r=cols.last()
+        if(t<2||l<2||b>93||r>93||b-t<35||r-l<35)return null
+        val inner=(t..b).sumOf{y->(l..r).count{x->gray[y*96+x]>=195}}
+        if(inner.toFloat()/((b-t+1)*(r-l+1))<.65f)return null
+        val outer=(0 until 96).sumOf{y->(0 until 96).count{x->(x<l||x>r||y<t||y>b)&&gray[y*96+x]>=195}}
+        if(outer.toFloat()/(96*96-(b-t+1)*(r-l+1))>.25f)return null
+        return floatArrayOf(l/96f,t/96f,(r+1)/96f,t/96f,(r+1)/96f,(b+1)/96f,l/96f,(b+1)/96f)
+    }finally{if(scaled!==original)scaled.recycle();original.recycle()}
+}
 internal fun seraCameraDeskew(file:NativeChatSelection,corners:FloatArray):NativeChatSelection{
     require(corners.size==8&&corners.all{it in 0f..1f})
     // Ordered clockwise: TL, TR, BR, BL. Reject collapsed or self-intersecting quads.

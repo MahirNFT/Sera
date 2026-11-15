@@ -118,4 +118,20 @@ class SeraCameraTest{
         }finally{file.delete();bitmap.recycle()}
     }
 
+    @Test fun edgeSuggestionRequiresHighContrastPaper(){
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val file=File.createTempFile("paper",".jpg",context.cacheDir)
+        val bitmap=Bitmap.createBitmap(480,480,Bitmap.Config.ARGB_8888)
+        try{
+            bitmap.eraseColor(android.graphics.Color.DKGRAY)
+            android.graphics.Canvas(bitmap).drawRect(80f,70f,400f,410f,android.graphics.Paint().apply{color=android.graphics.Color.WHITE})
+            file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.JPEG,95,it)}
+            val page=seraCameraPhoto(file)
+            val corners=seraCameraSuggestEdges(page)
+            assertNotNull(corners);assertTrue(corners!![0] in .10f.. .25f);assertTrue(corners[4] in .75f.. .95f)
+            bitmap.eraseColor(android.graphics.Color.WHITE);file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.JPEG,95,it)}
+            assertNull(seraCameraSuggestEdges(seraCameraPhoto(file)))
+        }finally{file.delete();bitmap.recycle()}
+    }
+
 }

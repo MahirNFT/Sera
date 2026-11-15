@@ -2,6 +2,7 @@ package et.sera.nativeapp
 
 /** Camera vocabulary follows the app-owned three-language configuration without restarting capture. */
 private val cameraLabels=mapOf(
+    "Suggest edges" to ("ጠርዞችን ጠቁም" to "Qarqara tilmaami"),
     "Close camera" to ("ካሜራ ዝጋ" to "Kaameraa cufi"),
     "PHOTO" to ("ፎቶ" to "SUURAA"),
     "VIDEO" to ("ቪዲዮ" to "VIIDIYOO"),

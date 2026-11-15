@@ -22,11 +22,14 @@ import kotlinx.coroutines.withContext
     val language=androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
     fun tr(s:String)=seraCameraLabel(language,s)
     var bitmap by remember(file){mutableStateOf<android.graphics.Bitmap?>(null)}
+    var suggested by remember(file){mutableStateOf<FloatArray?>(null)}
     var points by remember(file){mutableStateOf(listOf(Offset(.06f,.06f),Offset(.94f,.06f),Offset(.94f,.94f),Offset(.06f,.94f)))}
     LaunchedEffect(file){bitmap=withContext(Dispatchers.Default){BitmapFactory.decodeByteArray(file.bytes,0,file.bytes.size,BitmapFactory.Options().apply{inSampleSize=2})}}
+    LaunchedEffect(file){suggested=withContext(Dispatchers.Default){runCatching{seraCameraSuggestEdges(file)}.getOrNull()}}
     DisposableEffect(file){onDispose{bitmap?.recycle()}}
     AlertDialog(onDismissRequest=onDismiss,title={Text(tr("Correct document edges"))},text={
         Column{Text(tr("Drag the four teal corners to match the page."))
+            if(suggested!=null)TextButton(onClick={suggested?.let{v->points=(0..3).map{i->Offset(v[2*i],v[2*i+1])}}}){Text(tr("Suggest edges"))}
             val image=bitmap
             if(image!=null)Box(Modifier.fillMaxWidth().aspectRatio(image.width.toFloat()/image.height).heightIn(max=360.dp)){
                 Image(image.asImageBitmap(),tr("Document"),Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
