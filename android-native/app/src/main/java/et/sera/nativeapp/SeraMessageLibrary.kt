@@ -60,7 +60,7 @@ private fun libraryPage(token:String,thread:String?,mode:String,query:String="",
   if(!loadPins)return@produceState
   while(true){val result=withContext(Dispatchers.IO){libraryPage(token,thread,"pin")};if(result.first!=null)value=result.first.orEmpty();delay(30000)}
  }
- Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
   pins.firstOrNull()?.let{entry->
    Surface(color=palette.quote,border=BorderStroke(.5.dp,palette.border),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().clickable{onOpen("pin")}){
     Row(Modifier.padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -69,10 +69,6 @@ private fun libraryPage(token:String,thread:String?,mode:String,query:String="",
      Icon(Icons.Outlined.ChevronRight,"View pinned messages",tint=accent)
     }
    }
-  }
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
-   TextButton(onClick=onScheduled){Text("Scheduled")}
-   TextButton(onClick={onOpen("star")}){Icon(Icons.Outlined.StarBorder,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("Starred")}
   }
  }
 }
