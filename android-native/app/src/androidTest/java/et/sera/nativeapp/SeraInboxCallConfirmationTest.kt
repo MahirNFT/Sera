@@ -22,6 +22,8 @@ class SeraInboxCallConfirmationTest {
     }
    }
   }
+  compose.onNodeWithTag("sera_inbox_call_conversation").assertDoesNotExist()
+  compose.onNodeWithTag("sera_inbox_row_conversation").performTouchInput { longClick() }
   compose.onNodeWithTag("sera_inbox_call_conversation").performClick()
   compose.onNodeWithTag("sera_inbox_call_no").assertExists()
   compose.runOnIdle{assertNull(host.target);assertFalse(host.pinned);assertEquals(0,opened)}
