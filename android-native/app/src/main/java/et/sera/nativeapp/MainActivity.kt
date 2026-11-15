@@ -382,6 +382,10 @@ internal fun SeraApp(
     var authenticatedUserId by remember { mutableStateOf("") }
     var inboxThreadOpen by remember(authenticatedUserId) { mutableStateOf(false) }
     val globalVoice=remember(authenticatedUserId){SeraGlobalCallState()}
+    val inboxContinuity=remember(authenticatedUserId,context.applicationContext){
+        authenticatedUserId.takeIf{it.isNotBlank()}?.let{SeraInboxContinuity(context.applicationContext,it)}
+    }
+    val profileContinuity=remember(authenticatedUserId){authenticatedUserId.takeIf{it.isNotBlank()}?.let{SeraProfileContinuity()}}
     val pageStateHolder=key(authenticatedUserId){androidx.compose.runtime.saveable.rememberSaveableStateHolder()}
     // The authenticated session belongs to the Activity ViewModel, not a transient composition.
     val feedSession=remember(feedOwner,accessToken,authenticatedUserId){accessToken?.takeIf{authenticatedUserId.isNotBlank()}?.let{feedOwner.acquire(it,context.applicationContext,authenticatedUserId)}}
@@ -470,8 +474,8 @@ internal fun SeraApp(
         }else{openCompanyInbox=kind=="company_message";navigateTo(if(kind=="message"||kind=="company_message")"Inbox" else "Notifications")}
         onPushConsumed()
     }
-    var identity by remember { mutableStateOf("") }
-    var profileAvatarUrl by remember { mutableStateOf<String?>(null) }
+    var identity by remember(authenticatedUserId) { mutableStateOf("") }
+    var profileAvatarUrl by remember(authenticatedUserId) { mutableStateOf<String?>(null) }
     var profileHeadline by remember(authenticatedUserId){mutableStateOf("")}
     var profileVerified by remember(authenticatedUserId){mutableStateOf(false)}
     var editProfileRequested by remember(authenticatedUserId){mutableStateOf(false)}
@@ -505,7 +509,7 @@ internal fun SeraApp(
     LaunchedEffect(accessToken, tab, refresh) {
         val token = accessToken ?: return@LaunchedEffect
         if (tab != "Profile") return@LaunchedEffect
-        dataLoading = true
+        dataLoading = identity.isBlank()
         dataError = ""
         val result = withContext(Dispatchers.IO) { loadSeraIdentity(token) }
         if (result.first != null) identity = result.first!! else dataError = result.second
@@ -638,7 +642,7 @@ internal fun SeraApp(
                             }
                         }
                     }
-                    CompositionLocalProvider(LocalSeraGlobalCall provides globalVoice,LocalSeraLink provides networkLink,LocalSeraAdaptive provides adaptive){
+                    CompositionLocalProvider(LocalSeraGlobalCall provides globalVoice,LocalSeraLink provides networkLink,LocalSeraAdaptive provides adaptive,LocalSeraInboxContinuity provides inboxContinuity,LocalSeraProfileContinuity provides profileContinuity){
                     Column(Modifier.fillMaxSize()){
                     if(BuildConfig.LIVE_CALLING_INCLUDED&&authenticatedUserId.isNotBlank())SeraGlobalVoiceHost(globalVoice,accessToken ?: "",authenticatedUserId)
                     Box(Modifier.weight(1f).fillMaxWidth()){
@@ -783,7 +787,7 @@ internal fun SeraApp(
                         }
                         // Keep the source destination composed in the same slot: its
                         // feed position, filters and content survive the inbox overlay.
-                        if(standaloneThread) key(authenticatedUserId,callThread) {
+                        if(standaloneThread) key(authenticatedUserId) {
                             SeraNativeInbox(
                                 accessToken ?: "", authenticatedUserId, Modifier.fillMaxSize(),
                                 openCompanyInbox, {openCompanyInbox=false},

@@ -316,19 +316,51 @@ internal fun SeraMessagingWrapper(modifier:Modifier,palette:SeraChatPalette,over
 }
 @Composable
 private fun SeraNativeInboxContent(token:String,userId:String,modifier:Modifier,openCompany:Boolean,onCompanyConsumed:()->Unit,initialThread:String?,initialPeer:String,initialName:String,onThreadExit:(()->Unit)?,onThreadVisibility:(Boolean)->Unit,onInboxExit:(()->Unit)?){
+    val context=LocalContext.current
+    val owner=LocalSeraInboxContinuity.current?:remember(context.applicationContext,userId){SeraInboxContinuity(context.applicationContext,userId)}
+    owner.Content(token,modifier,openCompany,onCompanyConsumed,initialThread,initialPeer,initialName,onThreadExit,onThreadVisibility,onInboxExit)
+}
+
+internal val LocalSeraInboxContinuity=staticCompositionLocalOf<SeraInboxContinuity?>{null}
+
+/** One active conversation per account. No Activity, coroutine scope, playback or
+ * network subscription is retained here. Leaving the overlay cancels its effects. */
+internal class SeraInboxContinuity(context:Context,private val userId:String){
+    private val savedDrafts=runCatching{SeraInboxDrafts(context.applicationContext)}.getOrNull()
+    private val global=InboxGlobalState(context.applicationContext)
+    private val selection=InboxSelectionState(null,"","",savedDrafts,userId)
+    private val retainedThread=SeraContinuitySlot { InboxThreadState() }
+    private val retainedList=SeraContinuitySlot { androidx.compose.foundation.lazy.LazyListState() }
+    private fun selectRoute(id:String,peer:String,name:String){
+        if(!seraContinuityRouteChanges(selection.selected?.id,id))return
+        selection.selected=global.conversations.firstOrNull{it.id==id}?:NativeConversation(id,peer,name)
+        selection.draft=savedDrafts?.read(userId,id).orEmpty()
+        global.messages=emptyList();global.error="";global.peerTyping=false;global.typingPulse=0
+        global.lastMessageId=null;global.lastVisibleConversation=null
+    }
+    @Composable
+    fun Content(token:String,modifier:Modifier,openCompany:Boolean,onCompanyConsumed:()->Unit,initialThread:String?,initialPeer:String,initialName:String,onThreadExit:(()->Unit)?,onThreadVisibility:(Boolean)->Unit,onInboxExit:(()->Unit)?){
     var companyInbox by remember { mutableStateOf(false) }
     LaunchedEffect(openCompany){if(openCompany){companyInbox=true;onCompanyConsumed()}}
     if(companyInbox){Box(modifier.fillMaxSize()){SeraCompanyInbox(token,userId,onBack={companyInbox=false})};return}
     val context = LocalContext.current
-    // Fail safely if encrypted storage is temporarily unavailable; never
-    // downgrade private message drafts to unencrypted preferences.
-    val savedDrafts = remember(context) { runCatching { SeraInboxDrafts(context) }.getOrNull() }
-    val global = remember { InboxGlobalState(context) }
-    val selection = remember(initialThread) { InboxSelectionState(initialThread, initialPeer, initialName, savedDrafts, userId) }
-    val thread = remember(selection.selected?.id) { InboxThreadState() }
+    // An incoming call/message route to the already-open thread must not recreate it.
+    LaunchedEffect(initialThread,initialPeer){if(initialThread!=null)selectRoute(initialThread,initialPeer,initialName)}
+    if(initialThread!=null&&seraContinuityRouteChanges(selection.selected?.id,initialThread)){
+        Box(modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+        return
+    }
+    val selectedId=selection.selected?.id
+    val thread=retainedThread.get(selectedId)
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val messageListState = key(selection.selected?.id) { rememberLazyListState() }
+    val messageListState=retainedList.get(selectedId)
     val scope = rememberCoroutineScope()
+    DisposableEffect(thread){
+        onDispose {
+            thread.manualSyncJob?.cancel();thread.manualSyncJob=null
+            thread.manualSyncRequested=false;thread.recordingVoice=false
+        }
+    }
     val playback = remember(context, selection.selected?.id) { SeraChatPlayback(context.applicationContext) }
     val outbox=remember(context){runCatching{NativeChatOutbox(context)}.getOrNull()}
     LaunchedEffect(selection.selected?.id) { onThreadVisibility(selection.selected != null) }
@@ -355,6 +387,7 @@ private fun SeraNativeInboxContent(token:String,userId:String,modifier:Modifier,
     controller.ReadReceipts()
     controller.TypingEffects()
     controller.Render(modifier, onInboxExit, onCompany = { companyInbox = true })
+    }
 }
 
 // Keep snapshot state in independently remembered holders and split the effects
@@ -431,6 +464,8 @@ private class InboxThreadState {
     var highlightedId by mutableStateOf<String?>(null)
     val reactionBusy=mutableSetOf<String>()
     var suppressImeAnchor by mutableStateOf(false)
+    var avatarPath:String?=null
+    var avatarSignedAt=0L
 }
 
 private class InboxController(
@@ -560,6 +595,12 @@ private class InboxController(
         get() = thread.attachmentStudio
         set(value) { thread.attachmentStudio = value }
 
+    fun exitThread(){
+        selected=null;messages=emptyList();error="";global.lastMessageId=null
+        global.lastVisibleConversation=null;peerTyping=false;typingPulse=0
+        onThreadExit?.invoke()
+    }
+
     fun chime(){if(sound)runCatching{val tone=ToneGenerator(AudioManager.STREAM_NOTIFICATION,35);tone.startTone(ToneGenerator.TONE_PROP_BEEP,120);android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({tone.release()},180)}}
     fun loadEarlier(){
         if(historyLimit>=1000||!connectionAvailable)return
@@ -632,7 +673,18 @@ private class InboxController(
     fun PresenceAndScroll() {
         val link=LocalSeraLink.current
         val activeCall=LocalSeraGlobalCall.current?.pinned==true
-        LaunchedEffect(token,selected?.id,lifecycle,link,activeCall,thread.initialMessagesLoaded) { peerActivity=null; val peer=selected?.peerId?:return@LaunchedEffect; if(!link.available||!thread.initialMessagesLoaded)return@LaunchedEffect; lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){while(true){peerActivity=withContext(Dispatchers.IO){peerPresence(token,peer)};delay(seraSecondarySyncDelay(link,activeCall,30000L))}} }
+        val latestLink by rememberUpdatedState(link)
+        val latestCall by rememberUpdatedState(activeCall)
+        LaunchedEffect(token,selected?.id,selected?.peerId,lifecycle,link.available,thread.initialMessagesLoaded) {
+            val peer=selected?.peerId?.takeIf{it.isNotBlank()}?:return@LaunchedEffect
+            if(!link.available||!thread.initialMessagesLoaded)return@LaunchedEffect
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+                while(true){
+                    peerActivity=withContext(Dispatchers.IO){peerPresence(token,peer)}
+                    delay(seraSecondarySyncDelay(latestLink,latestCall,30000L))
+                }
+            }
+        }
         val ime = WindowInsets.ime
         val density = LocalDensity.current
         LaunchedEffect(selected?.id,thread.initialMessagesLoaded){
@@ -735,7 +787,17 @@ private class InboxController(
 
     @Composable
     fun ConnectionAndPlayback() {
-        LaunchedEffect(selected?.id,userId){val c=selected?:return@LaunchedEffect;queued=withContext(Dispatchers.IO){runCatching{outbox?.load(userId,c.id)}.getOrNull()};if(queued!=null){draft="";attachment=null;album=emptyList();reply=null}}
+        LaunchedEffect(selected?.id,userId){
+            val c=selected?:return@LaunchedEffect
+            val result=withContext(Dispatchers.IO){runCatching{check(outbox!=null);outbox.load(userId,c.id)}}
+            if(selected?.id!=c.id)return@LaunchedEffect
+            if(result.isSuccess){
+                val restored=result.getOrNull()
+                queued=restored
+                // Draft ownership is not inferable from matching text. Never erase
+                // composer state during recovery; the original send clears its own draft.
+            }
+        }
         val link=LocalSeraLink.current
         SideEffect{connectionAvailable=link.available}
         LaunchedEffect(playback,playback.playing){while(playback.playing){playback.tick();delay(250)}}
@@ -792,7 +854,11 @@ private class InboxController(
         LaunchedEffect(token,userId,selected?.id){
             val c=selected?:return@LaunchedEffect
             val loaded=withContext(Dispatchers.IO){runCatching{check(outbox!=null);outbox.loadTexts(userId,c.id)}}
-            thread.textQueue=loaded.getOrDefault(emptyList())
+            if(loaded.isSuccess){
+                val persisted=loaded.getOrThrow()
+                val pending=thread.textQueue.filter{it.stage==TextSendStage.Saving||it.stage==TextSendStage.StorageFailed}
+                thread.textQueue=(persisted+pending).distinctBy{it.id}
+            }
             thread.textLoaded=true
             // If storage could not open, preserve the current draft and let the
             // next send surface a storage error rather than pretending it sent.
@@ -841,7 +907,7 @@ private class InboxController(
         mediaViewer?.let{file->SeraPrivateImageViewer(token,file,onDismiss={mediaViewer=null})}
         // The system keyboard owns Back while visible; do not close the thread.
         val imeVisible=WindowInsets.ime.getBottom(LocalDensity.current)>0
-        BackHandler(selected != null && !imeVisible) { if(menu!=null)menu=null else if(thread.selectedMessages.isNotEmpty())thread.selectedMessages=emptySet() else if(thread.detailsOpen)thread.detailsOpen=false else if(onThreadExit!=null)onThreadExit() else {selected = null; messages = emptyList(); error = ""} }
+        BackHandler(selected != null && !imeVisible) { if(menu!=null)menu=null else if(thread.selectedMessages.isNotEmpty())thread.selectedMessages=emptySet() else if(thread.detailsOpen)thread.detailsOpen=false else exitThread() }
     }
 
     @Composable
@@ -877,11 +943,17 @@ private class InboxController(
     fun ThreadIdentityRefresh(){
         val link=LocalSeraLink.current
         val activeCall=LocalSeraGlobalCall.current?.pinned==true
-        LaunchedEffect(token,userId,selected?.id,lifecycle,link.available,activeCall){
+        val latestLink by rememberUpdatedState(link)
+        val latestCall by rememberUpdatedState(activeCall)
+        LaunchedEffect(token,userId,selected?.id,lifecycle,link.available){
             val conversation=selected?:return@LaunchedEffect
             if(!link.available)return@LaunchedEffect
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
                 while(true){
+                    val prior=selected
+                    val priorPath=thread.avatarPath
+                    val priorSignedAt=thread.avatarSignedAt
+                    val now=android.os.SystemClock.elapsedRealtime()
                     val identity=withContext(Dispatchers.IO){
                         val peer=resolveNativeMessagePeer(token,userId,conversation.id)?:return@withContext null
                         val raw=inboxRequest(token,"rpc/member_cards","POST",JSONObject().put("ids",JSONArray().put(peer))).first?:return@withContext null
@@ -889,16 +961,18 @@ private class InboxController(
                         if(card.optString("id")!=peer)return@withContext null
                         val name=card.optString("full_name").takeUnless{it.isBlank()||it=="null"}
                         val path=card.optString("avatar_path").takeIf{it.isNotBlank()&&it!="null"&&it.matches(Regex("[a-zA-Z0-9/_.-]+"))&&!it.contains("..")}
-                        val photo=path?.let{runCatching{signedPostImage(token,it,"sera-account-private")}.getOrNull()}
-                        Triple(peer,name,photo)
+                        val reuse=path!=null&&peer==prior?.peerId&&path==priorPath&&!prior?.photo.isNullOrBlank()&&seraContinuityAvatarFresh(now,priorSignedAt)
+                        val photo=if(reuse)prior?.photo else path?.let{runCatching{signedPostImage(token,it,"sera-account-private")}.getOrNull()}
+                        SeraContinuityIdentity(peer,name,path,photo,if(reuse)priorSignedAt else if(photo!=null)now else 0L)
                     }
                     val current=selected
                     if(identity!=null&&current?.id==conversation.id){
-                        val updated=current.copy(peerId=identity.first,peerName=identity.second?:current.peerName,photo=identity.third)
+                        val updated=current.copy(peerId=identity.peer,peerName=identity.name?:current.peerName.takeIf{current.peerId==identity.peer}?:"Sera member",photo=identity.photo)
+                        thread.avatarPath=identity.path;thread.avatarSignedAt=identity.signedAt
                         if(updated!=current)selected=updated
                         conversations=conversations.map{if(it.id==updated.id&&it.peerId==updated.peerId)it.copy(peerName=updated.peerName,photo=updated.photo)else it}
                     }
-                    delay(seraSecondarySyncDelay(link,activeCall,120000L))
+                    delay(seraSecondarySyncDelay(latestLink,latestCall,120000L))
                 }
             }
         }
@@ -976,14 +1050,16 @@ private class InboxController(
     fun TypingEffects() {
         val link=LocalSeraLink.current
         val activeCall=LocalSeraGlobalCall.current?.pinned==true
-        LaunchedEffect(token, selected?.id, lifecycle,link,activeCall,thread.initialMessagesLoaded) {
+        val latestLink by rememberUpdatedState(link)
+        val latestCall by rememberUpdatedState(activeCall)
+        LaunchedEffect(token, selected?.id, lifecycle,link.available,thread.initialMessagesLoaded) {
             if(!link.available||!thread.initialMessagesLoaded){peerTyping=false;return@LaunchedEffect}
             val conversation = selected ?: return@LaunchedEffect
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 while (true) {
                     val result = withContext(Dispatchers.IO) { inboxRequest(token, "professional_typing_status?select=member_id&conversation_id=eq.${conversation.id}&member_id=neq.$userId&limit=1") }
                     peerTyping = runCatching { JSONArray(result.first ?: "[]").length() > 0 }.getOrDefault(false)
-                    delay(seraSecondarySyncDelay(link,activeCall,2500L))
+                    delay(seraSecondarySyncDelay(latestLink,latestCall,2500L))
                 }
             }
         }
@@ -1039,7 +1115,7 @@ private class InboxController(
                         onBack={thread.detailsOpen=false},onLoadEarlier={loadEarlier()},onChanged={refresh++},onImage={mediaViewer=it},onSearch={thread.detailsOpen=false;thread.libraryMode="search"},onJumpToMessage={id->thread.suppressImeAnchor=true;thread.jumpMessageId=id;messageSearch="";showSearch=false;thread.detailsOpen=false})
                 }else{
                 SeraThreadHeader(conversation,conversations.firstOrNull{it.id==conversation.id}?.photo,token,userId,peerTyping,peerActivity,sound,inboxInk,inboxSoft,muted,accent,inboxTeal,
-                    onBack={if(onThreadExit!=null)onThreadExit() else {selected=null;messages=emptyList();error=""}},onSearch={thread.libraryMode="search"},
+                    onBack={exitThread()},onSearch={thread.libraryMode="search"},
                     onSound={sound=!sound;context.getSharedPreferences("sera_chat_settings",0).edit().putBoolean("sound",sound).apply()},
                     onAudioStart={playback.pause()},onHistory={callEvents=it},onDetails={thread.detailsOpen=true},onSafety={thread.safetyDialog=true},onStarred={thread.libraryMode="star"},onScheduled={thread.scheduledOpen=true},onPinned={thread.libraryMode="pin"})
                 if(thread.safetyDialog)SeraConversationSafetyDialog(conversation.peerName,onDismiss={thread.safetyDialog=false},onBlock={scope.launch{val result=withContext(Dispatchers.IO){inboxRequest(token,"professional_blocks","POST",JSONObject().put("blocker_id",userId).put("blocked_id",conversation.peerId))};if(result.first!=null){withContext(Dispatchers.IO){runCatching{SeraMessageHistoryCache(context.applicationContext).clear(userId)}};thread.safetyDialog=false;messages=emptyList();conversations=conversations.filterNot{it.peerId==conversation.peerId};selected=null;refresh++;onThreadExit?.invoke()}else error=result.second}},onReport={reason,details->scope.launch{val result=withContext(Dispatchers.IO){inboxRequest(token,"professional_reports","POST",JSONObject().put("reporter_id",userId).put("reported_id",conversation.peerId).put("reason",reason).put("details",details))};if(result.first!=null){thread.safetyDialog=false;android.widget.Toast.makeText(context,"Report submitted",android.widget.Toast.LENGTH_SHORT).show()}else error=result.second}})
