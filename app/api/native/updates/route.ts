@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { firstPartyAndroidUpdate, readAndroidManifest } from "@/lib/native-release-distribution";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const REPO="Mahiruni/Sera";
-const headers={"Cache-Control":"no-store","Vary":"X-Sera-ABI","X-Content-Type-Options":"nosniff"};
+const headers={"Cache-Control":"no-store","Vary":"X-Sera-ABI, X-Sera-Distribution","X-Content-Type-Options":"nosniff"};
 const unavailable=()=>NextResponse.json({available:false},{headers});
 const abis=new Set(["arm64-v8a","armeabi-v7a","x86","x86_64"]);
 
@@ -28,6 +29,10 @@ function parseRelease(r:Release){
 
 /** One stable channel: legacy clients receive universal; capable clients request a matching ABI. */
 export async function GET(request:Request){
+  if (request.headers.get("x-sera-distribution") === "first-party-v1") {
+    const manifest = await readAndroidManifest();
+    return manifest ? NextResponse.json(firstPartyAndroidUpdate(manifest, request.headers.get("x-sera-abi") || ""), {headers}) : unavailable();
+  }
   try{
     const res=await fetch("https://api.github.com/repos/"+REPO+"/releases?per_page=50",{headers:{Accept:"application/vnd.github+json","User-Agent":"SERA-Android-Update"},cache:"no-store",signal:AbortSignal.timeout(7000)});
     if(!res.ok)return unavailable();
