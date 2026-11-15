@@ -61,6 +61,8 @@ internal fun seraPermissionSteps(sdk:Int):List<SeraPermissionStep> = buildList {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal=24.dp,vertical=16.dp).testTag("sera_permission_setup"),
         horizontalAlignment=Alignment.CenterHorizontally){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+            SeraOfficialLogo(size=64.dp)
+            Spacer(Modifier.height(8.dp))
             Text("Sera",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=colors.primary)
             IconButton(onClick=onLanguage,enabled=!pending){Icon(Icons.Outlined.Language,contentDescription=stringResource(R.string.language))}
         }

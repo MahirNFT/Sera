@@ -70,6 +70,8 @@ private fun GuestBrand(onLanguage: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
+            SeraOfficialLogo(size=32.dp)
+            Spacer(Modifier.width(6.dp))
             Text("Sera", fontWeight = FontWeight.ExtraBold, fontSize = 25.sp, letterSpacing = (-0.7).sp, color = entryTeal)
 
         }

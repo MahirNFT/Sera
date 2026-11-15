@@ -563,6 +563,8 @@ internal fun SeraApp(
                 }
             } else if (oauthProcessing) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+                    SeraOfficialLogo(size=72.dp)
+                    Spacer(Modifier.height(12.dp))
                     Text("Sera",style=MaterialTheme.typography.headlineLarge,color=teal,fontWeight=FontWeight.Bold)
                     Spacer(Modifier.height(24.dp));CircularProgressIndicator(color=teal);Spacer(Modifier.height(16.dp));Text(stringResource(R.string.connecting_securely),style=MaterialTheme.typography.titleMedium);Text(stringResource(R.string.preparing_workspace),style=MaterialTheme.typography.bodySmall)
                 }
