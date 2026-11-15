@@ -1,0 +1,58 @@
+name: Sera Android release distribution
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: Existing signed GitHub Android release (e.g. 1.0.169)
+        required: true
+        type: string
+concurrency:
+  group: sera-native-public-release
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  distribute:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/sera-stable-integration'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate immutable signed GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="android-v$RELEASE_VERSION"
+          gh release view "$tag" --json isDraft,isPrerelease,body,tagName > release.json
+          jq -e '.isDraft==false and .isPrerelease==false' release.json
+          mkdir -p release-output
+          gh release download "$tag" --pattern "SERA-$RELEASE_VERSION*.apk*" --dir release-output
+          code="$(jq -r '.body' release.json | sed -n 's/^.*Android versionCode: \([0-9]*\)\..*$/\1/p' | head -n1)"
+          [[ "$code" =~ ^[0-9]+$ ]]
+          echo "RELEASE_CODE=$code" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION=$RELEASE_VERSION" >> "$GITHUB_ENV"
+          jq -r '.body' release.json > release-notes.txt
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0"
+          signer="$sdk/build-tools/35.0.0/apksigner"
+          aapt="$sdk/build-tools/35.0.0/aapt"
+          mkdir -p previous
+          gh release download android-v1.0.168 --pattern 'SERA-1.0.168.apk' --dir previous
+          cert="$("$signer" verify --print-certs previous/SERA-1.0.168.apk | grep 'certificate SHA-256 digest:' | sort)"
+          [[ -n "$cert" ]]
+          for apk in release-output/*.apk; do
+            [[ "$("$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' | sort)" == "$cert" ]]
+            "$aapt" dump badging "$apk" | grep -m1 "^package: name='et.sera.nativeapp' versionCode='$code' versionName='$RELEASE_VERSION'"
+          done
+      - name: Upload signed assets and verify public update
+        run: |
+          set -euo pipefail
+          export SERA_RELEASE_NOTES="$(cat release-notes.txt)"
+          node scripts/publish-native-distribution.mjs "$RELEASE_VERSION" "$RELEASE_CODE" release-output
