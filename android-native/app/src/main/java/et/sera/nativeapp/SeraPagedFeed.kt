@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -144,7 +145,10 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                 top = 73.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(if(savedOnly)10.dp else 0.dp)
         ) {
-            item(key="feed-mode") { if(savedOnly)Text(stringResource(R.string.saved_posts),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=12.dp)) else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=!personalized,onClick={personalized=false;onPersonalized(false)},label={Text(stringResource(R.string.latest))},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=MaterialTheme.colorScheme.primaryContainer,selectedLabelColor=MaterialTheme.colorScheme.onPrimaryContainer));FilterChip(selected=personalized,onClick={personalized=true;onPersonalized(true)},label={Text(stringResource(R.string.for_you))},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=MaterialTheme.colorScheme.primaryContainer,selectedLabelColor=MaterialTheme.colorScheme.onPrimaryContainer))} }
+            item(key="feed-mode") {
+                if(savedOnly) Text(stringResource(R.string.saved_posts),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=12.dp))
+                else SeraFeedModeTabs(personalized) { next -> personalized=next; onPersonalized(next) }
+            }
             if(!savedOnly) item(key="home-compose") { Box(Modifier.padding(top=6.dp,bottom=10.dp)){SeraHomeComposeCard(composerName,composerAvatar,canCompose,onCompose)} }
             // The app chrome already owns the brand/title. Keep the feed editorial.
 
@@ -408,26 +412,58 @@ private fun postTimeLabel(value: String): String = runCatching {
     }
 }
 
+/** Text-only tabs retain Latest/For you selection without filled pills. */
+@Composable
+internal fun SeraFeedModeTabs(personalized:Boolean,onSelect:(Boolean)->Unit){
+    val colors=MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(20.dp)){
+        listOf(false,true).forEach{mode->
+            val active=personalized==mode
+            Column(Modifier.heightIn(min=48.dp).testTag(if(mode)"sera_feed_for_you" else "sera_feed_latest")
+                .semantics{selected=active}.clickable(role=Role.Tab){onSelect(mode)}
+                .padding(horizontal=8.dp,vertical=4.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                Text(stringResource(if(mode)R.string.for_you else R.string.latest),fontSize=15.sp,
+                    fontWeight=if(active)FontWeight.SemiBold else FontWeight.Medium,
+                    color=if(active)colors.primary else colors.onSurfaceVariant)
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.width(24.dp).height(2.dp).clip(CircleShape).background(if(active)colors.primary else Color.Transparent))
+            }
+        }
+    }
+}
+
 @Composable
 private fun SeraHomeComposeCard(name:String,avatar:String?,enabled:Boolean,onCompose:(String?)->Unit){
     val colors=MaterialTheme.colorScheme
-    Surface(shape=RoundedCornerShape(20.dp),color=colors.surface,border=androidx.compose.foundation.BorderStroke(1.dp,colors.outlineVariant),modifier=Modifier.fillMaxWidth()){
-        Column(Modifier.padding(horizontal=12.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled=enabled){onCompose(null)}.padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    val light=colors.surface.luminance()>.5f
+    Surface(shape=RoundedCornerShape(24.dp),color=colors.surface,border=androidx.compose.foundation.BorderStroke(1.dp,colors.outlineVariant),
+        shadowElevation=if(light)2.dp else 0.dp,tonalElevation=0.dp,modifier=Modifier.fillMaxWidth()){
+        Column(Modifier.padding(horizontal=12.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 SeraAccountAvatar(name.ifBlank{"Sera member"},avatar,38)
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    Text(stringResource(R.string.share_something),fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=colors.onSurface)
-                    Text(stringResource(R.string.ideas_projects),fontSize=12.sp,color=colors.onSurfaceVariant)
+                Surface(shape=RoundedCornerShape(20.dp),color=if(light)colors.surfaceContainerLow else colors.surfaceVariant,
+                    border=androidx.compose.foundation.BorderStroke(.7.dp,colors.outlineVariant),
+                    modifier=Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(enabled=enabled){onCompose(null)}){
+                    Row(Modifier.padding(start=12.dp,end=6.dp,top=8.dp,bottom=8.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                            Text(stringResource(R.string.share_something),fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=colors.onSurface,maxLines=2)
+                            Text(stringResource(R.string.ideas_projects),fontSize=12.sp,color=colors.onSurfaceVariant,maxLines=2)
+                        }
+                        Surface(shape=RoundedCornerShape(14.dp),color=colors.primaryContainer){
+                            Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){Icon(Icons.Outlined.EditNote,"Create post",tint=colors.onPrimaryContainer)}
+                        }
+                    }
                 }
-                Surface(shape=RoundedCornerShape(12.dp),color=colors.primaryContainer){Box(Modifier.size(44.dp),contentAlignment=Alignment.Center){Icon(Icons.Outlined.EditNote,"Create post",tint=colors.onPrimaryContainer)}}
             }
-            HorizontalDivider(thickness=.5.dp,color=colors.outlineVariant.copy(alpha=.6f))
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 listOf(Triple("Photo","photos",Icons.Outlined.Image),Triple("Project","project",Icons.Outlined.WorkOutline),Triple("Thought","quote",Icons.Outlined.FormatQuote)).forEach{(label,kind,icon)->
-                    TextButton(onClick={onCompose(kind)},enabled=enabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=3.dp,vertical=8.dp)){
-                        Icon(icon,null,Modifier.size(19.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(label,fontSize=12.sp,maxLines=1)
+                    TextButton(onClick={onCompose(kind)},enabled=enabled,modifier=Modifier.weight(1f).heightIn(min=48.dp),
+                        shape=RoundedCornerShape(50),
+                        colors=ButtonDefaults.textButtonColors(containerColor=if(light)colors.primaryContainer.copy(alpha=.65f) else Color.Transparent,contentColor=colors.primary),
+                        contentPadding=PaddingValues(horizontal=3.dp,vertical=6.dp)){
+                        Icon(icon,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(label,fontSize=12.sp,maxLines=1)
                     }
                 }
             }

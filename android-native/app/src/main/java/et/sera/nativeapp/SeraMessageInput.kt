@@ -65,7 +65,7 @@ internal fun SeraMessageInput(
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         val shape = RoundedCornerShape(24.dp)
-        val inputBorder by animateColorAsState(if(focused) accent else palette.border,tween(160),label="Composer focus")
+        val inputBorder by animateColorAsState(if(focused) accent else MaterialTheme.colorScheme.outlineVariant,tween(180),label="Composer focus")
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(palette.surface)
                 .border(1.dp, inputBorder, shape)

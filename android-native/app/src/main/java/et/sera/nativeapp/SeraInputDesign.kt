@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -21,8 +23,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal val SeraInputShape = RoundedCornerShape(16.dp)
-internal val SeraPostInputShape = RoundedCornerShape(20.dp)
+internal val SeraInputShape = RoundedCornerShape(20.dp)
+internal val SeraPostInputShape = RoundedCornerShape(24.dp)
 
 /** Inherit the actual active locale typography (including imported Benaiah). */
 @Composable
@@ -43,12 +45,14 @@ internal fun SeraPostTextInput(
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
-    val border by animateColorAsState(if(focused)accent else line,tween(140),label="Post input focus")
+    val light = MaterialTheme.colorScheme.surface.luminance() > .5f
+    val border by animateColorAsState(if(focused)accent else if(light)MaterialTheme.colorScheme.outlineVariant else line,tween(180),label="Post input focus")
     val textStyle = seraInputTextStyle().copy(color=ink,fontSize=17.sp,lineHeight=27.sp)
     BasicTextField(
         value=value,onValueChange=onValueChange,enabled=enabled,
         modifier=modifier.fillMaxWidth().heightIn(min=if(keyboardOpen)132.dp else 220.dp)
-            .clip(SeraPostInputShape).background(surface)
+            .then(if(light)Modifier.shadow(1.dp,SeraPostInputShape) else Modifier)
+            .clip(SeraPostInputShape).background(if(light)MaterialTheme.colorScheme.surface else surface)
             .border(1.dp,border,SeraPostInputShape)
             .onFocusChanged { focused=it.isFocused }
             .testTag("sera_post_text_input"),
