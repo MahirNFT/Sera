@@ -347,6 +347,43 @@ function BrandLockup() {
   );
 }
 
+
+function MobileComingSoon({ locale }: { locale: MarketingLocale }) {
+  const t = {
+    en: { title: "Your next chapter, in your pocket.", body: "Connect, discover opportunities and take your professional world wherever you go.", soon: "Coming soon", label: "SERA MOBILE" },
+    am: { title: "ቀጣዩ ምዕራፍዎ በእጅዎ።", body: "ይገናኙ፣ ዕድሎችን ያግኙ፣ ሙያዊ ዓለምዎን ወደ ሄዱበት ይዘው ይሂዱ።", soon: "በቅርቡ", label: "SERA ሞባይል" },
+    om: { title: "Boqonnaan kee itti aanu, harka kee keessa.", body: "Wal qunnami, carraawwan argadhu, addunyaa ogummaa kee bakka deemtu hundatti fudhadhu.", soon: "Yeroo dhihootti", label: "SERA MOBILE" },
+  }[locale];
+  return (
+    <section aria-labelledby="sera-mobile-title" className="sm-mobile-release">
+      <div className="sm-mobile-copy">
+        <p className="sm-mobile-kicker">{t.label} · {t.soon}</p>
+        <h2 id="sera-mobile-title">{t.title}</h2>
+        <p className="sm-mobile-description">{t.body}</p>
+        <div className="sm-mobile-platforms">
+          {["Android", "iOS"].map((platform) => (
+            <div className="sm-mobile-platform" key={platform}>
+              {platform === "Android" ? <svg viewBox="0 0 32 32" width="29" height="29" fill="currentColor" aria-hidden="true"><path d="M7 12a9 9 0 0 1 4-7L8 1l1-1 4 4a12 12 0 0 1 6 0l4-4 1 1-3 4a9 9 0 0 1 4 7H7Zm0 2h18v12a2 2 0 0 1-2 2h-2v4h-4v-4h-2v4h-4v-4H9a2 2 0 0 1-2-2V14ZM2 14h4v12H2zm24 0h4v12h-4z"/><circle cx="12" cy="9" r="1" fill="#e6f5f1"/><circle cx="20" cy="9" r="1" fill="#e6f5f1"/></svg> : <svg viewBox="0 0 24 24" width="29" height="29" fill="currentColor" aria-hidden="true"><path d="M17.1 12.3c0-2.1 1.7-3.1 1.8-3.2-1-1.5-2.6-1.7-3.2-1.7-1.4-.2-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.5 0-3 1-3.8 2.3-1.6 2.8-.4 7 1.2 9.2.8 1.1 1.7 2.3 2.9 2.2 1.1 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2-1.1 2.8-2.2.9-1.3 1.3-2.5 1.3-2.6-.1 0-2.6-1-2.6-4zM14.8 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.8 1.4-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.5 2.8-1.3z"/></svg>}
+              <span><strong>{platform}</strong><small>{t.soon}</small></span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="sm-mobile-art" aria-hidden="true">
+        <div className="sm-mobile-phone sm-mobile-phone-back"><div className="sm-mobile-screen"><span className="sm-mobile-notch"/><strong>Sera</strong><div className="sm-mobile-avatar"/><div className="sm-mobile-line"/><div className="sm-mobile-line short"/><div className="sm-mobile-tile"/></div></div>
+        <div className="sm-mobile-phone sm-mobile-phone-front"><div className="sm-mobile-screen"><span className="sm-mobile-notch"/><strong>Sera</strong><div className="sm-mobile-tile"/><div className="sm-mobile-line"/><div className="sm-mobile-line short"/><div className="sm-mobile-tile small"/></div></div>
+      </div>
+      <style>{`
+        .sm-mobile-release{margin:clamp(24px,5vw,64px) 0;display:flex;flex-wrap:wrap;align-items:center;gap:24px;padding:clamp(24px,5vw,56px);border-radius:28px;background:linear-gradient(125deg,#edf9f6,#d5eee8);color:#123e38;overflow:hidden;border:1px solid #c7e5dd}
+        .sm-mobile-copy{flex:1 1 280px;min-width:0;position:relative;z-index:1}.sm-mobile-kicker{font-size:12px;font-weight:750;letter-spacing:.12em;color:#17685d;margin:0 0 14px}.sm-mobile-copy h2{font-size:clamp(28px,4vw,48px);line-height:1.12;letter-spacing:-.035em;margin:0 0 16px;color:#123e38}.sm-mobile-description{font-size:16px;line-height:1.65;max-width:460px;color:#38635d;margin:0 0 24px}
+        .sm-mobile-platforms{display:flex;flex-wrap:wrap;gap:10px}.sm-mobile-platform{display:flex;align-items:center;gap:10px;padding:12px 16px;border:1px solid #b6d9d0;background:#fff;border-radius:15px;color:#17685d}.sm-mobile-platform span{display:grid;gap:3px}.sm-mobile-platform strong{font-size:15px}.sm-mobile-platform small{font-size:11px;color:#52736e}
+        .sm-mobile-art{flex:1 1 260px;min-width:0;height:270px;position:relative;display:flex;justify-content:center;align-items:center}.sm-mobile-phone{position:absolute;width:136px;height:244px;border:6px solid #183b38;border-radius:26px;background:#fff;box-shadow:0 18px 36px #174d4933;overflow:hidden}.sm-mobile-phone-back{transform:translateX(-45px) rotate(-12deg)}.sm-mobile-phone-front{transform:translateX(48px) rotate(9deg)}.sm-mobile-screen{height:100%;padding:24px 12px 12px;background:#f8fcfb;color:#17685d;position:relative}.sm-mobile-screen strong{font-size:20px}.sm-mobile-notch{position:absolute;top:5px;left:35%;width:30%;height:7px;background:#183b38;border-radius:8px}.sm-mobile-tile{height:65px;background:linear-gradient(145deg,#b7e4d9,#238b7b);border-radius:10px;margin:12px 0}.sm-mobile-tile.small{height:36px}.sm-mobile-line{height:6px;border-radius:8px;background:#c8dfda;margin:9px 0}.sm-mobile-line.short{width:65%}.sm-mobile-avatar{width:40px;height:40px;border-radius:50%;background:#8bcabb;margin:15px auto}
+        @media(max-width:420px){.sm-mobile-release{padding:22px 16px;gap:12px}.sm-mobile-art{height:250px}.sm-mobile-platform{padding:10px 12px}}
+      `}</style>
+    </section>
+  );
+}
+
 export function NetworkFrontPage({ locale = "en" }: { locale?: MarketingLocale }) {
   const text = copy[locale];
   const router = useRouter();
@@ -534,6 +571,8 @@ export function NetworkFrontPage({ locale = "en" }: { locale?: MarketingLocale }
                 : "SERA · PROFESSIONAL NETWORK"}
           </p>
         </section>
+
+        <MobileComingSoon locale={locale} />
 
         <div className="sm-principles" aria-label={text.asideTitle}>
           {text.principles.map((principle) => <span key={principle}>{principle}</span>)}
