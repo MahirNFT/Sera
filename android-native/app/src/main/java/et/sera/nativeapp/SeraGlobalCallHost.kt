@@ -155,18 +155,18 @@ internal val LocalSeraGlobalCall=staticCompositionLocalOf<SeraGlobalCallState?>{
     val host=LocalSeraGlobalCall.current
     val context=androidx.compose.ui.platform.LocalContext.current
     if(host==null||!BuildConfig.LIVE_CALLING_INCLUDED){
-        SeraNativeVoiceCallButton(token,userId,conversation,name,photo,ink,accent,onAudioStart,onHistory)
-        if(headerStyle)IconButton(onClick={android.widget.Toast.makeText(context,"Video calling is unavailable",android.widget.Toast.LENGTH_SHORT).show()},modifier=Modifier.size(buttonSize)){Icon(Icons.Outlined.Videocam,"Video call unavailable",tint=ink)}
+        SeraNativeVoiceCallButton(token,userId,conversation,name,photo,ink,accent,onAudioStart,onHistory,headerStyle=headerStyle,buttonSize=buttonSize)
         return
     }
     val target=SeraCallTarget(conversation,name,photo)
     SideEffect{host.select(target,onAudioStart,onHistory)}
     DisposableEffect(host,conversation){onDispose{host.unselect(conversation)}}
-    if(host.target?.conversation==conversation&&host.eligible){
-        IconButton(onClick={host.start(conversation)},modifier=Modifier.size(buttonSize)){
+    val available=host.target?.conversation==conversation&&host.eligible
+    if(available||headerStyle){
+        IconButton(onClick={if(available)host.start(conversation)else android.widget.Toast.makeText(context,"Voice calling is unavailable for this conversation",android.widget.Toast.LENGTH_SHORT).show()},modifier=Modifier.size(buttonSize)){
             Icon(Icons.Outlined.Call,voiceText(if(host.pinned)"Return to call" else "Voice call"),tint=if(headerStyle)ink else if(MaterialTheme.colorScheme.surface.luminance()<.5f)Color(0xFFC4B5FD) else Color(0xFF4C1D95))
         }
-        if((host.videoEligible||headerStyle)&&!host.pinned)IconButton(onClick={if(host.videoEligible)host.startVideo(conversation)else android.widget.Toast.makeText(context,"Video calling is unavailable for this conversation",android.widget.Toast.LENGTH_SHORT).show()},modifier=Modifier.size(if(headerStyle)buttonSize else 40.dp)){Icon(Icons.Outlined.Videocam,voiceText("Video call"),tint=ink)}
-        if(showHistoryIcon&&!host.pinned)IconButton(onClick={host.history(conversation)},modifier=Modifier.size(40.dp)){Icon(Icons.Outlined.History,voiceText("Recent calls"),tint=ink)}
+        if((host.videoEligible||headerStyle)&&!host.pinned)IconButton(onClick={if(available&&host.videoEligible)host.startVideo(conversation)else android.widget.Toast.makeText(context,"Video calling is unavailable for this conversation",android.widget.Toast.LENGTH_SHORT).show()},modifier=Modifier.size(if(headerStyle)buttonSize else 40.dp)){Icon(Icons.Outlined.Videocam,voiceText("Video call"),tint=ink)}
+        if(available&&showHistoryIcon&&!host.pinned)IconButton(onClick={host.history(conversation)},modifier=Modifier.size(40.dp)){Icon(Icons.Outlined.History,voiceText("Recent calls"),tint=ink)}
     }
 }
