@@ -1,6 +1,6 @@
-# Sera Project Continuity — 1.0.166 candidate
+# Sera Project Continuity — 1.0.168 candidate
 
-Base: stable integration 1.0.165 (a4b4bd934d38b15488fb12b3e4dbe523dd4b79eb).
+Base: published stable integration 1.0.167 (cbfae7ae4bd0a4f4a4da4f310365f81e045a3d33). Preserves official logo and Messages wrapper contrast; supersedes the obsolete 1.0.166 candidate.
 This isolated Android change does not modify the web, camera, live streaming, or media engine.
 
 ## Source findings and changes
