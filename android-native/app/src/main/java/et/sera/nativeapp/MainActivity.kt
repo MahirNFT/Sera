@@ -725,10 +725,23 @@ internal fun SeraApp(
                                             canCompose=authenticatedUserId.isNotBlank(),onCompose={kind->composerInitialKind=kind;showComposer=true},session=feedSession,retainedListState=if(currentTab=="Saved")savedFeedState else homeFeedState,homeReselect=homeReselect,activeCall=globalVoice.pinned,retainedPersonalized=if(currentTab=="Saved")false else homePersonalized,onPersonalized={if(currentTab=="Home")homePersonalized=it}
                                         )
                                         "Workspace" -> SeraNativeWorkspace(pageModifier,::navigateTo)
-                                        "Settings" -> Column(pageModifier.fillMaxSize()){
-                                            SeraCacheSettings(authenticatedUserId,onClear={feedSession?.invalidatePreview();refresh++})
-                                            SeraContentSettings(accessToken ?: "",Modifier.weight(1f)){navigateTo("Profile")}
-                                        }
+                                        "Settings" -> SeraControlCenter(
+                                            modifier=pageModifier,
+                                            user=authenticatedUserId,
+                                            token=accessToken ?: "",
+                                            onClear={feedSession?.invalidatePreview();refresh++},
+                                            onProfile={navigateTo("Profile")},
+                                            onLanguage={showLanguagePicker=true},
+                                            updateStatus=updateStatus,
+                                            updateVersion=activeRelease?.versionName,
+                                            updateProgress=if(activeDownloadId!=null&&!updateDownloaded)updateProgress else null,
+                                            updateNotice=updateNotice,
+                                            updateChecking=checkingUpdate,
+                                            updateCanInstall=updateDownloaded&&!preparingInstaller&&!installerRequested,
+                                            updatePermission=installerPermissionRequired,
+                                            onCheckUpdates={startUpdateCheck()},
+                                            onInstallUpdate={if(installerPermissionRequired)openUpdatePermission() else launchVerifiedInstaller()}
+                                        )
                                         "Search" -> SeraUniversalSearch(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Explore" -> SeraExplore(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Notifications" -> if(notificationSpace!=null){SeraCollaboration(accessToken ?: "",authenticatedUserId,pageModifier,initialSpace=notificationSpace,initialChat=true){notificationSpace=null}}else SeraNativeNotifications(accessToken ?: "", authenticatedUserId, pageModifier,onOpenConversation={thread->val token=accessToken; if(token!=null)scope.launch{val peer=withContext(Dispatchers.IO){resolveNativeMessagePeer(token,authenticatedUserId,thread)};if(peer!=null&&accessToken==token){openCompanyInbox=false;callThread=thread;callPeer=peer;navigateTo("Inbox")}}})

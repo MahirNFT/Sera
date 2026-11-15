@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -81,10 +83,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 
-@Composable internal fun SeraNativeConversationList(conversations:List<NativeConversation>,search:String,loading:Boolean,error:String,inboxInk:Color,inboxSoft:Color,chatSurface:Color,muted:Color,accent:Color,inboxTeal:Color,onInboxExit:(()->Unit)?,onCompany:()->Unit,onSearch:(String)->Unit,onRetry:()->Unit,onSelect:(NativeConversation)->Unit,token:String="",userId:String="",onControlChanged:()->Unit={}){
+@OptIn(ExperimentalFoundationApi::class)
+@Composable internal fun SeraNativeConversationList(conversations:List<NativeConversation>,search:String,loading:Boolean,error:String,inboxInk:Color,inboxSoft:Color,chatSurface:Color,muted:Color,accent:Color,inboxTeal:Color,onInboxExit:(()->Unit)?,onCompany:()->Unit,onSearch:(String)->Unit,onRetry:()->Unit,onSelect:(NativeConversation)->Unit,token:String="",userId:String="",onControlChanged:()->Unit={},onStarred:()->Unit={}){
     var unreadOnly by remember{mutableStateOf(false)}
     var archivedOnly by remember{mutableStateOf(false)}
     var controls by remember{mutableStateOf(false)}
+    var inboxMenu by remember{mutableStateOf(false)}
     var revealed by remember{mutableStateOf<String?>(null)}
     var swipeError by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
@@ -112,7 +116,7 @@ import java.net.URL
             Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically){
                 if(onInboxExit!=null)IconButton(onClick=onInboxExit,modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.ArrowBack,"Back",tint=inboxInk)}
                 Text(stringResource(R.string.messages),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,color=inboxInk,modifier=Modifier.weight(1f).padding(start=if(onInboxExit==null)6.dp else 2.dp))
-                if(userId.isNotBlank())IconButton(onClick={controls=true}){Icon(Icons.Outlined.MoreVert,"Messaging settings",tint=accent)}
+                if(userId.isNotBlank())Box{IconButton(onClick={inboxMenu=true}){Icon(Icons.Outlined.MoreVert,"Messaging menu",tint=accent)};DropdownMenu(expanded=inboxMenu,onDismissRequest={inboxMenu=false}){DropdownMenuItem(text={Text(stringResource(R.string.language_starred_messages))},onClick={inboxMenu=false;onStarred()});DropdownMenuItem(text={Text("Messaging settings")},onClick={inboxMenu=false;controls=true})}}
                 TextButton(onClick=onCompany,contentPadding=PaddingValues(horizontal=8.dp)){Icon(Icons.Outlined.WorkOutline,null,tint=accent,modifier=Modifier.size(18.dp));Spacer(Modifier.width(5.dp));Text(stringResource(R.string.language_company),fontSize=12.sp,color=accent)}
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).height(46.dp).clip(CircleShape).background(inboxSoft).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -132,45 +136,35 @@ import java.net.URL
             LazyColumn(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(1.dp),contentPadding=PaddingValues(bottom=12.dp)) {
                 itemsIndexed(filtered, key = { _,c -> c.id }, contentType = { _,_ -> "conversation" }) { index,conversation ->
                     Column(Modifier.fillMaxWidth()) {
-                    Card(onClick = {onSelect(conversation)},
-                        shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().pointerInput(conversation.id){var dx=0f;detectHorizontalDragGestures(onDragStart={dx=0f},onHorizontalDrag={change,amount->change.consume();dx+=amount},onDragEnd={if(kotlin.math.abs(dx)>52.dp.toPx())revealed=if(revealed==conversation.id)null else conversation.id},onDragCancel={dx=0f})},
-                        colors = CardDefaults.cardColors(containerColor = if(conversation.unread>0) inboxSoft else chatSurface)) {
-                        Row(Modifier.padding(horizontal=12.dp,vertical=12.dp), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(48.dp).clip(CircleShape).background(inboxSoft),
-                                contentAlignment = Alignment.Center) {
-                                Text(conversation.peerName.take(1).uppercase(), color = inboxTeal, fontWeight = FontWeight.Bold)
+                    Surface(shape=RoundedCornerShape(14.dp),color=if(conversation.unread>0)inboxSoft else chatSurface,
+                        modifier=Modifier.fillMaxWidth().testTag("sera_inbox_row_"+conversation.id).combinedClickable(onClick={onSelect(conversation)},onLongClick={revealed=if(revealed==conversation.id)null else conversation.id})) {
+                        Row(Modifier.padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            Box(Modifier.size(48.dp).clip(CircleShape).background(inboxSoft),contentAlignment=Alignment.Center){
+                                Text(conversation.peerName.take(1).uppercase(),color=inboxTeal,fontWeight=FontWeight.Bold)
                                 conversation.photo?.let{SeraMediaImage(it,"Profile photo",128,128,Modifier.fillMaxSize(),accessToken=token)}
                             }
-                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                Text((if(conversation.pinned)"⌖ " else "")+conversation.peerName, fontWeight = if(conversation.unread>0) FontWeight.Bold else FontWeight.SemiBold, color = inboxInk,fontSize=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                activity[conversation.peerId]?.let{status->
-                                    val active=status=="Active now"
-                                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                        if(active)Box(Modifier.size(6.dp).background(if(androidx.compose.foundation.isSystemInDarkTheme())Color(0xFF6EE7B7) else Color(0xFF137A4D),CircleShape))
-                                        Text(inboxActivityText(status),fontSize=11.sp,color=if(active)if(androidx.compose.foundation.isSystemInDarkTheme())Color(0xFF6EE7B7) else Color(0xFF137A4D) else muted,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                    }
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    Text((if(conversation.pinned)"⌖ " else "")+conversation.peerName,Modifier.weight(1f),fontWeight=if(conversation.unread>0)FontWeight.Bold else FontWeight.SemiBold,color=inboxInk,fontSize=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                    Text(seraInboxCompactTime(conversation.lastAt),color=muted,fontSize=11.sp,maxLines=1)
                                 }
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                     Text(conversation.preview.ifBlank{"Start a conversation"},Modifier.weight(1f),fontSize=13.sp,color=muted,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                    if(conversation.unread>0||conversation.markedUnread)Box(Modifier.size(20.dp).clip(CircleShape).background(Color(0xFF7C3AED)),contentAlignment=Alignment.Center){Text(if(conversation.unread>99)"99+" else if(conversation.unread>0)conversation.unread.toString() else "•",fontSize=10.sp,color=Color.White,fontWeight=FontWeight.Bold)}
-                                }
-                            }
-                            if(userId.isNotBlank())SeraConversationControlMenu(token,conversation,onControlChanged)
-                            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
-                                IconButton(onClick={confirmCall=conversation},modifier=Modifier.size(48.dp).testTag("sera_inbox_call_${conversation.id}")){
-                                    Icon(Icons.Outlined.Call,stringResource(R.string.sera_inbox_call_person,conversation.peerName),tint=if(androidx.compose.foundation.isSystemInDarkTheme())Color(0xFFC4B5FD) else Color(0xFF4C1D95),modifier=Modifier.size(24.dp))
+                                    if(conversation.unread>0||conversation.markedUnread)Box(Modifier.size(22.dp).clip(CircleShape).background(inboxTeal),contentAlignment=Alignment.Center){Text(if(conversation.unread>99)"99+" else if(conversation.unread>0)conversation.unread.toString() else "•",fontSize=10.sp,color=Color.White,fontWeight=FontWeight.Bold)}
                                 }
                             }
                         }
                     }
-                    androidx.compose.animation.AnimatedVisibility(visible=revealed==conversation.id&&userId.isNotBlank()){
-                        Row(Modifier.fillMaxWidth().padding(start=60.dp,end=4.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+                    androidx.compose.animation.AnimatedVisibility(visible=revealed==conversation.id){
+                        Column(Modifier.fillMaxWidth().padding(start=60.dp,end=4.dp)){
+                        TextButton(onClick={revealed=null;confirmCall=conversation},modifier=Modifier.testTag("sera_inbox_call_${conversation.id}")){Text("Call")}
+                        if(userId.isNotBlank())Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
                             TextButton(enabled=!busy,onClick={quick(conversation,"pin",!conversation.pinned)}){Text(if(conversation.pinned)"Unpin" else "Pin",fontSize=11.sp)}
                             TextButton(enabled=!busy,onClick={quick(conversation,"archive",!conversation.archived)}){Text(if(conversation.archived)"Restore" else "Archive",fontSize=11.sp)}
                             TextButton(enabled=!busy,onClick={quick(conversation,"unread",!conversation.markedUnread)}){Text(if(conversation.markedUnread)"Clear" else "Unread",fontSize=11.sp)}
                             TextButton(enabled=!busy,onClick={quick(conversation,"mute",true,if(conversation.mutedUntil!=null)0 else 60)}){Text(if(conversation.mutedUntil!=null)"Unmute" else "Mute 1h",fontSize=11.sp)}
                         }
+                    }
                     }
                     if(index<filtered.lastIndex)SeraInboxConversationDivider()
                     }
@@ -202,3 +196,9 @@ import java.net.URL
         dismissButton={OutlinedButton(onClick=onDismiss,modifier=Modifier.testTag("sera_inbox_call_no")){Text(stringResource(R.string.sera_inbox_call_no))}},
         confirmButton={Button(enabled=!confirmed,onClick={if(!confirmed){confirmed=true;onConfirm()}},modifier=Modifier.testTag("sera_inbox_call_yes")){Icon(Icons.Outlined.Call,null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(7.dp));Text(stringResource(R.string.sera_inbox_call_yes))}})
 }
+
+internal fun seraInboxCompactTime(value:String):String = runCatching {
+ val instant=java.time.Instant.parse(value)
+ val minutes=java.time.Duration.between(instant,java.time.Instant.now()).toMinutes().coerceAtLeast(0)
+ when { minutes<1 -> "Now"; minutes<60 -> "${minutes}m"; minutes<1440 -> "${minutes/60}h"; else -> "${minutes/1440}d" }
+}.getOrDefault("")

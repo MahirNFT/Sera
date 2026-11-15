@@ -72,12 +72,15 @@ class PremiumMessageUiTest {
   compose.runOnIdle{assertEquals("original",quote)}
   compose.onNodeWithTag("sera_message_reply",useUnmergedTree=true).performSemanticsAction(SemanticsActions.OnLongClick)
   listOf("👍","❤️","😂","😮","😢","🔥").forEach{compose.onNodeWithContentDescription("React "+it).assertExists()}
-  listOf("Select message","Reply","React","Forward","Copy text","Star message","Pin for everyone").forEach{compose.onNodeWithText(it).assertDoesNotExist()}
+  listOf("Select message","Reply","Forward","Copy text").forEach{compose.onNodeWithText(it).assertExists()}
+  compose.onNodeWithContentDescription("Message options",useUnmergedTree=true).assertDoesNotExist()
   compose.onNodeWithContentDescription("React ❤️").performClick()
   compose.runOnIdle{assertEquals("❤️",reaction)}
-  compose.onNodeWithContentDescription("Message options",useUnmergedTree=true).performClick()
-  compose.onNodeWithText("Copy text").assertExists()
+  compose.onNodeWithText("Copy text").assertDoesNotExist()
   compose.onNodeWithContentDescription("React ❤️").assertDoesNotExist()
+  compose.onNodeWithTag("sera_message_reply",useUnmergedTree=true).performSemanticsAction(SemanticsActions.OnLongClick)
+  compose.onNodeWithText("Copy text").assertExists()
+  compose.onNodeWithContentDescription("React ❤️").assertExists()
  }
  @Test fun outgoingTimestampIsOutsideAndCentered(){
   val message=NativeMessage("outgoing","me","Hello","","2026-11-13T10:01:00Z","",emptyList())

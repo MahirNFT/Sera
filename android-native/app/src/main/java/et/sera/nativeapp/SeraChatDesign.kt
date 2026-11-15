@@ -46,7 +46,7 @@ internal fun seraChatTypography(base:Typography)=base.copy(
     titleMedium=base.titleMedium.copy(fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-0.15).sp),
     titleLarge=base.titleLarge.copy(fontSize=22.sp,lineHeight=30.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-0.3).sp)
 )
-internal fun seraChatBody(base:TextStyle)=base.copy(fontFamily=base.fontFamily?:FontFamily.SansSerif,fontSize=15.sp,lineHeight=24.sp,letterSpacing=0.sp,fontWeight=FontWeight.Normal)
+internal fun seraChatBody(base:TextStyle)=base.copy(fontFamily=base.fontFamily?:FontFamily.SansSerif,fontSize=15.sp,lineHeight=21.sp,letterSpacing=0.sp,fontWeight=FontWeight.Normal)
 internal fun seraChatMeta(base:TextStyle)=base.copy(fontFamily=base.fontFamily?:FontFamily.SansSerif,fontSize=11.sp,lineHeight=16.sp,letterSpacing=0.1.sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum")
 internal fun seraChatBubbleShape(own:Boolean)=if(own)
     RoundedCornerShape(topStart=22.dp,topEnd=22.dp,bottomStart=22.dp,bottomEnd=9.dp)

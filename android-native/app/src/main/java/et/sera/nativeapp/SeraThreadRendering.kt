@@ -45,6 +45,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Pause
@@ -101,14 +103,14 @@ import java.net.URL
     }
 }
 
-@Composable internal fun SeraThreadHeader(conversation:NativeConversation,fallbackPhoto:String?,token:String,userId:String,peerTyping:Boolean,peerActivity:String?,sound:Boolean,inboxInk:Color,inboxSoft:Color,muted:Color,accent:Color,inboxTeal:Color,onBack:()->Unit,onSearch:()->Unit,onSound:()->Unit,onAudioStart:()->Unit,onHistory:(List<SeraCallEvent>)->Unit,onDetails:()->Unit={},onSafety:()->Unit={}){
+@Composable internal fun SeraThreadHeader(conversation:NativeConversation,fallbackPhoto:String?,token:String,userId:String,peerTyping:Boolean,peerActivity:String?,sound:Boolean,inboxInk:Color,inboxSoft:Color,muted:Color,accent:Color,inboxTeal:Color,onBack:()->Unit,onSearch:()->Unit,onSound:()->Unit,onAudioStart:()->Unit,onHistory:(List<SeraCallEvent>)->Unit,onDetails:()->Unit={},onSafety:()->Unit={},onStarred:()->Unit={},onScheduled:()->Unit={},onPinned:()->Unit={}){
     val context=LocalContext.current
     val host=LocalSeraGlobalCall.current
     var mutedUntil by remember(userId,conversation.id){mutableLongStateOf(SeraMessageAlerts.mutedUntil(context,userId,conversation.id))}
     var muteDialog by remember(conversation.id){mutableStateOf(false)}
     var threadMenu by remember(conversation.id){mutableStateOf(false)}
     val colors=seraChatColors()
-    Surface(color=colors.header,tonalElevation=0.dp,modifier=Modifier.fillMaxWidth().testTag("sera_thread_header")){
+    Surface(color=Color(0xFF075D62),shape=RoundedCornerShape(bottomStart=18.dp,bottomEnd=18.dp),tonalElevation=0.dp,modifier=Modifier.fillMaxWidth().testTag("sera_thread_header")){
         BoxWithConstraints(Modifier.fillMaxWidth()){
             val compact=maxWidth<360.dp
             Row(
@@ -116,18 +118,21 @@ import java.net.URL
                 verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(3.dp)
             ){
-                IconButton(onClick=onBack,modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.ArrowBack,"Back to conversations",tint=inboxInk)}
+                IconButton(onClick=onBack,modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.ArrowBack,"Back to conversations",tint=Color.White)}
                 Box(Modifier.size(42.dp).clip(CircleShape).background(inboxSoft).clickable(onClick=onDetails).semantics{contentDescription="Open conversation details"},contentAlignment=Alignment.Center){
                     Text(conversation.peerName.take(1).uppercase(),color=inboxTeal,fontWeight=FontWeight.Bold,fontSize=17.sp)
                     (conversation.photo?:fallbackPhoto)?.let{SeraMediaImage(it,"Profile photo",112,112,Modifier.fillMaxSize(),accessToken=token)}
                 }
                 val online=peerActivity=="Active now"
-                SeraThreadIdentity(conversation.peerName,if(peerTyping)"Typing…" else peerActivity?:"Private conversation",peerTyping||online,inboxInk,muted,accent,Modifier.weight(1f).padding(start=4.dp),onDetails)
-                SeraConversationCallEntry(token,userId,conversation.id,conversation.peerName,conversation.photo?:fallbackPhoto,ink=inboxInk,accent=accent,onAudioStart=onAudioStart,onHistory=onHistory,showHistoryIcon=false)
+                SeraThreadIdentity(conversation.peerName,if(peerTyping)"Typing…" else peerActivity?:"Private conversation",peerTyping||online,Color.White,Color(0xFFD4EDEB),Color(0xFFB6F7E4),Modifier.weight(1f).padding(start=4.dp),onDetails)
+                SeraConversationCallEntry(token,userId,conversation.id,conversation.peerName,conversation.photo?:fallbackPhoto,ink=Color.White,accent=Color.White,onAudioStart=onAudioStart,onHistory=onHistory,showHistoryIcon=false)
                 if(!compact)IconButton(onClick=onSearch,modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.Search,"Search messages",tint=inboxInk)}
                 Box{
                     IconButton(onClick={threadMenu=true},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.MoreVert,"Conversation settings",tint=inboxInk)}
                     DropdownMenu(expanded=threadMenu,onDismissRequest={threadMenu=false}){
+                        DropdownMenuItem(text={Text("Starred messages")},leadingIcon={Icon(Icons.Outlined.StarBorder,null)},onClick={threadMenu=false;onStarred()})
+                        DropdownMenuItem(text={Text("Scheduled messages")},leadingIcon={Icon(Icons.Outlined.Schedule,null)},onClick={threadMenu=false;onScheduled()})
+                        DropdownMenuItem(text={Text("Pinned messages")},onClick={threadMenu=false;onPinned()})
                         if(compact)DropdownMenuItem(text={Text("Search messages")},leadingIcon={Icon(Icons.Outlined.Search,null)},onClick={threadMenu=false;onSearch()})
                         if(host!=null&&host.target?.conversation==conversation.id&&host.eligible&&!host.pinned)
                             DropdownMenuItem(text={Text("Call history")},leadingIcon={Icon(Icons.Outlined.History,null)},onClick={threadMenu=false;host.history(conversation.id)})

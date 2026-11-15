@@ -12,7 +12,7 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 internal object SeraNotificationAvatars{
-    private val client=OkHttpClient.Builder().callTimeout(1500,TimeUnit.MILLISECONDS).followRedirects(false).followSslRedirects(false).build()
+    private val client=OkHttpClient.Builder().callTimeout(4000,TimeUnit.MILLISECONDS).followRedirects(false).followSslRedirects(false).build()
     private val cache=android.util.LruCache<String,Bitmap>(32)
     private var generation=0L
     @Synchronized fun clear(){generation++;cache.evictAll()}
@@ -36,12 +36,14 @@ internal object SeraNotificationAvatars{
             client.newCall(Request.Builder().url(url).build()).execute().use{response->
                 if(!response.isSuccessful)return null
                 val body=response.body?:return null
-                val bytes=body.byteStream().use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val count=input.read(buffer);if(count<0)break;if(out.size()+count>524288)return null;out.write(buffer,0,count)};out.toByteArray()}
+                val bytes=body.byteStream().use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val count=input.read(buffer);if(count<0)break;if(out.size()+count>4*1024*1024)return null;out.write(buffer,0,count)};out.toByteArray()}
                 val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
                 if(bounds.outWidth<=0||bounds.outHeight<=0||bounds.outWidth>8192||bounds.outHeight>8192)return null
                 var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>256)sample*=2
                 val decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})?:return null
-                Bitmap.createScaledBitmap(decoded,128,128,true)
+                val side=minOf(decoded.width,decoded.height)
+                val square=Bitmap.createBitmap(decoded,(decoded.width-side)/2,(decoded.height-side)/2,side,side)
+                Bitmap.createScaledBitmap(square,128,128,true)
             }
         }.getOrNull()?:return null
         synchronized(this){if(generation!=stamp||SeraPush.owner(context)!=owner)return null;cache.put("$owner:$sender",image)}
