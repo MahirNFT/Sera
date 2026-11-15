@@ -783,7 +783,7 @@ private class InboxController(
             thread.textQueue=thread.textQueue.map{if(it.id==id)it.copy(stage=TextSendStage.Saving)else it}
             persistText(c.id,p)
         }else if(p.stage==TextSendStage.Failed){
-            thread.textQueue=thread.textQueue.map{if(it.id==id)it.copy(stage=TextSendStage.Ready)else it}
+            thread.textQueue=thread.textQueue.map{if(it.id==id)it.copy(stage=TextSendStage.Ready,retryAttempt=0,retryable=true)else it}
         }
     }
     @Composable
@@ -796,22 +796,36 @@ private class InboxController(
             // If storage could not open, preserve the current draft and let the
             // next send surface a storage error rather than pretending it sent.
         }
-        LaunchedEffect(connectionAvailable){if(connectionAvailable)thread.textQueue=thread.textQueue.map{if(it.stage==TextSendStage.Failed)it.copy(stage=TextSendStage.Ready)else it}}
+        LaunchedEffect(connectionAvailable){if(connectionAvailable)thread.textQueue=thread.textQueue.map{if(it.stage==TextSendStage.Failed&&it.retryable)it.copy(stage=TextSendStage.Ready,retryAttempt=0)else it}}
         val next=thread.textQueue.firstOrNull{it.stage==TextSendStage.Saving||it.stage==TextSendStage.Ready}?.takeIf{it.stage==TextSendStage.Ready}
-        LaunchedEffect(token,selected?.id,next?.id,connectionAvailable){
+        LaunchedEffect(token,userId,selected?.id,next?.id,connectionAvailable,lifecycle){
             val c=selected?:return@LaunchedEffect
             val p=next?:return@LaunchedEffect
             if(!connectionAvailable)return@LaunchedEffect
-            val result=withContext(Dispatchers.IO){sendNativeMessageV2(token,userId,c.id,p.id,p.body,null,p.replyId)}
-            val id=result.first
-            if(id!=null){
-                // Server ID is authoritative; retain a compact acknowledged echo
-                // until realtime/polling provides the actual server row.
-                thread.textAcknowledged=(thread.textAcknowledged+p.acknowledged(id,userId)).takeLast(100)
-                withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){runCatching{outbox?.removeText(userId,c.id,p.id)}}
-                thread.textQueue=thread.textQueue.filterNot{it.id==p.id}
-                if(selected?.id==c.id){chime();reload()}
-            }else thread.textQueue=thread.textQueue.map{if(it.id==p.id)it.copy(stage=TextSendStage.Failed)else it}
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+                var attempt=0
+                while(selected?.id==c.id&&connectionAvailable){
+                    val result=withContext(Dispatchers.IO){sendSeraQueuedText(token,c.id,p)}
+                    val id=result.id
+                    if(id!=null){
+                        // Acknowledge immediately; notification dispatch is separate from the send response.
+                        thread.textAcknowledged=(thread.textAcknowledged+p.acknowledged(id,userId)).takeLast(100)
+                        withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){runCatching{outbox?.removeText(userId,c.id,p.id)}}
+                        thread.textQueue=thread.textQueue.filterNot{it.id==p.id}
+                        scope.launch(Dispatchers.IO){runCatching{SeraPush.dispatch(token,"message",id)}}
+                        if(selected?.id==c.id){chime();reload()}
+                        break
+                    }
+                    val retryable=seraTextRetryable(result.status)
+                    if(!retryable||attempt>=2){
+                        thread.textQueue=thread.textQueue.map{if(it.id==p.id)it.copy(stage=TextSendStage.Failed,retryable=retryable,retryAttempt=0)else it}
+                        break
+                    }
+                    attempt++
+                    thread.textQueue=thread.textQueue.map{if(it.id==p.id)it.copy(retryAttempt=attempt)else it}
+                    delay(seraTextRetryDelay(result.status,attempt-1))
+                }
+            }
         }
     }
 
