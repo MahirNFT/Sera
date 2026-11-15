@@ -64,7 +64,7 @@ private data class CallRow(val id:String,val caller:String,val callee:String,val
 private fun parseCall(raw:String?):CallRow?{if(raw.isNullOrBlank()||raw=="null")return null;val j=JSONObject(raw);return CallRow(j.getString("id"),j.getString("caller"),j.getString("callee"),j.getString("state"),j.optString("offer").takeUnless{it.isBlank()||it=="null"},j.optString("answer").takeUnless{it.isBlank()||it=="null"},j.optString("expires_at"),j.optBoolean("caller_restart_ready"),j.optBoolean("callee_restart_ready"),j.optBoolean("restart_requested"),j.optInt("restart_generation"),j.optString("restart_offer").takeUnless{it.isBlank()||it=="null"},j.optString("restart_answer").takeUnless{it.isBlank()||it=="null"},j.optString("media_mode","voice"),j.optString("caller_video_quality","standard"),j.optString("callee_video_quality","standard"))}
 private suspend fun callRequest(token:String,fn:String,payload:JSONObject):String?=withContext(Dispatchers.IO){val r=chatRpc(token,fn,payload);if(r.first==null)error(r.second.ifBlank{"Call unavailable."});r.first}
 @Composable
-internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:String,name:String,photo:String?,ink:Color,accent:Color,onAudioStart:()->Unit,onHistory:(List<SeraCallEvent>)->Unit={},host:SeraGlobalCallState?=null){
+internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:String,name:String,photo:String?,ink:Color,accent:Color,onAudioStart:()->Unit,onHistory:(List<SeraCallEvent>)->Unit={},host:SeraGlobalCallState?=null,headerStyle:Boolean=false,buttonSize:androidx.compose.ui.unit.Dp=44.dp){
     val context=LocalContext.current;val scope=rememberCoroutineScope();val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     var foregroundLease by remember(conversation){mutableStateOf<String?>(null)}
     var preparation by remember(conversation){mutableStateOf<kotlinx.coroutines.Job?>(null)}
@@ -376,8 +376,8 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
         if(active&&minimized)SeraOngoingCallStrip(name,photo,if(started>0)seraCallDuration(seconds) else phase.ifBlank{"Calling…"},muted,onRestore={minimized=false},onMute={muted=!muted;rtc?.mute(muted)},onEnd={if(busy){cancelPreparation()}else scope.launch{end("end")}},canMute=row?.state=="accepted")
     }
     if(!enabled&&summary==null&&!active&&error.isBlank())return
-    if(host==null)IconButton(onClick={if(active)minimized=false else request(false)},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.Call,voiceText(if(active)"Return to call" else "Voice call"),tint=if(MaterialTheme.colorScheme.surface.luminance()<.5f)Color(0xFFC4B5FD) else Color(0xFF4C1D95))}
-    if(host==null&&videoAccess?.optBoolean("enabled")==true&&!active)IconButton(onClick={videoPicker=true},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.Videocam,voiceText("Video call"),tint=ink)}
+    if(host==null)IconButton(onClick={if(active)minimized=false else request(false)},modifier=Modifier.size(buttonSize)){Icon(Icons.Outlined.Call,voiceText(if(active)"Return to call" else "Voice call"),tint=if(headerStyle)ink else if(MaterialTheme.colorScheme.surface.luminance()<.5f)Color(0xFFC4B5FD) else Color(0xFF4C1D95))}
+    if(host==null&&(videoAccess?.optBoolean("enabled")==true||headerStyle)&&!active)IconButton(onClick={if(videoAccess?.optBoolean("enabled")==true)videoPicker=true else android.widget.Toast.makeText(context,"Video calling is unavailable for this conversation",android.widget.Toast.LENGTH_SHORT).show()},modifier=Modifier.size(buttonSize)){Icon(Icons.Outlined.Videocam,voiceText("Video call"),tint=ink)}
     if(videoPicker&&!active){
         val premium=videoAccess?.optBoolean("premium")==true;val ready=videoAccess?.optBoolean("peer_ready")==true
         AlertDialog(onDismissRequest={videoPicker=false},title={Text(voiceText("Video quality"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){

@@ -152,7 +152,7 @@ private fun libraryPage(token:String,thread:String?,mode:String,query:String="",
   busy=false;if(r.first!=null)onSaved()else error="Could not edit. Check your connection and the 15-minute edit window."
  }}){Text(if(busy)"Saving…" else "Save changes")}},dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text("Cancel")}})
 }
-@Composable internal fun SeraMessageLibraryActions(token:String,thread:String,message:NativeMessage,userId:String,open:Boolean,onClose:()->Unit,onChanged:()->Unit,onError:(String)->Unit){
+@Composable internal fun SeraMessageLibraryActions(token:String,thread:String,message:NativeMessage,userId:String,open:Boolean,onClose:()->Unit,onChanged:()->Unit,onError:(String)->Unit,compact:Boolean=false){
  val scope=rememberCoroutineScope()
  var starred by remember(message.id){mutableStateOf<Boolean?>(null)}
  var pinned by remember(message.id){mutableStateOf<Boolean?>(null)}
@@ -166,8 +166,13 @@ private fun libraryPage(token:String,thread:String?,mode:String,query:String="",
   starred=flags?.first;pinned=flags?.second
  }}
  fun change(rpc:String,payload:JSONObject){scope.launch{val r=withContext(Dispatchers.IO){chatRpc(token,rpc,payload)};if(r.first!=null){onChanged();onClose()}else{onError(r.second);onClose()}}}
+ if(compact){
+  SeraCompactMessageAction(Icons.Outlined.StarBorder,if(starred==true)"Unstar" else "Star",if(starred==true)"Remove star" else "Star message",enabled=starred!=null){change("sera_set_message_star",JSONObject().put("p_message",message.id).put("p_star",starred!=true))}
+  SeraCompactMessageAction(Icons.Outlined.PushPin,if(pinned==true)"Unpin" else "Pin",if(pinned==true)"Unpin message" else "Pin for everyone",enabled=pinned!=null){change("sera_set_message_pin",JSONObject().put("p_conversation",thread).put("p_message",message.id).put("p_pin",pinned!=true))}
+ }else{
  DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.StarBorder,null)},text={Text(if(starred==true)"Remove star" else "Star message")},enabled=starred!=null,onClick={change("sera_set_message_star",JSONObject().put("p_message",message.id).put("p_star",starred!=true))})
  DropdownMenuItem(leadingIcon={Icon(Icons.Outlined.PushPin,null)},text={Text(if(pinned==true)"Unpin message" else "Pin for everyone")},enabled=pinned!=null,onClick={change("sera_set_message_pin",JSONObject().put("p_conversation",thread).put("p_message",message.id).put("p_pin",pinned!=true))})
+ }
 }
 
 internal fun seraHighlightedMessage(body:String,query:String,background:Color,foreground:Color):AnnotatedString=buildAnnotatedString{

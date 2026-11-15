@@ -112,28 +112,28 @@ import java.net.URL
     val colors=seraChatColors()
     Surface(color=Color(0xFF075D62),shape=RoundedCornerShape(bottomStart=18.dp,bottomEnd=18.dp),tonalElevation=0.dp,modifier=Modifier.fillMaxWidth().testTag("sera_thread_header")){
         BoxWithConstraints(Modifier.fillMaxWidth()){
-            val compact=maxWidth<360.dp
+            val compact=maxWidth<380.dp
+            val controlSize=if(compact)36.dp else 40.dp
             Row(
                 modifier=Modifier.fillMaxWidth().heightIn(min=64.dp).padding(horizontal=4.dp,vertical=6.dp),
                 verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(3.dp)
+                horizontalArrangement=Arrangement.spacedBy(2.dp)
             ){
-                IconButton(onClick=onBack,modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.ArrowBack,"Back to conversations",tint=Color.White)}
-                Box(Modifier.size(42.dp).clip(CircleShape).background(inboxSoft).clickable(onClick=onDetails).semantics{contentDescription="Open conversation details"},contentAlignment=Alignment.Center){
+                IconButton(onClick=onBack,modifier=Modifier.size(controlSize)){Icon(Icons.Outlined.ArrowBack,"Back to conversations",tint=Color.White)}
+                Box(Modifier.size(if(compact)36.dp else 42.dp).clip(CircleShape).background(inboxSoft).clickable(onClick=onDetails).semantics{contentDescription="Open conversation details"},contentAlignment=Alignment.Center){
                     Text(conversation.peerName.take(1).uppercase(),color=inboxTeal,fontWeight=FontWeight.Bold,fontSize=17.sp)
                     (conversation.photo?:fallbackPhoto)?.let{SeraMediaImage(it,"Profile photo",112,112,Modifier.fillMaxSize(),accessToken=token)}
                 }
                 val online=peerActivity=="Active now"
-                SeraThreadIdentity(conversation.peerName,if(peerTyping)"Typing…" else peerActivity?:"Private conversation",peerTyping||online,Color.White,Color(0xFFD4EDEB),Color(0xFFB6F7E4),Modifier.weight(1f).padding(start=4.dp),onDetails)
-                SeraConversationCallEntry(token,userId,conversation.id,conversation.peerName,conversation.photo?:fallbackPhoto,ink=Color.White,accent=Color.White,onAudioStart=onAudioStart,onHistory=onHistory,showHistoryIcon=false)
-                if(!compact)IconButton(onClick=onSearch,modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.Search,"Search messages",tint=inboxInk)}
+                SeraThreadIdentity(conversation.peerName,if(peerTyping)"Typing…" else peerActivity?:"Private conversation",peerTyping||online,Color.White,Color.White,Color.White,Modifier.weight(1f).padding(start=4.dp),onDetails)
+                SeraConversationCallEntry(token,userId,conversation.id,conversation.peerName,conversation.photo?:fallbackPhoto,ink=Color.White,accent=Color.White,onAudioStart=onAudioStart,onHistory=onHistory,showHistoryIcon=false,headerStyle=true,buttonSize=controlSize)
+                IconButton(onClick=onSearch,modifier=Modifier.size(controlSize)){Icon(Icons.Outlined.Search,"Search messages",tint=Color.White)}
                 Box{
-                    IconButton(onClick={threadMenu=true},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.MoreVert,"Conversation settings",tint=inboxInk)}
+                    IconButton(onClick={threadMenu=true},modifier=Modifier.size(controlSize)){Icon(Icons.Outlined.MoreVert,"Conversation settings",tint=Color.White)}
                     DropdownMenu(expanded=threadMenu,onDismissRequest={threadMenu=false}){
                         DropdownMenuItem(text={Text("Starred messages")},leadingIcon={Icon(Icons.Outlined.StarBorder,null)},onClick={threadMenu=false;onStarred()})
                         DropdownMenuItem(text={Text("Scheduled messages")},leadingIcon={Icon(Icons.Outlined.Schedule,null)},onClick={threadMenu=false;onScheduled()})
                         DropdownMenuItem(text={Text("Pinned messages")},onClick={threadMenu=false;onPinned()})
-                        if(compact)DropdownMenuItem(text={Text("Search messages")},leadingIcon={Icon(Icons.Outlined.Search,null)},onClick={threadMenu=false;onSearch()})
                         if(host!=null&&host.target?.conversation==conversation.id&&host.eligible&&!host.pinned)
                             DropdownMenuItem(text={Text("Call history")},leadingIcon={Icon(Icons.Outlined.History,null)},onClick={threadMenu=false;host.history(conversation.id)})
                         DropdownMenuItem(text={Text("Safety and privacy")},onClick={threadMenu=false;onSafety()})

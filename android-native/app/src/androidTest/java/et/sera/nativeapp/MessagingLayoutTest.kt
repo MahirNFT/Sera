@@ -62,5 +62,7 @@ class MessagingLayoutTest {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val dir=File(context.filesDir,"messaging-qa").apply{mkdirs()}
         File(dir,"compact-bubbles.png").outputStream().use{compose.onNodeWithTag("thread").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
+  // CI collects this actual image after a dedicated instrumentation run, before uninstall.
+  assertTrue("Captured screenshot must be nonempty",File(dir,"compact-bubbles.png").length()>100)
     }
 }

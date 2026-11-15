@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import android.graphics.Bitmap
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
@@ -14,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalTestApi::class)
 class PremiumMessageUiTest {
  @get:Rule val compose=createComposeRule()
  @Test fun inboxConversationDividerIsThinAndPresent(){
@@ -72,14 +77,24 @@ class PremiumMessageUiTest {
   compose.runOnIdle{assertEquals("original",quote)}
   compose.onNodeWithTag("sera_message_reply",useUnmergedTree=true).performSemanticsAction(SemanticsActions.OnLongClick)
   listOf("👍","❤️","😂","😮","😢","🔥").forEach{compose.onNodeWithContentDescription("React "+it).assertExists()}
-  listOf("Select message","Reply","Forward","Copy text").forEach{compose.onNodeWithText(it).assertExists()}
+  listOf("Select message","Reply","Forward","Copy text").forEach{compose.onNodeWithContentDescription(it).assertExists()}
+  val actions=compose.onNodeWithTag("sera_message_actions_reply",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+  val reactions=compose.onNodeWithTag("sera_message_reactions_reply",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+  val focused=compose.onNodeWithTag("sera_message_reply",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+  assertTrue("Action box must be above reactions",actions.bottom<=reactions.top)
+  assertTrue("Reactions must sit directly above selected message",reactions.bottom<=focused.top && focused.top-reactions.bottom<=16f)
+  compose.onNodeWithContentDescription("More reactions").assertExists()
+  val dir=File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,"messaging-qa").apply{mkdirs()}
+  File(dir,"approved-message-actions.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
+  // CI collects this actual image after a dedicated instrumentation run, before uninstall.
+  assertTrue("Captured screenshot must be nonempty",File(dir,"approved-message-actions.png").length()>100)
   compose.onNodeWithContentDescription("Message options",useUnmergedTree=true).assertDoesNotExist()
   compose.onNodeWithContentDescription("React ❤️").performClick()
   compose.runOnIdle{assertEquals("❤️",reaction)}
-  compose.onNodeWithText("Copy text").assertDoesNotExist()
+  compose.onNodeWithContentDescription("Copy text").assertDoesNotExist()
   compose.onNodeWithContentDescription("React ❤️").assertDoesNotExist()
   compose.onNodeWithTag("sera_message_reply",useUnmergedTree=true).performSemanticsAction(SemanticsActions.OnLongClick)
-  compose.onNodeWithText("Copy text").assertExists()
+  compose.onNodeWithContentDescription("Copy text").assertExists()
   compose.onNodeWithContentDescription("React ❤️").assertExists()
  }
  @Test fun outgoingTimestampIsOutsideAndCentered(){
