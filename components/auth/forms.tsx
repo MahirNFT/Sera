@@ -134,7 +134,7 @@ export function AuthForm({
     <section className={`auth-layout auth-mode-${mode}`}>
       <aside className="auth-story">
         <Link href="/" className="auth-wordmark" aria-label="Sera home">
-          Sera
+          <img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={27}/><span className="sera-official-wordmark">Sera</span>
         </Link>
         <div className="auth-story-content">
           <h2>
@@ -216,7 +216,7 @@ export function AuthForm({
           className="auth-wordmark auth-mobile-brand"
           aria-label="Sera home"
         >
-          Sera
+          <img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={27}/><span className="sera-official-wordmark">Sera</span>
         </Link>
         {isEntry && (
           <nav
