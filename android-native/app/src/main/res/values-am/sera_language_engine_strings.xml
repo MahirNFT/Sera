@@ -174,4 +174,15 @@
     <string name="drawer_check_updates">ዝመናዎችን ፈትሽ</string>
     <string name="drawer_not_checked">ገና አልተፈተሸም</string>
     <string name="drawer_up_to_date">የቅርብ ጊዜ ስሪት</string>
+    <string name="profile_editor_discard_question">የመገለጫ ለውጦችን ይተዉ?</string>
+    <string name="profile_editor_discard_detail">ያልተቀመጡ የሙያ መገለጫ ለውጦች ይጠፋሉ።</string>
+    <string name="profile_editor_discard">ተው</string>
+    <string name="profile_editor_continue">ማስተካከል ይቀጥሉ</string>
+    <string name="profile_editor_title">የሙያ መገለጫ ያስተካክሉ</string>
+    <string name="profile_editor_detail">ክህሎቶችዎን፣ ልምድዎንና የሙያ ታሪክዎን ያቅርቡ።</string>
+    <string name="profile_editor_headline">የሙያ ርዕስ</string>
+    <string name="profile_editor_skills">ክህሎቶች</string>
+    <string name="profile_editor_about">ስለ እኔ</string>
+    <string name="profile_editor_saving">በማስቀመጥ ላይ…</string>
+    <string name="profile_editor_save">ለውጦችን አስቀምጥ</string>
 </resources>
