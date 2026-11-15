@@ -86,6 +86,13 @@ class PremiumMessageUiTest {
   compose.onNodeWithContentDescription("More reactions").assertExists()
   val dir=File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,"messaging-qa").apply{mkdirs()}
   File(dir,"approved-message-actions.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
+  // Export while the target package is still installed; Gradle removes it after tests.
+  val instrumentation=InstrumentationRegistry.getInstrumentation()
+  val packageName=instrumentation.targetContext.packageName
+  val command="run-as $packageName cat files/messaging-qa/approved-message-actions.png > /data/local/tmp/sera-approved-message-actions.png"
+  android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use{it.readBytes()}
+  val exported=android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("wc -c /data/local/tmp/sera-approved-message-actions.png")).use{it.bufferedReader().readText()}
+  assertTrue("Screenshot export must contain image bytes: $exported",exported.trim().substringBefore(' ').toLongOrNull()?.let{it>100}==true)
   compose.onNodeWithContentDescription("Message options",useUnmergedTree=true).assertDoesNotExist()
   compose.onNodeWithContentDescription("React ❤️").performClick()
   compose.runOnIdle{assertEquals("❤️",reaction)}
