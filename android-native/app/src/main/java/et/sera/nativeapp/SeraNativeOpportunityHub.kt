@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,8 @@ import java.net.URL
 // New destination content only. The existing dock, header and Jobs route stay unchanged.
 @Composable internal fun SeraNativeOpportunityHub(token:String,userId:String,modifier:Modifier=Modifier) {
     var marketplace by rememberSaveable(userId) { mutableStateOf(false) }
+    key(userId) {
+    val holder=rememberSaveableStateHolder()
     BackHandler(enabled=marketplace){marketplace=false}
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -45,9 +48,12 @@ import java.net.URL
             FilterChip(selected=marketplace,onClick={marketplace=true},label={Text(opText("Marketplace","ገበያ","Gabaa"))},modifier=Modifier.weight(1f))
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if(marketplace) SeraMarketCatalog(token,userId,Modifier.fillMaxSize())
-            else SeraNativeJobs(token,userId,Modifier.fillMaxSize())
+            holder.SaveableStateProvider(userId+if(marketplace) ":market" else ":jobs") {
+                if(marketplace) SeraMarketCatalog(token,userId,Modifier.fillMaxSize())
+                else SeraNativeJobs(token,userId,Modifier.fillMaxSize())
+            }
         }
+    }
     }
 }
 

@@ -3,6 +3,12 @@ export const workTypes = [
   "Part-time",
   "Contract",
   "Internship",
+  "Daily",
+  "Freelance",
+  "Temporary",
+  "Seasonal",
+  "Apprenticeship",
+  "Volunteer",
 ] as const;
 export const applicationStages = [
   "screened",

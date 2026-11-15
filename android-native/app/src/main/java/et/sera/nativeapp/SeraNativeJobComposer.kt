@@ -27,7 +27,20 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val nativeWorkTypes = listOf("Full-time", "Part-time", "Contract", "Internship")
+internal val nativeWorkTypes = listOf("Full-time", "Part-time", "Contract", "Internship", "Daily", "Freelance", "Temporary", "Seasonal", "Apprenticeship", "Volunteer")
+@Composable internal fun jobWorkTypeLabel(type:String):String=when(type){
+    "Full-time"->opText("Full-time","ሙሉ ጊዜ","Yeroo guutuu")
+    "Part-time"->opText("Part-time","ትርፍ ሰዓት","Yeroo muraasa")
+    "Contract"->opText("Contract","ኮንትራት","Kontiraata")
+    "Internship"->opText("Internship","ልምምድ","Shaakala")
+    "Daily"->opText("Daily work","የቀን ሥራ","Hojii guyyaa")
+    "Freelance"->opText("Freelance","ነፃ ሙያ","Hojii dhuunfaa")
+    "Temporary"->opText("Temporary","ጊዜያዊ","Yeroo gabaabaa")
+    "Seasonal"->opText("Seasonal","ወቅታዊ","Hojii waqtii")
+    "Apprenticeship"->opText("Apprenticeship","የሙያ ስልጠና","Leenjii ogummaa")
+    "Volunteer"->opText("Volunteer","የበጎ ፈቃድ","Fedhii ofii")
+    else->type
+}
 private val jobTeal = Color(0xFF087E83)
 private val jobInk = Color(0xFF18383D)
 
@@ -232,7 +245,7 @@ internal fun SeraNativeJobComposer(
                     label = { Text("Job title *") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
                 OutlinedTextField(company, { if (it.length <= 160) company = it },
-                    label = { Text("Organization *") }, singleLine = true,
+                    label = { Text(opText("Employer or organization *","ቀጣሪ ወይም ድርጅት *","Qacaraa ykn dhaabbata *")) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
                 OutlinedTextField(location, { if (it.length <= 160) location = it },
                     label = { Text("City or remote region *") }, singleLine = true,
@@ -242,14 +255,14 @@ internal fun SeraNativeJobComposer(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                         shape = RoundedCornerShape(17.dp)) {
                         Text("Work type", modifier = Modifier.weight(1f), color = jobInk)
-                        Text(workType, color = jobTeal, fontWeight = FontWeight.SemiBold)
+                        Text(jobWorkTypeLabel(workType), color = jobTeal, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(8.dp))
                         Text("⌄", color = jobTeal)
                     }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         nativeWorkTypes.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option) },
+                                text = { Text(jobWorkTypeLabel(option)) },
                                 onClick = { workType = option; expanded = false },
                                 leadingIcon = if (workType == option) {
                                     { Text("✓", color = jobTeal) }

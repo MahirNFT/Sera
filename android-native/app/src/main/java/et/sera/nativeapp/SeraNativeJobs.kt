@@ -161,7 +161,7 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
         )
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf("All" to opText("All","ሁሉም","Hunda"),"Full-time" to opText("Full-time","ሙሉ ጊዜ","Yeroo guutuu"),"Part-time" to opText("Part-time","ትርፍ ሰዓት","Yeroo muraasa"),"Contract" to opText("Contract","ኮንትራት","Kontiraata"),"Internship" to opText("Internship","ልምምድ","Shaakala")).forEach{(key,label)->FilterChip(selected=workFilter==key,onClick={workFilter=key},label={Text(label)})}
+            (listOf("All")+nativeWorkTypes).forEach{key->FilterChip(selected=workFilter==key,onClick={workFilter=key},label={Text(if(key=="All")opText("All","ሁሉም","Hunda")else jobWorkTypeLabel(key))})}
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
