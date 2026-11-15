@@ -85,10 +85,11 @@ import java.net.URL
 
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun SeraNativeConversationList(conversations:List<NativeConversation>,search:String,loading:Boolean,error:String,inboxInk:Color,inboxSoft:Color,chatSurface:Color,muted:Color,accent:Color,inboxTeal:Color,onInboxExit:(()->Unit)?,onCompany:()->Unit,onSearch:(String)->Unit,onRetry:()->Unit,onSelect:(NativeConversation)->Unit,token:String="",userId:String="",onControlChanged:()->Unit={}){
+@Composable internal fun SeraNativeConversationList(conversations:List<NativeConversation>,search:String,loading:Boolean,error:String,inboxInk:Color,inboxSoft:Color,chatSurface:Color,muted:Color,accent:Color,inboxTeal:Color,onInboxExit:(()->Unit)?,onCompany:()->Unit,onSearch:(String)->Unit,onRetry:()->Unit,onSelect:(NativeConversation)->Unit,token:String="",userId:String="",onControlChanged:()->Unit={},onStarred:()->Unit={}){
     var unreadOnly by remember{mutableStateOf(false)}
     var archivedOnly by remember{mutableStateOf(false)}
     var controls by remember{mutableStateOf(false)}
+    var inboxMenu by remember{mutableStateOf(false)}
     var revealed by remember{mutableStateOf<String?>(null)}
     var swipeError by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
@@ -116,7 +117,7 @@ import java.net.URL
             Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically){
                 if(onInboxExit!=null)IconButton(onClick=onInboxExit,modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.ArrowBack,"Back",tint=inboxInk)}
                 Text("Messages",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,color=inboxInk,modifier=Modifier.weight(1f).padding(start=if(onInboxExit==null)6.dp else 2.dp))
-                if(userId.isNotBlank())IconButton(onClick={controls=true}){Icon(Icons.Outlined.MoreVert,"Messaging settings",tint=accent)}
+                if(userId.isNotBlank())Box{IconButton(onClick={inboxMenu=true}){Icon(Icons.Outlined.MoreVert,"Messaging menu",tint=accent)};DropdownMenu(expanded=inboxMenu,onDismissRequest={inboxMenu=false}){DropdownMenuItem(text={Text("All starred messages")},onClick={inboxMenu=false;onStarred()});DropdownMenuItem(text={Text("Messaging settings")},onClick={inboxMenu=false;controls=true})}}
                 TextButton(onClick=onCompany,contentPadding=PaddingValues(horizontal=8.dp)){Icon(Icons.Outlined.WorkOutline,null,tint=accent,modifier=Modifier.size(18.dp));Spacer(Modifier.width(5.dp));Text("Company",fontSize=12.sp,color=accent)}
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).height(46.dp).clip(CircleShape).background(inboxSoft).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
