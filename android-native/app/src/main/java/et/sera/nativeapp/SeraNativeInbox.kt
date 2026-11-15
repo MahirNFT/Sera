@@ -349,6 +349,7 @@ private fun SeraNativeInboxContent(token:String,userId:String,modifier:Modifier,
     controller.TextEffects()
     controller.Dialogs()
     controller.ConversationPolling()
+    controller.ThreadIdentityRefresh()
     controller.PrefetchRecentConversation()
     controller.MessagePolling()
     controller.ReadReceipts()
@@ -864,6 +865,40 @@ private class InboxController(
                     if(selected==null)error=result.second;loading=false
                     if(selected!=null)break
                     delay(seraSecondarySyncDelay(link,activeCall,30000L))
+                }
+            }
+        }
+    }
+
+    /** Cached inbox rows intentionally omit expiring private photo URLs.
+     * Refresh the active participant independently of full inbox polling.
+     */
+    @Composable
+    fun ThreadIdentityRefresh(){
+        val link=LocalSeraLink.current
+        val activeCall=LocalSeraGlobalCall.current?.pinned==true
+        LaunchedEffect(token,userId,selected?.id,lifecycle,link.available,activeCall){
+            val conversation=selected?:return@LaunchedEffect
+            if(!link.available)return@LaunchedEffect
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+                while(true){
+                    val identity=withContext(Dispatchers.IO){
+                        val peer=resolveNativeMessagePeer(token,userId,conversation.id)?:return@withContext null
+                        val raw=inboxRequest(token,"rpc/member_cards","POST",JSONObject().put("ids",JSONArray().put(peer))).first?:return@withContext null
+                        val card=runCatching{JSONArray(raw).optJSONObject(0)}.getOrNull()?:return@withContext null
+                        if(card.optString("id")!=peer)return@withContext null
+                        val name=card.optString("full_name").takeUnless{it.isBlank()||it=="null"}
+                        val path=card.optString("avatar_path").takeIf{it.isNotBlank()&&it!="null"&&it.matches(Regex("[a-zA-Z0-9/_.-]+"))&&!it.contains("..")}
+                        val photo=path?.let{runCatching{signedPostImage(token,it,"sera-account-private")}.getOrNull()}
+                        Triple(peer,name,photo)
+                    }
+                    val current=selected
+                    if(identity!=null&&current?.id==conversation.id){
+                        val updated=current.copy(peerId=identity.first,peerName=identity.second?:current.peerName,photo=identity.third)
+                        if(updated!=current)selected=updated
+                        conversations=conversations.map{if(it.id==updated.id&&it.peerId==updated.peerId)it.copy(peerName=updated.peerName,photo=updated.photo)else it}
+                    }
+                    delay(seraSecondarySyncDelay(link,activeCall,120000L))
                 }
             }
         }
