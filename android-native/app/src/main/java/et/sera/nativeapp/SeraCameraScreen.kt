@@ -17,6 +17,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.*
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +59,8 @@ import java.io.File
 import java.io.ByteArrayOutputStream
 
 private enum class CameraMode { PHOTO, VIDEO, DOCUMENT }
+private enum class CameraQuality(val label:String,val quality:Quality){SD("480p",Quality.SD),HD("720p",Quality.HD),FHD("1080p",Quality.FHD),UHD("4K",Quality.UHD)}
+internal enum class SeraPhotoEdit { ROTATE, SQUARE, MONOCHROME, WARM, BRIGHTEN }
 internal const val SERA_CAMERA_LIMIT=5*1024*1024
 private val cameraTeal=Color(0xFF087E83)
 private fun granted(c:Context,p:String)=ContextCompat.checkSelfPermission(c,p)==PackageManager.PERMISSION_GRANTED
@@ -107,11 +111,25 @@ internal fun seraCameraDocument(pages:List<NativeChatSelection>):NativeChatSelec
         return NativeChatSelection("Document-${System.currentTimeMillis()}.pdf","application/pdf",output.toByteArray())
     }finally{doc.close()}
 }
-internal fun seraCameraRotate(file:NativeChatSelection):NativeChatSelection{
+internal fun seraCameraRotate(file:NativeChatSelection)=seraCameraEdit(file,SeraPhotoEdit.ROTATE)
+internal fun seraCameraEdit(file:NativeChatSelection,edit:SeraPhotoEdit):NativeChatSelection{
     require(file.mime=="image/jpeg")
     val original=BitmapFactory.decodeByteArray(file.bytes,0,file.bytes.size)?:error("Unreadable photo")
-    val rotated=Bitmap.createBitmap(original,0,0,original.width,original.height,Matrix().apply{postRotate(90f)},true)
-    try{val out=ByteArrayOutputStream();check(rotated.compress(Bitmap.CompressFormat.JPEG,90,out));require(out.size() in 1..SERA_CAMERA_LIMIT);return file.copy(bytes=out.toByteArray())}finally{if(rotated!==original)rotated.recycle();original.recycle()}
+    val edited=when(edit){
+        SeraPhotoEdit.ROTATE->Bitmap.createBitmap(original,0,0,original.width,original.height,Matrix().apply{postRotate(90f)},true)
+        SeraPhotoEdit.SQUARE->{val side=minOf(original.width,original.height);Bitmap.createBitmap(original,(original.width-side)/2,(original.height-side)/2,side,side)}
+        else->Bitmap.createBitmap(original.width,original.height,Bitmap.Config.ARGB_8888).also{output->
+            val matrix=android.graphics.ColorMatrix()
+            when(edit){
+                SeraPhotoEdit.MONOCHROME->matrix.setSaturation(0f)
+                SeraPhotoEdit.WARM->matrix.set(floatArrayOf(1.06f,0f,0f,0f,5f,0f,1.01f,0f,0f,0f,0f,0f,.94f,0f,0f,0f,0f,0f,1f,0f))
+                SeraPhotoEdit.BRIGHTEN->matrix.set(floatArrayOf(1f,0f,0f,0f,18f,0f,1f,0f,0f,18f,0f,0f,1f,0f,18f,0f,0f,0f,1f,0f))
+                else->Unit
+            }
+            android.graphics.Canvas(output).drawBitmap(original,0f,0f,android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(matrix)})
+        }
+    }
+    try{val out=ByteArrayOutputStream();var quality=90;do{out.reset();check(edited.compress(Bitmap.CompressFormat.JPEG,quality,out));quality-=10}while(out.size()>SERA_CAMERA_LIMIT&&quality>=40);require(out.size() in 1..SERA_CAMERA_LIMIT);return file.copy(bytes=out.toByteArray())}finally{if(edited!==original)edited.recycle();original.recycle()}
 }
 private fun cameraVideo(file:File):NativeChatSelection{
     require(file.length() in 1..SERA_CAMERA_LIMIT.toLong()){"Video exceeds 5 MB"}
@@ -129,6 +147,8 @@ private fun cameraVideo(file:File):NativeChatSelection{
     val scope=rememberCoroutineScope()
     var permission by remember{mutableStateOf(granted(context,Manifest.permission.CAMERA))}
     var mode by remember{mutableStateOf(CameraMode.PHOTO)}
+    var quality by remember{mutableStateOf(CameraQuality.HD)}
+    var availableQualities by remember{mutableStateOf(listOf(CameraQuality.SD,CameraQuality.HD))}
     var front by remember{mutableStateOf(false)}
     var flash by remember{mutableIntStateOf(ImageCapture.FLASH_MODE_OFF)}
     var grid by remember{mutableStateOf(false)}
@@ -153,7 +173,7 @@ private fun cameraVideo(file:File):NativeChatSelection{
     val micPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){sound=it}
     LaunchedEffect(Unit){if(!permission)cameraPermission.launch(Manifest.permission.CAMERA)}
     DisposableEffect(owner){val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)runCatching{recording?.stop()}};owner.lifecycle.addObserver(observer);onDispose{owner.lifecycle.removeObserver(observer);alive=false;runCatching{recording?.stop()}}}
-    DisposableEffect(permission,mode,front,review,owner){
+    DisposableEffect(permission,mode,front,review,owner,quality){
         var active=true
         var provider:ProcessCameraProvider?=null
         var uses:List<UseCase> = emptyList()
@@ -166,9 +186,11 @@ private fun cameraVideo(file:File):NativeChatSelection{
                     val selector=if(front)CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                     val preview=Preview.Builder().build().also{it.setSurfaceProvider(previewView.surfaceProvider)}
                     val capture=if(mode==CameraMode.VIDEO)null else ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).setFlashMode(flash).build()
-                    val movie=if(mode==CameraMode.VIDEO)VideoCapture.withOutput(Recorder.Builder().setQualitySelector(QualitySelector.fromOrderedList(listOf(Quality.HD,Quality.SD),FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))).build()) else null
+                    val movie=if(mode==CameraMode.VIDEO)VideoCapture.withOutput(Recorder.Builder().setQualitySelector(QualitySelector.from(quality.quality,FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))).build()) else null
                     uses=listOfNotNull(preview,capture,movie)
                     camera=p.bindToLifecycle(owner,selector,*uses.toTypedArray());photo=capture;video=movie
+                    val supported=camera?.cameraInfo?.let{QualitySelector.getSupportedQualities(it)}.orEmpty()
+                    availableQualities=CameraQuality.entries.filter{it.quality in supported}.ifEmpty{listOf(CameraQuality.SD,CameraQuality.HD)}
                     error=""
                 }catch(e:Exception){error="Camera unavailable. Try switching cameras or use Gallery.";camera=null;photo=null;video=null}
             },executor)
@@ -261,8 +283,8 @@ private fun cameraVideo(file:File):NativeChatSelection{
             if(review){
                 Text("${items.size} item(s) · ${items.sumOf{it.bytes.size}/1024} KB · Review before sending",color=Color.White,fontSize=12.sp)
                 if(items.size>1)LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){itemsIndexed(items){i,file->Box(Modifier.border(2.dp,if(i==selected)cameraTeal else Color.Transparent,RoundedCornerShape(10.dp)).clickable{if(!busy){selected=i;undo=null}}){SeraAttachmentThumbnail(file,cameraTeal)}}}
-                if(items.getOrNull(selected)?.mime?.startsWith("image/")==true)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-                    TextButton(enabled=!busy,onClick={val index=selected;val original=items[index];busy=true;scope.launch{try{val rotated=withContext(Dispatchers.Default){seraCameraRotate(original)};undo=original;items=items.mapIndexed{i,item->if(i==index)rotated else item}}catch(e:Exception){error="Could not rotate photo"}finally{busy=false}}}){Text("Rotate",color=Color.White)}
+                if(items.getOrNull(selected)?.mime?.startsWith("image/")==true)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    listOf(SeraPhotoEdit.ROTATE to "Rotate",SeraPhotoEdit.SQUARE to "Square crop",SeraPhotoEdit.MONOCHROME to "B&W",SeraPhotoEdit.WARM to "Warm",SeraPhotoEdit.BRIGHTEN to "Brighten").forEach{(edit,label)->TextButton(enabled=!busy,onClick={val index=selected;val original=items[index];busy=true;scope.launch{try{val changed=withContext(Dispatchers.Default){seraCameraEdit(original,edit)};undo=original;items=items.mapIndexed{i,item->if(i==index)changed else item}}catch(e:Exception){error="Could not edit photo"}finally{busy=false}}}){Text(label,color=Color.White)}}
                     TextButton(enabled=!busy&&undo!=null,onClick={val old=undo;if(old!=null){items=items.mapIndexed{i,item->if(i==selected)old else item};undo=null}}){Text("Undo",color=Color.White)}
                     TextButton(enabled=!busy&&selected>0,onClick={val next=items.toMutableList();java.util.Collections.swap(next,selected,selected-1);items=next;selected--;undo=null}){Text("Move left",color=Color.White)}
                 }
@@ -274,6 +296,7 @@ private fun cameraVideo(file:File):NativeChatSelection{
                 Button(enabled=!busy,onClick={if(mode==CameraMode.DOCUMENT){busy=true;scope.launch{try{onMedia(listOf(withContext(Dispatchers.IO){seraCameraDocument(items)}))}catch(e:Exception){error=e.message?:"PDF export failed"}finally{busy=false}}}else onMedia(items)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=cameraTeal)){Text(if(mode==CameraMode.DOCUMENT)"Add PDF to chat" else "Add to chat")}
             }else{
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){CameraMode.entries.forEach{m->TextButton(enabled=!busy,onClick={if(mode!=m){items=emptyList();mode=m}},colors=ButtonDefaults.textButtonColors(contentColor=if(mode==m)Color(0xFF66DAD0)else Color.White)){Text(m.name)}}}
+                if(mode==CameraMode.VIDEO)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.Center){availableQualities.forEach{q->TextButton(enabled=!busy,onClick={quality=q}){Text(q.label,color=if(q==quality)Color(0xFF66DAD0)else Color.White)}}}
                 if(mode==CameraMode.VIDEO)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){Text("Sound",color=Color.White);Switch(checked=sound,onCheckedChange={if(it&&!granted(context,Manifest.permission.RECORD_AUDIO))micPermission.launch(Manifest.permission.RECORD_AUDIO)else sound=it},enabled=!busy);Text(" · Up to 30s / 5 MB",color=Color.White,fontSize=11.sp)}
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick={gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))},enabled=!busy){Icon(Icons.Outlined.PhotoLibrary,"Gallery",tint=Color.White)}
