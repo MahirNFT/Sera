@@ -74,6 +74,9 @@ public final class SeraSignedCallInstrumentation extends Instrumentation {
             Executor main = command -> runOnMainSync(command);
             engine.getMethod("verifySignedEngine", Context.class, Executor.class)
                 .invoke(null, target, main);
+            engine.getMethod("verifySignedVideoEngine", Context.class, Executor.class)
+                .invoke(null, target, main);
+            result.putString("sera_video_smoke", "passed");
             if (options != null && "true".equals(options.getString("relay_qa"))) {
                 engine.getMethod("verifyRelayRecovery", Context.class, Executor.class, String.class, String.class, String.class)
                     .invoke(null, target, main, options.getString("turn_url"), options.getString("turn_username"), options.getString("turn_credential"));
@@ -84,7 +87,7 @@ public final class SeraSignedCallInstrumentation extends Instrumentation {
                 result.putString("sera_feed_smoke","passed");
             }
             result.putString("sera_call_smoke", "passed");
-            result.putString("stream", "Signed WebRTC audio offers created twice successfully.\n");
+            result.putString("stream", "Signed WebRTC audio and video offers plus renderer teardown passed twice.\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable failure) {
             Throwable cause = failure instanceof InvocationTargetException && failure.getCause() != null

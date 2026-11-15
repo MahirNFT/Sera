@@ -9,11 +9,11 @@ result="$(timeout 90 adb shell am instrument -w -r et.sera.nativeapp.test/et.ser
 status=$?
 set -e
 printf '%s\n' "$result"
-if [[ "$status" != 0 ]] || ! grep -q 'INSTRUMENTATION_RESULT: sera_call_smoke=passed' <<<"$result" || ! grep -q 'INSTRUMENTATION_CODE: -1' <<<"$result"; then
+if [[ "$status" != 0 ]] || ! grep -q 'INSTRUMENTATION_RESULT: sera_call_smoke=passed' <<<"$result" || ! grep -q 'INSTRUMENTATION_RESULT: sera_video_smoke=passed' <<<"$result" || ! grep -q 'INSTRUMENTATION_CODE: -1' <<<"$result"; then
   # Include WebRTC and JNI Zero tags: the native assertion often precedes the tombstone.
   adb logcat -d -b all -v threadtime > "$RUNNER_TEMP/sera-call-smoke-logcat.txt" || true
   grep -iE 'SeraRtc|webrtc|jni|fatal|check failed|abort|exception|SIGILL|SIGABRT' "$RUNNER_TEMP/sera-call-smoke-logcat.txt" | tail -n 240 || true
   adb logcat -d -b crash -v threadtime || true
   exit 1
 fi
-echo "Signed WebRTC engine created audio offers twice without crashing."
+echo "Signed WebRTC engine created audio/video offers and tore down video renderers twice."
