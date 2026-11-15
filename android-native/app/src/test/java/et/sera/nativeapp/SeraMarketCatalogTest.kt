@@ -13,4 +13,11 @@ class SeraMarketCatalogTest {
         assertTrue(marketMatches(item,"","service"))
         assertFalse(marketMatches(item,"","digital"))
     }
+    @Test fun sellerDraftRejectsInvalidInputs(){
+        assertTrue(validMarketDraft("Desk","Office desk","product","Addis",0))
+        assertFalse(validMarketDraft("Desk","Office desk","product","Addis",-1))
+        assertFalse(validMarketDraft("Desk","Office desk","other","Addis",50))
+        assertFalse(validMarketDraft("x","Office desk","product","Addis",50))
+        assertFalse(validMarketDraft("Desk","Office desk","product","Addis",null))
+    }
 }

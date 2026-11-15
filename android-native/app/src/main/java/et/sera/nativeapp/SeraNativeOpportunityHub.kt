@@ -2,8 +2,24 @@ package et.sera.nativeapp
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import kotlinx.coroutines.launch
+import java.util.UUID
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,49 +51,97 @@ import java.net.URL
     }
 }
 
-@Composable private fun opText(en:String,am:String,om:String):String =
+@Composable internal fun opText(en:String,am:String,om:String):String =
     when(LocalConfiguration.current.locales[0].language){"am"->am;"om"->om;else->en}
 
-internal data class SeraMarketItem(val id:String,val title:String,val description:String,val category:String,val location:String,val priceEtb:Long)
+internal data class SeraMarketItem(val id:String,val title:String,val description:String,val category:String,val location:String,val priceEtb:Long,val status:String="active")
 internal fun marketMatches(item:SeraMarketItem,query:String,category:String):Boolean =
     (category=="all"||item.category==category) &&
     (query.isBlank()||listOf(item.title,item.description,item.location).any{it.contains(query.trim(),ignoreCase=true)})
 
-// Authenticated read only; never substitutes fabricated listings for an unavailable service.
-private fun marketRows(token:String):Result<List<SeraMarketItem>> = runCatching {
+// Authenticated PostgREST access. No service key, no fabricated listings.
+private fun marketRequest(token:String,path:String,method:String="GET",body:JSONObject?=null):JSONArray {
     require(token.isNotBlank()&&BuildConfig.SUPABASE_URL.isNotBlank()&&BuildConfig.SUPABASE_ANON_KEY.isNotBlank())
-    val connection=URL(BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_market_listings?select=id,title,description,category,location,price_etb&status=eq.active&order=created_at.desc&limit=60").openConnection() as HttpURLConnection
+    val connection=URL(BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/"+path).openConnection() as HttpURLConnection
     try {
+        connection.requestMethod=method
         connection.connectTimeout=12000;connection.readTimeout=15000
         connection.setRequestProperty("apikey",BuildConfig.SUPABASE_ANON_KEY)
         connection.setRequestProperty("Authorization","Bearer "+token)
+        connection.setRequestProperty("Accept","application/json")
+        if(body!=null){
+            connection.setRequestProperty("Content-Type","application/json")
+            connection.setRequestProperty("Prefer","return=representation")
+            connection.doOutput=true
+            connection.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}
+        }
         check(connection.responseCode in 200..299)
-        val array=JSONArray(connection.inputStream.bufferedReader().use{it.readText()})
-        (0 until array.length()).map { i -> array.getJSONObject(i).let { o ->
-            SeraMarketItem(o.getString("id"),o.getString("title"),o.optString("description"),o.getString("category"),o.optString("location"),o.getLong("price_etb"))
-        }}
+        val response=connection.inputStream.bufferedReader().use{it.readText()}
+        return if(response.isBlank())JSONArray() else JSONArray(response)
     } finally {connection.disconnect()}
 }
+private val marketFields="id,title,description,category,location,price_etb,status"
+private fun marketRows(token:String,userId:String,mine:Boolean):Result<List<SeraMarketItem>> = runCatching {
+    val filter=if(mine)"owner_id=eq."+UUID.fromString(userId) else "status=eq.active"
+    val array=marketRequest(token,"sera_market_listings?select="+marketFields+"&"+filter+"&order=created_at.desc&limit=60")
+    (0 until array.length()).map { i -> array.getJSONObject(i).let { o ->
+        SeraMarketItem(o.getString("id"),o.getString("title"),o.optString("description"),o.getString("category"),o.optString("location"),o.getLong("price_etb"),o.getString("status"))
+    }}
+}
+internal fun validMarketDraft(title:String,description:String,category:String,location:String,price:Long?):Boolean =
+    title.trim().length in 3..160 && description.trim().length in 3..4000 &&
+    category in listOf("product","service","digital") && location.trim().length in 2..160 &&
+    price!=null && price in 0L..1000000000L
+
+private fun submitMarket(token:String,id:String,title:String,description:String,category:String,location:String,price:Long):Boolean {
+    val body=JSONObject().put("id",id).put("title",title.trim()).put("description",description.trim()).put("category",category).put("location",location.trim()).put("price_etb",price)
+    return try {
+        marketRequest(token,"sera_market_listings?select="+marketFields,"POST",body).optJSONObject(0)?.optString("id")==id
+    } catch (_:Exception) {
+        // A timeout may follow a committed insert. Confirm the same id; never create a second listing.
+        runCatching {
+            val row=marketRequest(token,"sera_market_listings?select="+marketFields+"&id=eq."+UUID.fromString(id)).optJSONObject(0)
+            row!=null&&row.optString("title")==title.trim()&&row.optString("description")==description.trim()&&row.optString("category")==category&&row.optString("location")==location.trim()&&row.optLong("price_etb")==price
+        }.getOrDefault(false)
+    }
+}
+
 @Composable private fun SeraMarketCatalog(token:String,userId:String,modifier:Modifier=Modifier) {
     var query by rememberSaveable(userId){mutableStateOf("")}
     var category by rememberSaveable(userId){mutableStateOf("all")}
-    var rows by remember(userId,token){mutableStateOf<List<SeraMarketItem>>(emptyList())}
-    var loading by remember(userId,token){mutableStateOf(true)}
-    var failed by remember(userId,token){mutableStateOf(false)}
+    var mine by rememberSaveable(userId){mutableStateOf(false)}
+    var rows by remember(userId,token,mine){mutableStateOf<List<SeraMarketItem>>(emptyList())}
+    var loading by remember(userId,token,mine){mutableStateOf(true)}
+    var failed by remember(userId,token,mine){mutableStateOf(false)}
     var reload by remember(userId,token){mutableIntStateOf(0)}
-    var selected by remember(userId,token){mutableStateOf<SeraMarketItem?>(null)}
-    LaunchedEffect(userId,token,reload){
+    var selected by remember(userId,token,mine){mutableStateOf<SeraMarketItem?>(null)}
+    var creating by rememberSaveable(userId){mutableStateOf(false)}
+    var notice by remember(userId,token){mutableStateOf(false)}
+    var closing by remember(userId,token){mutableStateOf(false)}
+    var actionError by remember(userId,token){mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    LaunchedEffect(userId,token,mine,reload){
         loading=true;failed=false
-        val result=withContext(Dispatchers.IO){marketRows(token)}
+        val result=withContext(Dispatchers.IO){marketRows(token,userId,mine)}
         rows=result.getOrDefault(emptyList());failed=result.isFailure;loading=false
     }
     val labels=listOf("all" to opText("All","ሁሉም","Hunda"),"product" to opText("Products","ምርቶች","Oomishaalee"),"service" to opText("Services","አገልግሎቶች","Tajaajiloota"),"digital" to opText("Digital","ዲጂታል","Dijitaalaa"))
     val visible=remember(rows,query,category){rows.filter{marketMatches(it,query,category)}}
     Column(modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        Text(opText("Marketplace","ገበያ","Gabaa"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+            Text(opText("Marketplace","ገበያ","Gabaa"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+            Button(onClick={creating=true},enabled=token.isNotBlank()&&!failed&&!loading,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087E83)),shape=RoundedCornerShape(18.dp)){
+                Text(opText("+ Sell","+ ሽያጭ","+ Gurguri"))
+            }
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            FilterChip(selected=!mine,onClick={mine=false;notice=false},label={Text(opText("Discover","አስስ","Sakatta'i"))})
+            FilterChip(selected=mine,onClick={mine=true},label={Text(opText("My listings","የእኔ ማስታወቂያዎች","Tarree koo"))})
+        }
+        if(notice)Text(opText("Submitted for review. Your listing is not public yet.","ለግምገማ ቀርቧል። ገና ለሕዝብ አልታተመም።","Mirkaneessaaf ergame. Ammatti ummataaf hin mul'atu."),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(query,{query=it.take(100)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(16.dp),label={Text(opText("Search listings","ማስታወቂያዎችን ፈልግ","Tarree barbaadi"))})
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            labels.forEach{(id,label)->FilterChip(selected=category==id,onClick={category=id},label={Text(label)},modifier=Modifier.weight(1f))}
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            labels.forEach{(id,label)->FilterChip(selected=category==id,onClick={category=id},label={Text(label)})}
         }
         if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(failed){
@@ -86,26 +150,82 @@ private fun marketRows(token:String):Result<List<SeraMarketItem>> = runCatching 
         }else if(!loading&&visible.isEmpty()){
             Text(opText("No matching listings yet.","የሚዛመድ ማስታወቂያ ገና የለም።","Tarreen walsimu hin jiru."))
         }
-        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)){
+        LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)){
             items(visible,key={it.id}){item->
-                ElevatedCard(onClick={selected=item},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){
-                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                        Text(item.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                        Text(item.location,style=MaterialTheme.typography.bodySmall)
-                        Text(item.priceEtb.toString()+" ETB",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+                ElevatedCard(onClick={selected=item;actionError=false},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){
+                    Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                        Box(Modifier.fillMaxWidth().height(104.dp).background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.Center){
+                            Icon(when(item.category){"service"->Icons.Outlined.Build;"digital"->Icons.Outlined.Devices;else->Icons.Outlined.ShoppingBag},contentDescription=null,tint=MaterialTheme.colorScheme.onSecondaryContainer,modifier=Modifier.size(36.dp))
+                        }
+                        Column(Modifier.padding(start=12.dp,end=12.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                            Text(item.title,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            Text(item.location,style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            Text(item.priceEtb.toString()+" ETB",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+                            if(mine)Text(marketStatus(item.status),style=MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
             }
         }
     }
+    if(creating)MarketSellerSheet(token,userId,onClose={creating=false},onSubmitted={creating=false;mine=true;query="";category="all";notice=true;reload++})
     selected?.let{item->
-        SeraSignatureSheet(onDismissRequest={selected=null}){
-            Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        SeraSignatureSheet(onDismissRequest={if(!closing)selected=null}){
+            Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(item.title,style=MaterialTheme.typography.headlineSmall)
                 Text(item.priceEtb.toString()+" ETB",color=MaterialTheme.colorScheme.primary)
                 Text(item.location);Text(item.description)
-                OutlinedButton(onClick={selected=null},modifier=Modifier.fillMaxWidth()){Text(opText("Close","ዝጋ","Cufi"))}
+                if(mine)Text(marketStatus(item.status))
+                if(actionError)Text(opText("Unable to close listing. Retry.","መዝጋት አልተቻለም። ይሞክሩ።","Cufuun hin danda'amne. Irra deebi'i."),color=MaterialTheme.colorScheme.error)
+                if(mine&&item.status in listOf("pending","active"))Button(onClick={closing=true;actionError=false;scope.launch{
+                    val ok=withContext(Dispatchers.IO){runCatching{marketRequest(token,"sera_market_listings?id=eq."+UUID.fromString(item.id)+"&select=id,status","PATCH",JSONObject().put("status","closed")).optJSONObject(0)?.optString("status")=="closed"}.getOrDefault(false)}
+                    closing=false;if(ok){selected=null;reload++}else actionError=true
+                }},enabled=!closing,modifier=Modifier.fillMaxWidth()){Text(opText("Close listing","ማስታወቂያውን ዝጋ","Tarree cufi"))}
+                OutlinedButton(onClick={selected=null},enabled=!closing,modifier=Modifier.fillMaxWidth()){Text(opText("Back","ተመለስ","Deebi'i"))}
             }
+        }
+    }
+}
+@Composable private fun marketStatus(status:String)=when(status){
+    "pending"->opText("Pending review","በግምገማ ላይ","Mirkaneessa eega")
+    "active"->opText("Active","ንቁ","Hojii irra jira")
+    "closed"->opText("Closed","ተዘግቷል","Cufame")
+    else->opText("Rejected","ውድቅ ተደርጓል","Didame")
+}
+@Composable private fun MarketSellerSheet(token:String,userId:String,onClose:()->Unit,onSubmitted:()->Unit){
+    var id by rememberSaveable(userId){mutableStateOf(UUID.randomUUID().toString())}
+    var title by rememberSaveable(userId){mutableStateOf("")}
+    var description by rememberSaveable(userId){mutableStateOf("")}
+    var category by rememberSaveable(userId){mutableStateOf("product")}
+    var location by rememberSaveable(userId){mutableStateOf("")}
+    var price by rememberSaveable(userId){mutableStateOf("")}
+    var consent by remember(userId){mutableStateOf(false)}
+    var busy by remember(userId){mutableStateOf(false)}
+    var error by remember(userId){mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    val amount=price.toLongOrNull()
+    val valid=validMarketDraft(title,description,category,location,amount)
+    SeraSignatureSheet(onDismissRequest={if(!busy)onClose()},canDismiss=!busy){
+        Column(Modifier.fillMaxWidth().heightIn(max=720.dp).imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Text(opText("Sell on Sera","በSera ይሽጡ","Sera irratti gurguri"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+            Text(opText("Listings are reviewed before publication.","ማስታወቂያዎች ከህትመት በፊት ይገመገማሉ።","Tarreewwan maxxanfamuu dura ni ilaalamu."),style=MaterialTheme.typography.bodySmall)
+            OutlinedTextField(title,{title=it.take(160)},enabled=!busy,label={Text(opText("Listing title","የማስታወቂያ ርዕስ","Mata duree tarree"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                listOf("product" to opText("Product","ምርት","Oomisha"),"service" to opText("Service","አገልግሎት","Tajaajila"),"digital" to opText("Digital","ዲጂታል","Dijitaalaa")).forEach{(key,label)->FilterChip(selected=category==key,onClick={category=key},enabled=!busy,label={Text(label)})}
+            }
+            OutlinedTextField(location,{location=it.take(160)},enabled=!busy,label={Text(opText("City or location","ከተማ ወይም ቦታ","Magaalaa ykn bakka"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(price,{price=it.filter{c->c in '0'..'9'}.take(10)},enabled=!busy,label={Text(opText("Price (ETB)","ዋጋ (ብር)","Gatii (ETB)"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(description,{description=it.take(4000)},enabled=!busy,label={Text(opText("Description","መግለጫ","Ibsa"))},minLines=4,modifier=Modifier.fillMaxWidth())
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Checkbox(checked=consent,onCheckedChange={consent=it},enabled=!busy)
+                Text(opText("I own or am authorized to offer this item. The details are accurate and legal.","ይህን ለመሸጥ መብት አለኝ። መረጃው ትክክለኛና ሕጋዊ ነው።","Kana dhiheessuuf mirga qaba. Odeeffannoon sirrii fi seera qabeessa dha."),style=MaterialTheme.typography.bodySmall)
+            }
+            if(error)Text(opText("Submission could not be confirmed. Retry with the same details.","መላኩ አልተረጋገጠም። በተመሳሳይ መረጃ ይሞክሩ።","Ergaan hin mirkanoofne. Odeeffannoo wal fakkaatuun irra deebi'i."),color=MaterialTheme.colorScheme.error)
+            Button(onClick={val p=amount?:return@Button;busy=true;error=false;scope.launch{
+                val ok=withContext(Dispatchers.IO){submitMarket(token,id,title,description,category,location,p)}
+                busy=false;if(ok)onSubmitted()else error=true
+            }},enabled=valid&&consent&&!busy&&token.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087E83))){Text(if(busy)opText("Submitting…","በመላክ ላይ…","Ergamaa jira…")else opText("Submit for review","ለግምገማ ላክ","Mirkaneessaaf ergi"))}
+            TextButton(onClick=onClose,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(opText("Cancel","ሰርዝ","Haqi"))}
         }
     }
 }
