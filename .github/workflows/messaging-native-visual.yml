@@ -76,10 +76,16 @@ jobs:
           script: |
             gradle -p android-native :app:connectedDebugAndroidTest --no-daemon --max-workers=1 -PSERA_ENABLE_LIVE_CALLING=${{ inputs.live_calling || false }}
             mkdir -p native-messaging-qa
+            # AGP removes the app after connected tests. Reinstall and run the two visual
+            # tests explicitly, then collect their files while the app is still installed.
+            adb install -r android-native/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r android-native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -r -e class 'et.sera.nativeapp.MessagingLayoutTest#shortMessagesStayCompactAndReceiptsRemainAccessible,et.sera.nativeapp.PremiumMessageUiTest#quoteNavigationAndAccessibleQuickReaction' et.sera.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > native-messaging-qa/screenshot-tests.txt
+            cat native-messaging-qa/screenshot-tests.txt
+            grep -F 'OK (2 tests)' native-messaging-qa/screenshot-tests.txt
             adb exec-out run-as et.sera.nativeapp cat files/messaging-qa/compact-bubbles.png > native-messaging-qa/compact-bubbles.png
-            test -s native-messaging-qa/compact-bubbles.png
             adb exec-out run-as et.sera.nativeapp cat files/messaging-qa/approved-message-actions.png > native-messaging-qa/approved-message-actions.png
-            test -s native-messaging-qa/approved-message-actions.png
+            python3 -c "import pathlib,struct; files=[pathlib.Path('native-messaging-qa')/n for n in ('compact-bubbles.png','approved-message-actions.png')]; [(lambda b: (b[:8]==bytes.fromhex('89504e470d0a1a0a') and b[12:16]==b'IHDR' and min(struct.unpack('>II',b[16:24]))>1 and b[-12:-8]==bytes(4) and b[-8:-4]==b'IEND') or (_ for _ in ()).throw(ValueError('Invalid PNG screenshot')))(p.read_bytes()) for p in files]"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -86,6 +86,8 @@ class PremiumMessageUiTest {
   compose.onNodeWithContentDescription("More reactions").assertExists()
   val dir=File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,"messaging-qa").apply{mkdirs()}
   File(dir,"approved-message-actions.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
+  // CI collects this actual image after a dedicated instrumentation run, before uninstall.
+  assertTrue("Captured screenshot must be nonempty",File(dir,"approved-message-actions.png").length()>100)
   compose.onNodeWithContentDescription("Message options",useUnmergedTree=true).assertDoesNotExist()
   compose.onNodeWithContentDescription("React ❤️").performClick()
   compose.runOnIdle{assertEquals("❤️",reaction)}
