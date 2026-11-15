@@ -79,11 +79,11 @@ html:has(.sera-marketing-page) {
   display: block;
   width: 40px;
   height: 46px;
-  background: center / contain no-repeat url("/sera-signature/mark-light.svg");
+  background: center / contain no-repeat url("/sera-signature-symbol.svg");
 }
 
 html[data-sera-theme="dark"] .sera-auth-brand-mark {
-  background-image: url("/sera-signature/mark-dark.svg");
+  background-image: url("/sera-signature-symbol.svg");
 }
 
 .sera-auth-header-balance {

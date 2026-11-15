@@ -176,10 +176,10 @@ export function Shell({
         )}
         {authEntryPage ? (
           <Link href="/" className="sera-header-wordmark sera-auth-mark-link" aria-label="Sera home">
-            <span className="sera-auth-brand-mark" aria-hidden="true" />
+            <img className="sera-auth-brand-mark" src="/sera-signature-symbol.svg" alt="" width={34} height={37}/>
           </Link>
         ) : (
-          <Link href={authenticated ? "/feed" : "/"} className="sera-header-wordmark" aria-label="Sera home">Sera</Link>
+          <Link href={authenticated ? "/feed" : "/"} className="sera-header-wordmark sera-official-header-brand" aria-label="Sera home"><img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={27}/><span className="sera-official-wordmark">Sera</span></Link>
         )}
         {authEntryPage ? (
           <span className="sera-auth-header-balance" aria-hidden="true" />
