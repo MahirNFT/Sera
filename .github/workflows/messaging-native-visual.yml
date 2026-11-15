@@ -1,7 +1,7 @@
 name: SERA Native Messaging Visual Regression
 on:
   push:
-    branches: [main, feature/sera-control-center-1, feature/sera-messaging-fluid-164]
+    branches: [main, feature/sera-control-center-1, feature/sera-messaging-fluid-164, feature/sera-camera-166]
     paths:
       - 'android-native/**'
       - 'android-native/app/src/main/java/et/sera/nativeapp/SeraChatDesign.kt'
@@ -73,6 +73,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
           script: |
             gradle -p android-native :app:connectedDebugAndroidTest --no-daemon --max-workers=1 -PSERA_ENABLE_LIVE_CALLING=${{ inputs.live_calling || false }}
             mkdir -p native-messaging-qa

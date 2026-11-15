@@ -37,6 +37,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -102,6 +107,12 @@ internal fun seraCameraDocument(pages:List<NativeChatSelection>):NativeChatSelec
         return NativeChatSelection("Document-${System.currentTimeMillis()}.pdf","application/pdf",output.toByteArray())
     }finally{doc.close()}
 }
+internal fun seraCameraRotate(file:NativeChatSelection):NativeChatSelection{
+    require(file.mime=="image/jpeg")
+    val original=BitmapFactory.decodeByteArray(file.bytes,0,file.bytes.size)?:error("Unreadable photo")
+    val rotated=Bitmap.createBitmap(original,0,0,original.width,original.height,Matrix().apply{postRotate(90f)},true)
+    try{val out=ByteArrayOutputStream();check(rotated.compress(Bitmap.CompressFormat.JPEG,90,out));require(out.size() in 1..SERA_CAMERA_LIMIT);return file.copy(bytes=out.toByteArray())}finally{if(rotated!==original)rotated.recycle();original.recycle()}
+}
 private fun cameraVideo(file:File):NativeChatSelection{
     require(file.length() in 1..SERA_CAMERA_LIMIT.toLong()){"Video exceeds 5 MB"}
     val retriever=MediaMetadataRetriever()
@@ -133,12 +144,15 @@ private fun cameraVideo(file:File):NativeChatSelection{
     var items by remember{mutableStateOf<List<NativeChatSelection>>(emptyList())}
     var review by remember{mutableStateOf(false)}
     var selected by remember{mutableIntStateOf(0)}
+    var timer by remember{mutableIntStateOf(0)}
+    var countdown by remember{mutableIntStateOf(0)}
+    var undo by remember{mutableStateOf<NativeChatSelection?>(null)}
     var alive by remember{mutableStateOf(true)}
     val previewView=remember(context){PreviewView(context).apply{implementationMode=PreviewView.ImplementationMode.COMPATIBLE;scaleType=PreviewView.ScaleType.FILL_CENTER}}
     val cameraPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){permission=it}
     val micPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){sound=it}
     LaunchedEffect(Unit){if(!permission)cameraPermission.launch(Manifest.permission.CAMERA)}
-    DisposableEffect(Unit){onDispose{alive=false;runCatching{recording?.stop()}}}
+    DisposableEffect(owner){val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)runCatching{recording?.stop()}};owner.lifecycle.addObserver(observer);onDispose{owner.lifecycle.removeObserver(observer);alive=false;runCatching{recording?.stop()}}}
     DisposableEffect(permission,mode,front,review,owner){
         var active=true
         var provider:ProcessCameraProvider?=null
@@ -165,12 +179,12 @@ private fun cameraVideo(file:File):NativeChatSelection{
     DisposableEffect(camera){
         val current=camera
         val scale=ScaleGestureDetector(context,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){
-            override fun onScale(detector:ScaleGestureDetector):Boolean{val zoom=current?.cameraInfo?.zoomState?.value?:return false;current.cameraControl.setZoomRatio((zoom.zoomRatio*detector.scaleFactor).coerceIn(zoom.minZoomRatio,zoom.maxZoomRatio));return true}
+            override fun onScale(detector:ScaleGestureDetector):Boolean{val bound=current?:return false;val zoom=bound.cameraInfo.zoomState.value?:return false;bound.cameraControl.setZoomRatio((zoom.zoomRatio*detector.scaleFactor).coerceIn(zoom.minZoomRatio,zoom.maxZoomRatio));return true}
         })
         previewView.setOnTouchListener{_,event->scale.onTouchEvent(event);if(event.action==MotionEvent.ACTION_UP&&!scale.isInProgress&&current!=null){runCatching{current.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(previewView.meteringPointFactory.createPoint(event.x,event.y)).build())}};true}
         onDispose{previewView.setOnTouchListener(null)}
     }
-    fun accept(file:NativeChatSelection){if(!alive)return;items=if(mode==CameraMode.VIDEO)listOf(file) else (items+file).take(4);selected=items.lastIndex;review=true}
+    fun accept(file:NativeChatSelection){if(!alive)return;undo=null;items=if(mode==CameraMode.VIDEO)listOf(file) else (items+file).take(4);selected=items.lastIndex;review=true}
     fun takePhoto(){
         val capture=photo?:return
         if(busy||items.size>=4)return
@@ -210,15 +224,19 @@ private fun cameraVideo(file:File):NativeChatSelection{
             }
         }catch(e:Exception){file.delete();recording=null;busy=false;error="Recording unavailable. Try silent video."}
     }
+    fun shutter(){if(mode==CameraMode.VIDEO){record();return};if(timer==0){takePhoto();return};if(busy)return;busy=true;scope.launch{try{for(n in timer downTo 1){countdown=n;delay(1000)}}finally{countdown=0;busy=false};if(alive)takePhoto()}}
     val gallery=rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()){uri->
-        if(uri!=null){busy=true;scope.launch{try{val file=withContext(Dispatchers.IO){selectChatFile(context,uri)};items=listOf(file);mode=if(file.mime=="video/mp4")CameraMode.VIDEO else CameraMode.PHOTO;selected=0;review=true}catch(e:Exception){error=e.message?:"Could not import media"}finally{busy=false}}}
+        if(uri!=null){busy=true;scope.launch{try{val file=withContext(Dispatchers.IO){
+            val imported=selectChatFile(context,uri)
+            if(imported.mime.startsWith("image/")){val temp=cameraTemp(context,"jpg");try{temp.writeBytes(imported.bytes);seraCameraPhoto(temp)}finally{temp.delete()}}else imported
+        };items=listOf(file);mode=if(file.mime=="video/mp4")CameraMode.VIDEO else CameraMode.PHOTO;selected=0;review=true}catch(e:Exception){error=e.message?:"Could not import media"}finally{busy=false}}}
     }
     Dialog(onDismissRequest={if(!busy)onDismiss()},properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnBackPress=!busy,dismissOnClickOutside=false)){
         Column(Modifier.fillMaxSize().background(Color(0xFF101717)).systemBarsPadding().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 IconButton(onClick=onDismiss,enabled=!busy){Icon(Icons.Outlined.Close,"Close camera",tint=Color.White)}
                 Column(Modifier.weight(1f)){Text("Sera Camera",color=Color.White,fontSize=19.sp);Text(if(review)"Review for $recipient" else "Capture · Create · Connect",color=Color(0xFFB8D6D4),fontSize=12.sp)}
-                if(!review){IconButton(onClick={grid=!grid}){Icon(Icons.Outlined.GridOn,"Composition grid",tint=if(grid)Color(0xFF66DAD0)else Color.White)}
+                if(!review){if(mode!=CameraMode.VIDEO)TextButton(onClick={timer=when(timer){0->3;3->10;else->0}},enabled=!busy){Text(if(timer==0)"Timer" else "${timer}s",color=Color.White)};IconButton(onClick={grid=!grid}){Icon(Icons.Outlined.GridOn,"Composition grid",tint=if(grid)Color(0xFF66DAD0)else Color.White)}
                     if(mode!=CameraMode.VIDEO)IconButton(onClick={flash=when(flash){ImageCapture.FLASH_MODE_OFF->ImageCapture.FLASH_MODE_AUTO;ImageCapture.FLASH_MODE_AUTO->ImageCapture.FLASH_MODE_ON;else->ImageCapture.FLASH_MODE_OFF}}){Icon(Icons.Outlined.FlashOn,"Flash",tint=if(flash==ImageCapture.FLASH_MODE_OFF)Color.Gray else Color.White)}
                 }
             }
@@ -236,16 +254,22 @@ private fun cameraVideo(file:File):NativeChatSelection{
                     if(grid)androidx.compose.foundation.Canvas(Modifier.fillMaxSize()){for(i in 1..2){drawLine(Color.White.copy(alpha=.35f),androidx.compose.ui.geometry.Offset(size.width*i/3,0f),androidx.compose.ui.geometry.Offset(size.width*i/3,size.height));drawLine(Color.White.copy(alpha=.35f),androidx.compose.ui.geometry.Offset(0f,size.height*i/3),androidx.compose.ui.geometry.Offset(size.width,size.height*i/3))}}
                     if(camera==null)CircularProgressIndicator(color=cameraTeal)
                 }else Column(horizontalAlignment=Alignment.CenterHorizontally){Text("Camera permission is required",color=Color.White);TextButton(onClick={cameraPermission.launch(Manifest.permission.CAMERA)}){Text("Allow camera")}}
+                if(countdown>0)Text(countdown.toString(),color=Color.White,fontSize=64.sp)
                 if(recording!=null)Surface(color=Color(0xFFB52D3E),shape=CircleShape,modifier=Modifier.align(Alignment.TopCenter).padding(14.dp)){Text("REC · ${seconds}s",color=Color.White,modifier=Modifier.padding(horizontal=16.dp,vertical=6.dp))}
             }
             if(error.isNotBlank())Text(error,color=Color(0xFFFFB4AB),fontSize=13.sp)
             if(review){
                 Text("${items.size} item(s) · ${items.sumOf{it.bytes.size}/1024} KB · Review before sending",color=Color.White,fontSize=12.sp)
-                if(items.size>1)LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){itemsIndexed(items){i,file->Box(Modifier.border(2.dp,if(i==selected)cameraTeal else Color.Transparent,RoundedCornerShape(10.dp)).clickable{selected=i}){SeraAttachmentThumbnail(file,cameraTeal)}}}
+                if(items.size>1)LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){itemsIndexed(items){i,file->Box(Modifier.border(2.dp,if(i==selected)cameraTeal else Color.Transparent,RoundedCornerShape(10.dp)).clickable{if(!busy){selected=i;undo=null}}){SeraAttachmentThumbnail(file,cameraTeal)}}}
+                if(items.getOrNull(selected)?.mime?.startsWith("image/")==true)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                    TextButton(enabled=!busy,onClick={val index=selected;val original=items[index];busy=true;scope.launch{try{val rotated=withContext(Dispatchers.Default){seraCameraRotate(original)};undo=original;items=items.mapIndexed{i,item->if(i==index)rotated else item}}catch(e:Exception){error="Could not rotate photo"}finally{busy=false}}}){Text("Rotate",color=Color.White)}
+                    TextButton(enabled=!busy&&undo!=null,onClick={val old=undo;if(old!=null){items=items.mapIndexed{i,item->if(i==selected)old else item};undo=null}}){Text("Undo",color=Color.White)}
+                    TextButton(enabled=!busy&&selected>0,onClick={val next=items.toMutableList();java.util.Collections.swap(next,selected,selected-1);items=next;selected--;undo=null}){Text("Move left",color=Color.White)}
+                }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-                    TextButton(onClick={items=items.filterIndexed{i,_->i!=selected};selected=0;if(items.isEmpty())review=false}){Text("Remove",color=Color.White)}
-                    TextButton(enabled=mode!=CameraMode.VIDEO&&items.size<4,onClick={review=false}){Text("Add another",color=Color.White)}
-                    TextButton(onClick={items=emptyList();review=false}){Text("Retake",color=Color.White)}
+                    TextButton(enabled=!busy,onClick={undo=null;items=items.filterIndexed{i,_->i!=selected};selected=0;if(items.isEmpty())review=false}){Text("Remove",color=Color.White)}
+                    TextButton(enabled=!busy&&mode!=CameraMode.VIDEO&&items.size<4,onClick={undo=null;review=false}){Text("Add another",color=Color.White)}
+                    TextButton(enabled=!busy,onClick={undo=null;items=emptyList();review=false}){Text("Retake",color=Color.White)}
                 }
                 Button(enabled=!busy,onClick={if(mode==CameraMode.DOCUMENT){busy=true;scope.launch{try{onMedia(listOf(withContext(Dispatchers.IO){seraCameraDocument(items)}))}catch(e:Exception){error=e.message?:"PDF export failed"}finally{busy=false}}}else onMedia(items)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=cameraTeal)){Text(if(mode==CameraMode.DOCUMENT)"Add PDF to chat" else "Add to chat")}
             }else{
@@ -253,7 +277,7 @@ private fun cameraVideo(file:File):NativeChatSelection{
                 if(mode==CameraMode.VIDEO)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){Text("Sound",color=Color.White);Switch(checked=sound,onCheckedChange={if(it&&!granted(context,Manifest.permission.RECORD_AUDIO))micPermission.launch(Manifest.permission.RECORD_AUDIO)else sound=it},enabled=!busy);Text(" · Up to 30s / 5 MB",color=Color.White,fontSize=11.sp)}
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick={gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))},enabled=!busy){Icon(Icons.Outlined.PhotoLibrary,"Gallery",tint=Color.White)}
-                    Box(Modifier.size(76.dp).border(3.dp,Color.White,CircleShape).padding(7.dp).clip(CircleShape).background(if(recording!=null)Color(0xFFDA424C)else if(mode==CameraMode.VIDEO)cameraTeal else Color.White).clickable(enabled=camera!=null&&(!busy||recording!=null)){if(mode==CameraMode.VIDEO)record()else takePhoto()},contentAlignment=Alignment.Center){if(recording!=null)Icon(Icons.Outlined.Stop,"Stop recording",tint=Color.White)}
+                    Box(Modifier.size(76.dp).border(3.dp,Color.White,CircleShape).padding(7.dp).clip(CircleShape).background(if(recording!=null)Color(0xFFDA424C)else if(mode==CameraMode.VIDEO)cameraTeal else Color.White).semantics{contentDescription=if(recording!=null)"Stop recording" else if(mode==CameraMode.VIDEO)"Record video" else "Take photo"}.clickable(enabled=camera!=null&&(!busy||recording!=null),role=Role.Button){shutter()},contentAlignment=Alignment.Center){if(recording!=null)Icon(Icons.Outlined.Stop,"Stop recording",tint=Color.White)}
                     IconButton(onClick={front=!front},enabled=!busy){Icon(Icons.Outlined.Cameraswitch,"Switch camera",tint=Color.White)}
                 }
                 if(recording!=null)TextButton(onClick={runCatching{if(paused)recording?.resume()else recording?.pause();paused=!paused}}){Text(if(paused)"Resume" else "Pause",color=Color.White)}

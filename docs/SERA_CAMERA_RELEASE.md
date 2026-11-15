@@ -1,0 +1,4 @@
+# Sera Camera — standalone Android release
+Proposed version 1.0.166 (168); do not publish or bump release-version.properties until 1.0.165 is verified and integrated.
+Initial slice: composer entry, CameraX full-screen photo/video/document, review, four-photo album, rotate/undo, basic multipage PDF, private draft handoff. Existing chat transport caps attachments at 5 MiB; clip recording limits reserve container overhead. No automatic upload, no public sharing, no camera use during active calling.
+Required before production: actual camera instrumentation, signed camera/calling/upgrade/feed checks, physical low-end Android test, real attachment delivery and localization. Advanced editing (crop/filter/text/annotation, video trim/cover/speed), document edge correction, persistent capture drafts, full-resolution quality selection and any larger attachment policy remain subsequent implementation milestones. Do not claim them shipped.
