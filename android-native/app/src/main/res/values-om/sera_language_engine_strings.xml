@@ -174,4 +174,15 @@
     <string name="drawer_check_updates">Fooyya’iinsa sakatta’i</string>
     <string name="drawer_not_checked">Hanga ammaatti hin sakatta’amne</string>
     <string name="drawer_up_to_date">Fooyya’iinsa ammaa</string>
+    <string name="profile_editor_discard_question">Jijjiirama piroofaayilii dhiisuu?</string>
+    <string name="profile_editor_discard_detail">Jijjiiramni piroofaayilii ogummaa hin olkaa’amne ni bada.</string>
+    <string name="profile_editor_discard">Dhiisi</string>
+    <string name="profile_editor_continue">Gulaaluu itti fufi</string>
+    <string name="profile_editor_title">Piroofaayilii ogummaa gulaali</string>
+    <string name="profile_editor_detail">Dandeettii, muuxannoo fi seenaa ogummaa kee dhiheessi.</string>
+    <string name="profile_editor_headline">Mata duree ogummaa</string>
+    <string name="profile_editor_skills">Dandeettiiwwan</string>
+    <string name="profile_editor_about">Waa’ee koo</string>
+    <string name="profile_editor_saving">Olkaa’aa jira…</string>
+    <string name="profile_editor_save">Jijjiirama olkaa’i</string>
 </resources>
