@@ -106,7 +106,7 @@ internal fun seraCallRingAlpha(progress:Float)=.85f-.40f*progress.coerceIn(0f,1f
             SeraVoiceAvatar(name,photo,c.primary,false,Modifier)
             IconButton(onClick=onDone,modifier=Modifier.align(Alignment.TopEnd).size(44.dp).testTag("sera_voice_summary_close")){
                 Box(Modifier.size(36.dp).background(c.surfaceVariant.copy(alpha=.75f),CircleShape),contentAlignment=Alignment.Center){
-                    Icon(Icons.Outlined.Close,androidx.compose.ui.res.stringResource(R.string.close),tint=c.onSurfaceVariant,modifier=Modifier.size(21.dp))
+                    Icon(Icons.Outlined.Close,stringResource(R.string.close),tint=c.onSurfaceVariant,modifier=Modifier.size(21.dp))
                 }
             }
         }

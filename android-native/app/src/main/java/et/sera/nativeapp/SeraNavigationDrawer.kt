@@ -1,6 +1,5 @@
 package et.sera.nativeapp
 
-import androidx.compose.ui.res.stringResource
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -83,7 +82,7 @@ internal fun SeraNavigationDrawer(
         drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
     ) {
         Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=12.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Sera",color=MaterialTheme.colorScheme.primary,fontSize=25.sp,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f));IconButton(onClick=onClose){Icon(Icons.Outlined.Close,"Close menu")}}
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Sera",color=MaterialTheme.colorScheme.primary,fontSize=25.sp,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f));IconButton(onClick=onClose){Icon(Icons.Outlined.Close,stringResource(R.string.drawer_close_menu))}}
             Spacer(Modifier.height(8.dp))
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.fillMaxWidth().clickable{onNavigate("Profile")}.padding(vertical=12.dp,horizontal=4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -91,7 +90,7 @@ internal fun SeraNavigationDrawer(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){Text(identity.lineSequence().firstOrNull()?.takeIf{it.isNotBlank()}?:"Sera professional",maxLines=2,fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f,fill=false));if(identityVerified)SeraIdentityBadge()}
-                        Text(headline.ifBlank{"View profile"},color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp,maxLines=2)
+                        Text(headline.ifBlank{stringResource(R.string.view_profile)},color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp,maxLines=2)
                     }
                     Icon(Icons.Outlined.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -123,7 +122,7 @@ internal fun SeraNavigationDrawer(
             NavigationDrawerItem(label = { Text(stringResource(R.string.sign_out_short)) }, selected = false,
                 icon = { Icon(Icons.Outlined.Logout, contentDescription = null) },
                 onClick = {confirmSignOut=true})
-            Text("Sera · v${BuildConfig.VERSION_NAME} · Developed by Hisab Technologies",
+            Text(stringResource(R.string.drawer_version,BuildConfig.VERSION_NAME),
                 fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 14.dp, bottom = 8.dp))
         }
@@ -143,22 +142,22 @@ internal fun SeraDrawerUpdateCard(status:String,version:String?,progress:Int?,no
                 }
                 Column(Modifier.weight(1f)){
                     Text(stringResource(R.string.app_updates),fontWeight=FontWeight.Bold,fontSize=15.sp,color=colors.onSurface)
-                    Text("Installed v${BuildConfig.VERSION_NAME}",fontSize=12.sp,color=colors.onSurfaceVariant)
+                    Text(stringResource(R.string.drawer_installed,BuildConfig.VERSION_NAME),fontSize=12.sp,color=colors.onSurfaceVariant)
                 }
             }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 if(status=="Up to date")Icon(Icons.Outlined.CheckCircleOutline,null,tint=colors.primary,modifier=Modifier.size(17.dp))
-                Text(status,fontWeight=FontWeight.SemiBold,fontSize=12.sp,color=colors.primary,modifier=Modifier.weight(1f))
+                Text(when(status){"Not checked yet"->stringResource(R.string.drawer_not_checked);"Up to date"->stringResource(R.string.drawer_up_to_date);else->status},fontWeight=FontWeight.SemiBold,fontSize=12.sp,color=colors.primary,modifier=Modifier.weight(1f))
             }
-            if(version!=null)Text("New version: v$version",fontSize=12.sp,color=colors.onSurfaceVariant)
+            if(version!=null)Text(stringResource(R.string.drawer_new_version,version),fontSize=12.sp,color=colors.onSurfaceVariant)
             if(progress!=null)LinearProgressIndicator(progress={progress.coerceIn(0,100)/100f},modifier=Modifier.fillMaxWidth())
-            Text("Automatic downloads enabled",fontSize=11.sp,color=colors.onSurfaceVariant)
+            Text(stringResource(R.string.drawer_auto_download),fontSize=11.sp,color=colors.onSurfaceVariant)
             if(notice.isNotBlank())Text(notice,fontSize=12.sp,color=colors.onSurfaceVariant)
-            if(canInstall||permission) Button(onClick=onInstall,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)){Text(if(permission)"Allow installation" else "Install update")}
+            if(canInstall||permission) Button(onClick=onInstall,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)){Text(stringResource(if(permission)R.string.drawer_allow_install else R.string.drawer_install))}
             else OutlinedButton(onClick=onCheck,enabled=!checking&&version==null,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)){
                 Icon(Icons.Outlined.Refresh,null,Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if(checking)"Checking…" else "Check for updates",fontSize=12.sp)
+                Text(stringResource(if(checking)R.string.drawer_checking else R.string.drawer_check_updates),fontSize=12.sp)
             }
         }
     }

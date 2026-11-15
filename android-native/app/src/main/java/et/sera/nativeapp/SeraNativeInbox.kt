@@ -1,5 +1,6 @@
 package et.sera.nativeapp
 
+
 import androidx.compose.ui.platform.testTag
 
 import android.content.Context
@@ -993,7 +994,7 @@ private class InboxController(
                 HorizontalDivider(color=inboxSoft,thickness=1.dp)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
                 if(!thread.initialMessagesLoaded&&error.isBlank())LinearProgressIndicator(Modifier.fillMaxWidth())
-                if(thread.cachedHistory)Text("Saved messages · syncing…",fontSize=11.sp,color=muted,modifier=Modifier.padding(horizontal=12.dp,vertical=4.dp))
+                if(thread.cachedHistory)Text(stringResource(R.string.language_saved_messages_sync),fontSize=11.sp,color=muted,modifier=Modifier.padding(horizontal=12.dp,vertical=4.dp))
                 val shown = mergeAcknowledgedText(messages,thread.textAcknowledged)
                 val legacy = queued?.takeIf{it.file==null&&it.album.isEmpty()}?.let{NativeQueuedText(it.clientId,it.body,it.replyId,java.time.Instant.now().toString(),if(sendFailed)TextSendStage.Failed else TextSendStage.Ready)}
                 val pending = (thread.textQueue + listOfNotNull(legacy)).filterNot{p->shown.any{it.senderId==userId&&it.clientId==p.id}}

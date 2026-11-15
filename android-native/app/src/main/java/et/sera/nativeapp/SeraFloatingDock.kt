@@ -71,7 +71,7 @@ internal fun SeraFloatingDock(
         ) {
             sections.forEach { section ->
                 val active = selected == section
-                val exploreLabel = androidx.compose.ui.res.stringResource(R.string.explore_title)
+                val exploreLabel = stringResource(R.string.explore_title)
                 val tint by animateColorAsState(
                     targetValue = if (active) dockActive else dockIdle,
                     animationSpec = spring(),

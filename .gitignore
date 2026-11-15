@@ -8,3 +8,6 @@ out/
 
 next-env.d.ts
 supabase/.temp/
+
+# Private Benaiah font evaluation; redistribution license not confirmed.
+/android-native/app/src/debug/res/font/sera_benaiah.ttf

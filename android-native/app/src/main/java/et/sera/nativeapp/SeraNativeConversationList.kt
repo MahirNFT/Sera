@@ -44,7 +44,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Call
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -116,24 +115,24 @@ import java.net.URL
     Column(Modifier.fillMaxSize()){
             Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically){
                 if(onInboxExit!=null)IconButton(onClick=onInboxExit,modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.ArrowBack,"Back",tint=inboxInk)}
-                Text("Messages",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,color=inboxInk,modifier=Modifier.weight(1f).padding(start=if(onInboxExit==null)6.dp else 2.dp))
-                if(userId.isNotBlank())Box{IconButton(onClick={inboxMenu=true}){Icon(Icons.Outlined.MoreVert,"Messaging menu",tint=accent)};DropdownMenu(expanded=inboxMenu,onDismissRequest={inboxMenu=false}){DropdownMenuItem(text={Text("All starred messages")},onClick={inboxMenu=false;onStarred()});DropdownMenuItem(text={Text("Messaging settings")},onClick={inboxMenu=false;controls=true})}}
-                TextButton(onClick=onCompany,contentPadding=PaddingValues(horizontal=8.dp)){Icon(Icons.Outlined.WorkOutline,null,tint=accent,modifier=Modifier.size(18.dp));Spacer(Modifier.width(5.dp));Text("Company",fontSize=12.sp,color=accent)}
+                Text(stringResource(R.string.messages),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,color=inboxInk,modifier=Modifier.weight(1f).padding(start=if(onInboxExit==null)6.dp else 2.dp))
+                if(userId.isNotBlank())Box{IconButton(onClick={inboxMenu=true}){Icon(Icons.Outlined.MoreVert,"Messaging menu",tint=accent)};DropdownMenu(expanded=inboxMenu,onDismissRequest={inboxMenu=false}){DropdownMenuItem(text={Text(stringResource(R.string.language_starred_messages))},onClick={inboxMenu=false;onStarred()});DropdownMenuItem(text={Text("Messaging settings")},onClick={inboxMenu=false;controls=true})}}
+                TextButton(onClick=onCompany,contentPadding=PaddingValues(horizontal=8.dp)){Icon(Icons.Outlined.WorkOutline,null,tint=accent,modifier=Modifier.size(18.dp));Spacer(Modifier.width(5.dp));Text(stringResource(R.string.language_company),fontSize=12.sp,color=accent)}
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).height(46.dp).clip(CircleShape).background(inboxSoft).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 Icon(Icons.Outlined.Search,null,tint=muted,modifier=Modifier.size(20.dp))
-                BasicTextField(value=search,onValueChange=onSearch,singleLine=true,textStyle=seraChatBody(MaterialTheme.typography.bodyLarge).copy(color=inboxInk),cursorBrush=SolidColor(accent),modifier=Modifier.weight(1f),decorationBox={inner->Box{if(search.isEmpty())Text("Search conversations",style=MaterialTheme.typography.bodyMedium,color=muted);inner()}})
+                BasicTextField(value=search,onValueChange=onSearch,singleLine=true,textStyle=seraChatBody(MaterialTheme.typography.bodyLarge).copy(color=inboxInk),cursorBrush=SolidColor(accent),modifier=Modifier.weight(1f),decorationBox={inner->Box{if(search.isEmpty())Text(stringResource(R.string.language_search_conversations),style=MaterialTheme.typography.bodyMedium,color=muted);inner()}})
                 if(search.isNotEmpty())IconButton(onClick={onSearch("")},modifier=Modifier.size(36.dp)){Icon(Icons.Outlined.Close,"Clear search",tint=muted,modifier=Modifier.size(18.dp))}
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=!unreadOnly&&!archivedOnly,onClick={unreadOnly=false;archivedOnly=false},label={Text("All")});FilterChip(selected=unreadOnly,onClick={unreadOnly=true;archivedOnly=false},label={Text("Unread")});FilterChip(selected=archivedOnly,onClick={archivedOnly=true;unreadOnly=false},label={Text("Archived")});Spacer(Modifier.weight(1f));val unreadTotal=conversations.sumOf{it.unread};if(unreadTotal>0)Text("${if(unreadTotal>99) "99+" else unreadTotal} unread",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary)}
-            if(swipeError.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically){Text(swipeError,Modifier.weight(1f),color=MaterialTheme.colorScheme.error);TextButton(onClick={swipeError=""}){Text("Dismiss")}}
+            Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=!unreadOnly&&!archivedOnly,onClick={unreadOnly=false;archivedOnly=false},label={Text(stringResource(R.string.language_all))});FilterChip(selected=unreadOnly,onClick={unreadOnly=true;archivedOnly=false},label={Text(stringResource(R.string.language_unread))});FilterChip(selected=archivedOnly,onClick={archivedOnly=true;unreadOnly=false},label={Text(stringResource(R.string.language_archived))});Spacer(Modifier.weight(1f));val unreadTotal=conversations.sumOf{it.unread};if(unreadTotal>0)Text(stringResource(R.string.language_unread_count,if(unreadTotal>99) "99+" else unreadTotal.toString()),fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary)}
+            if(swipeError.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically){Text(swipeError,Modifier.weight(1f),color=MaterialTheme.colorScheme.error);TextButton(onClick={swipeError=""}){Text(stringResource(R.string.language_dismiss))}}
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (error.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically){Text(error,modifier=Modifier.weight(1f),color=MaterialTheme.colorScheme.error,fontSize=12.sp);TextButton(onClick=onRetry){Text("Retry")}}
+            if (error.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically){Text(error,modifier=Modifier.weight(1f),color=MaterialTheme.colorScheme.error,fontSize=12.sp);TextButton(onClick=onRetry){Text(stringResource(R.string.retry))}}
             if (!loading && conversations.isEmpty() && error.isBlank())
-                Text("No conversations yet. Start a conversation from SERA Network.", modifier = Modifier.padding(top = 20.dp))
+                Text(stringResource(R.string.language_no_conversations), modifier = Modifier.padding(top = 20.dp))
             val filtered = remember(conversations,archivedOnly,unreadOnly,search) { conversations.filter { (if(archivedOnly)it.archived else !it.archived&&(!unreadOnly||it.unread>0||it.markedUnread))&&(it.peerName.contains(search.trim(), ignoreCase = true)||it.preview.contains(search.trim(),ignoreCase=true)) }.sortedWith(compareByDescending<NativeConversation>{it.pinned}.thenByDescending{it.lastAt}) }
-            if(unreadOnly&&filtered.isEmpty()&&!loading&&search.isBlank())Text("You’re all caught up.",modifier=Modifier.padding(16.dp),color=muted)
-            if (search.isNotBlank() && filtered.isEmpty() && !loading) Text("No matching conversations.", modifier = Modifier.padding(vertical = 16.dp), color = Color.Gray)
+            if(unreadOnly&&filtered.isEmpty()&&!loading&&search.isBlank())Text(stringResource(R.string.language_caught_up),modifier=Modifier.padding(16.dp),color=muted)
+            if (search.isNotBlank() && filtered.isEmpty() && !loading) Text(stringResource(R.string.language_no_matching_conversations), modifier = Modifier.padding(vertical = 16.dp), color = Color.Gray)
             LazyColumn(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(1.dp),contentPadding=PaddingValues(bottom=12.dp)) {
                 itemsIndexed(filtered, key = { _,c -> c.id }, contentType = { _,_ -> "conversation" }) { index,conversation ->
                     Column(Modifier.fillMaxWidth()) {

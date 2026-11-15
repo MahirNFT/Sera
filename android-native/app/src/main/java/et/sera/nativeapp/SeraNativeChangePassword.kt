@@ -60,11 +60,11 @@ internal fun SeraNativeChangePassword(token: String, onDismiss: () -> Unit) {
                 OutlinedTextField(password, { password = it.take(128) },
                     label = { Text("New password") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth())
+                    modifier = Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 OutlinedTextField(confirm, { confirm = it.take(128) },
                     label = { Text("Confirm new password") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth())
+                    modifier = Modifier.fillMaxWidth(), textStyle = seraInputTextStyle(), shape = SeraInputShape)
                 if (confirm.isNotEmpty() && password != confirm)
                     Text("Passwords do not match.", color = MaterialTheme.colorScheme.error)
                 Button(onClick = {

@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import { Languages } from "lucide-react";
 import { useId } from "react";
 import { useSera } from "./store";
@@ -13,8 +12,6 @@ export function LanguageSelector({
   compact?: boolean;
 }) {
   const { locale, setLang, t, lang } = useSera();
-  const pathname = usePathname();
-  const router = useRouter();
   const selectId = useId();
   return (
     <div
@@ -33,8 +30,6 @@ export function LanguageSelector({
           const next = e.target.value as LocaleCode;
           setLang(next);
           onNavigate?.();
-          if (["/","/am","/en","/om"].includes(pathname)) router.push(next === "en" ? "/" : `/${next}`);
-          else router.refresh();
         }}
       >
         {locales.map((item) => (

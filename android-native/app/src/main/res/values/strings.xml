@@ -33,4 +33,9 @@
 <string name="new_feed_posts">New posts ↑</string><string name="feed_cached_preview">Saved feed preview · syncing</string>
 <string name="feed_loading_slow">Posts are loading slowly. Please retry.</string>
 <string name="feed_live_preview">Post preview · syncing</string>
+<string name="connection_unavailable">Connection unavailable</string>
+<string name="saved_session_safe">Your saved session is safe. Reconnect to continue.</string>
+<string name="sign_in_instead">Sign in instead</string>
+<string name="connecting_securely">Connecting securely…</string>
+<string name="preparing_workspace">Preparing your workspace</string>
 </resources>
