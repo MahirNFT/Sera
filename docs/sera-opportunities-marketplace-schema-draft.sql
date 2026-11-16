@@ -75,20 +75,20 @@ create index sera_market_review_recent on public.sera_market_review_log(listing_
 -- Status update and review record are atomic; row lock prevents concurrent decisions.
 create function public.sera_market_review(p_id uuid,p_moderator uuid,p_decision text,p_reason text)
  returns uuid language plpgsql security invoker set search_path='' as $review$
-declare previous text; owner uuid; needs_photo boolean; review_id uuid;
+declare previous text; listing_owner uuid; needs_photo boolean; review_id uuid;
 begin
  if p_moderator is null or p_decision is null or p_decision not in ('active','rejected')
     or p_reason is null or char_length(btrim(p_reason)) not between 3 and 1000 then
    raise exception 'Invalid moderation decision' using errcode='22023';
  end if;
- select status,owner_id,photo_expected into previous,owner,needs_photo from public.sera_market_listings where id=p_id for update;
+ select status,owner_id,photo_expected into previous,listing_owner,needs_photo from public.sera_market_listings where id=p_id for update;
  if not found or previous not in ('pending','active') or (previous='active' and p_decision='active') then
    raise exception 'Listing cannot be reviewed in its current state' using errcode='22023';
  end if;
- if p_decision='active' and needs_photo and not exists (select 1 from storage.objects o where o.bucket_id='sera-market-private' and o.name=owner::text||'/'||p_id::text||'/cover.jpg') then
+ if p_decision='active' and needs_photo and not exists (select 1 from storage.objects o where o.bucket_id='sera-market-private' and o.name=listing_owner::text||'/'||p_id::text||'/cover.jpg') then
    raise exception 'Listing cover image is missing' using errcode='22023';
  end if;
- if owner=p_moderator then raise exception 'Cannot review own listing' using errcode='42501'; end if;
+ if listing_owner=p_moderator then raise exception 'Cannot review own listing' using errcode='42501'; end if;
  update public.sera_market_listings set status=p_decision where id=p_id;
  insert into public.sera_market_review_log(listing_id,moderator_id,old_status,new_status,reason)
  values(p_id,p_moderator,previous,p_decision,btrim(p_reason)) returning id into review_id;
