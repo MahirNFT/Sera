@@ -1,7 +1,9 @@
 package et.sera.nativeapp
 
 import android.os.Bundle
+import android.os.Build
 import android.os.SystemClock
+import android.view.WindowManager
 import android.content.Intent
 import android.net.Uri
 import android.content.Context
@@ -72,6 +74,10 @@ class MainActivity : AppCompatActivity() {
         // Android 12+ and earlier versions show the same static S mark first.
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Task switcher must not expose private chats, feed drafts or profile
+        // details. Android 13+ supports a targeted Recents screenshot policy.
+        // Foreground screenshots remain available to the user.
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         callback.value = intent?.data?.takeIf { isSeraOAuthCallback(it) }
         pushKind.value = SeraActivityPush.launchDestination(intent)?:seraLaunchDestination(intent)
         SeraPush.channel(this)
@@ -115,9 +121,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-    override fun onResume(){super.onResume();SeraMessageAlerts.setForeground(true)}
+    override fun onResume(){
+        super.onResume()
+        // Pre-Android 13 fallback. Only secure task snapshots while backgrounded,
+        // rather than blocking screenshots during ordinary foreground usage.
+        if (Build.VERSION.SDK_INT < 33)
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        SeraMessageAlerts.setForeground(true)
+    }
     override fun onDestroy(){android.util.Log.d("SeraFeed","Activity destroyed changingConfig=$isChangingConfigurations finishing=$isFinishing");super.onDestroy()}
-    override fun onPause(){SeraMessageAlerts.setForeground(false);super.onPause()}
+    override fun onPause(){
+        SeraMessageAlerts.setForeground(false)
+        if (Build.VERSION.SDK_INT < 33)
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onPause()
+    }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
