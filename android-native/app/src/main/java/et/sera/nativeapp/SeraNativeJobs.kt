@@ -101,8 +101,7 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
     var contactError by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
     if(jobsWorkspace=="applications"){
-        SeraApplicantWorkspace(token,userId,modifier,onBack={jobsWorkspace=""},
-            onJob={id->jobsWorkspace="";fullJobId=id})
+        SeraApplicantWorkspace(token,userId,modifier,onBack={jobsWorkspace=""})
         return
     }
     if(jobsWorkspace=="hiring"){

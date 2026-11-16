@@ -55,8 +55,10 @@ private fun applicationRow(o:JSONObject):ApplicantRecord{
     val job=o.optJSONObject("jobs")
     return ApplicantRecord(o.getString("id"),o.getString("job_id"),job?.optString("title").orEmpty(),job?.optString("company").orEmpty(),job?.optString("location").orEmpty(),o.getString("stage"),o.optString("created_at"),job?.optString("status").orEmpty())
 }
-private fun readApplications(token:String,userId:String,offset:Int):List<ApplicantRecord>{
-    val rows=marketRequest(token,"applications?select="+applicationFields+"&candidate_id=eq."+UUID.fromString(userId)+"&order=created_at.desc,id.desc&limit="+applicationPageSize+"&offset="+offset)
+private fun readApplications(token:String,userId:String,offset:Int,stage:String):List<ApplicantRecord>{
+    require(stage=="all"||stage in recruitmentStages)
+    val stageFilter=if(stage=="all")"" else "&stage=eq."+stage
+    val rows=marketRequest(token,"applications?select="+applicationFields+"&candidate_id=eq."+UUID.fromString(userId)+stageFilter+"&order=created_at.desc,id.desc&limit="+applicationPageSize+"&offset="+offset)
     return (0 until rows.length()).map{applicationRow(rows.getJSONObject(it))}
 }
 private fun readApplication(token:String,userId:String,id:String):ApplicantRecord?=
@@ -84,8 +86,9 @@ private fun recruitmentTime(value:String):String=runCatching{
     OffsetDateTime.parse(value).atZoneSameInstant(ZoneId.of("Africa/Addis_Ababa")).format(DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm"))
 }.getOrDefault(value)
 
-@Composable internal fun SeraApplicantWorkspace(token:String,userId:String,modifier:Modifier=Modifier,onBack:()->Unit,onJob:(String)->Unit){
+@Composable internal fun SeraApplicantWorkspace(token:String,userId:String,modifier:Modifier=Modifier,onBack:()->Unit){
     var selected by rememberSaveable(userId){mutableStateOf<String?>(null)}
+    var jobDetail by rememberSaveable(userId){mutableStateOf<String?>(null)}
     var stage by rememberSaveable(userId){mutableStateOf("all")}
     var rows by remember(token,userId){mutableStateOf<List<ApplicantRecord>>(emptyList())}
     var loading by remember(token,userId){mutableStateOf(true)}
@@ -93,14 +96,18 @@ private fun recruitmentTime(value:String):String=runCatching{
     var more by remember(token,userId){mutableStateOf(false)}
     var refresh by remember(token,userId){mutableIntStateOf(0)}
     var offset by remember(token,userId){mutableIntStateOf(0)}
-    BackHandler{if(selected!=null)selected=null else onBack()}
-    selected?.let{id->
-        SeraApplicantDetail(token,userId,id,modifier,onBack={selected=null;offset=0;refresh++},onJob=onJob)
+    BackHandler{if(jobDetail!=null)jobDetail=null else if(selected!=null)selected=null else onBack()}
+    jobDetail?.let{id->
+        Box(modifier.fillMaxSize()){SeraLinkedJobDetail(token,userId,id,onClose={jobDetail=null})}
         return
     }
-    LaunchedEffect(token,userId,refresh,offset){
+    selected?.let{id->
+        SeraApplicantDetail(token,userId,id,modifier,onBack={selected=null;offset=0;refresh++},onJob={jobDetail=it})
+        return
+    }
+    LaunchedEffect(token,userId,refresh,offset,stage){
         loading=true;failed=false
-        val result=withContext(Dispatchers.IO){runCatching{readApplications(token,userId,offset)}}
+        val result=withContext(Dispatchers.IO){runCatching{readApplications(token,userId,offset,stage)}}
         if(result.isSuccess){
             val page=result.getOrThrow()
             rows=if(offset==0)page else (rows+page).distinctBy{it.id}
@@ -108,13 +115,13 @@ private fun recruitmentTime(value:String):String=runCatching{
         }else{rows=emptyList();more=false;failed=true}
         loading=false
     }
-    val visible=remember(rows,stage){rows.filter{stage=="all"||it.stage==stage}}
+    val visible=rows
     Column(modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         TextButton(onClick=onBack){Text(opText("Back to Jobs","ወደ ሥራዎች ተመለስ","Gara hojiiwwanii deebi'i"))}
         Text(opText("My applications","የእኔ ማመልከቻዎች","Iyyannoowwan koo"),style=MaterialTheme.typography.headlineSmall)
         Text(opText("Track your next opportunity.","የሥራ ማመልከቻዎችዎን ይከታተሉ።","Carraa hojii kee hordofi."),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            (listOf("all")+recruitmentStages).forEach{key->FilterChip(selected=stage==key,onClick={stage=key},label={Text(if(key=="all")opText("All","ሁሉም","Hunda")else recruitmentStageLabel(key))})}
+            (listOf("all")+recruitmentStages).forEach{key->FilterChip(selected=stage==key,onClick={if(stage!=key){rows=emptyList();more=false;offset=0;stage=key;refresh++}},label={Text(if(key=="all")opText("All","ሁሉም","Hunda")else recruitmentStageLabel(key))})}
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
             Text(opText("Application history","የማመልከቻ ታሪክ","Seenaa iyyannoo"),style=MaterialTheme.typography.titleMedium)
@@ -124,7 +131,7 @@ private fun recruitmentTime(value:String):String=runCatching{
         if(failed){
             Text(opText("Could not load applications.","ማመልከቻዎችን መጫን አልተቻለም።","Iyyannoowwan fe'uun hin danda'amne."),color=MaterialTheme.colorScheme.error)
             TextButton(onClick={offset=0;refresh++}){Text(opText("Retry","እንደገና ሞክር","Irra deebi'i"))}
-        }else if(!loading&&visible.isEmpty())Text(opText("No matching applications loaded.","የሚዛመድ ማመልከቻ የለም።","Iyyannoon walsimu hin jiru."))
+        }else if(!loading&&visible.isEmpty())Text(opText("No applications in this stage.","በዚህ ደረጃ ማመልከቻ የለም።","Sadarkaa kana irratti iyyannoon hin jiru."))
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)){
             items(visible,key={it.id}){app->
                 ElevatedCard(onClick={selected=app.id},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){
