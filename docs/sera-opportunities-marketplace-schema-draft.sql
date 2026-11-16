@@ -70,7 +70,7 @@ create index sera_market_review_recent on public.sera_market_review_log(listing_
 -- Server must verify the moderator's identity/authorization before calling.
 -- Status update and review record are atomic; row lock prevents concurrent decisions.
 create function public.sera_market_review(p_id uuid,p_moderator uuid,p_decision text,p_reason text)
- returns uuid language plpgsql security invoker set search_path='' as $
+ returns uuid language plpgsql security invoker set search_path='' as $review$
 declare previous text; owner uuid; review_id uuid;
 begin
  if p_moderator is null or p_decision is null or p_decision not in ('active','rejected')
@@ -87,7 +87,7 @@ begin
  values(p_id,p_moderator,previous,p_decision,btrim(p_reason)) returning id into review_id;
  return review_id;
 end;
-$;
+$review$;
 revoke all on function public.sera_market_review(uuid,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.sera_market_review(uuid,uuid,text,text) to service_role;
 commit;

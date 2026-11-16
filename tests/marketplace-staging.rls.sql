@@ -24,7 +24,7 @@ end$$;
 reset role;
 set local role service_role;
 select public.sera_market_review((select listing_id from qa_ids),(select moderator_id from qa_ids),'active','QA approved');
-do $begin if not exists(select 1 from public.sera_market_review_log where listing_id=(select listing_id from qa_ids) and old_status='pending' and new_status='active') then raise exception 'Moderation audit missing';end if;end$;
+do $qa$begin if not exists(select 1 from public.sera_market_review_log where listing_id=(select listing_id from qa_ids) and old_status='pending' and new_status='active') then raise exception 'Moderation audit missing';end if;end$qa$;
 reset role;
 set local role authenticated;
 do $$declare n int;begin
@@ -38,7 +38,7 @@ end$$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',(select owner_id from qa_ids),'role','authenticated')::text,true);
 set local role authenticated;
-do $begin begin insert into public.sera_market_reports(listing_id,reason) select listing_id,'other' from qa_ids;raise exception 'Self-report allowed';exception when insufficient_privilege then null;end;end$;
+do $qa$begin begin insert into public.sera_market_reports(listing_id,reason) select listing_id,'other' from qa_ids;raise exception 'Self-report allowed';exception when insufficient_privilege then null;end;end$qa$;
 update public.sera_market_listings set status='closed' where id=(select listing_id from qa_ids);
 do $$begin if not exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids) and status='closed') then raise exception 'Owner cannot close';end if;end$$;
 reset role;

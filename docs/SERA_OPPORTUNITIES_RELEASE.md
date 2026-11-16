@@ -14,3 +14,6 @@ Employment types expanded in Android composer/filter and shared server validatio
 
 ## Increment 4 — native job application and staged marketplace safety
 Jobs/Marketplace Android build at 8aa3b44da1cf passed after applying shared near-black/light themes and native job detail navigation. Staging SQL adds restricted listing reports, unique reporter/listing protection, private review audit, and a service-role-only atomic review function. The trusted server must independently authenticate a moderator and derive their ID before calling; no moderator UI or endpoint is deployed. Disposable PostgreSQL tests cover unauthorized review, reporting and audit visibility. No production database changes. Next: run staging Supabase integration, wire native report UX and trusted moderator API, then secure listing images and seller chat. Keep current Android release version unchanged.
+
+## Increment 5 — native listing reports
+Fixes the staging SQL dollar-quote delimiter failure. Adds localized in-app reporting for active listings owned by other users; member requests use only the authenticated token and minimal-return POST, never a privileged key. Duplicate-report conflict is acknowledged as received; other failures remain retryable. No production schema deployed. Await Android and RLS CI, then live staging integration.
