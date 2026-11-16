@@ -136,7 +136,7 @@ private fun submitMarket(token:String,id:String,title:String,description:String,
     Column(modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
             Text(opText("Marketplace","ገበያ","Gabaa"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-            Button(onClick={creating=true},enabled=token.isNotBlank()&&!failed&&!loading,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087E83)),shape=RoundedCornerShape(18.dp)){
+            Button(onClick={creating=true},enabled=token.isNotBlank()&&!failed&&!loading,colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.primary),shape=RoundedCornerShape(18.dp)){
                 Text(opText("+ Sell","+ ሽያጭ","+ Gurguri"))
             }
         }
@@ -145,7 +145,7 @@ private fun submitMarket(token:String,id:String,title:String,description:String,
             FilterChip(selected=mine,onClick={mine=true},label={Text(opText("My listings","የእኔ ማስታወቂያዎች","Tarree koo"))})
         }
         if(notice)Text(opText("Submitted for review. Your listing is not public yet.","ለግምገማ ቀርቧል። ገና ለሕዝብ አልታተመም።","Mirkaneessaaf ergame. Ammatti ummataaf hin mul'atu."),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
-        OutlinedTextField(query,{query=it.take(100)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(16.dp),label={Text(opText("Search listings","ማስታወቂያዎችን ፈልግ","Tarree barbaadi"))})
+        OutlinedTextField(query,{query=it.take(100)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=SeraInputShape,textStyle=seraInputTextStyle(),label={Text(opText("Search listings","ማስታወቂያዎችን ፈልግ","Tarree barbaadi"))})
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             labels.forEach{(id,label)->FilterChip(selected=category==id,onClick={category=id},label={Text(label)})}
         }
@@ -215,13 +215,13 @@ private fun submitMarket(token:String,id:String,title:String,description:String,
         Column(Modifier.fillMaxWidth().heightIn(max=720.dp).imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(opText("Sell on Sera","በSera ይሽጡ","Sera irratti gurguri"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
             Text(opText("Listings are reviewed before publication.","ማስታወቂያዎች ከህትመት በፊት ይገመገማሉ።","Tarreewwan maxxanfamuu dura ni ilaalamu."),style=MaterialTheme.typography.bodySmall)
-            OutlinedTextField(title,{title=it.take(160)},enabled=!busy,label={Text(opText("Listing title","የማስታወቂያ ርዕስ","Mata duree tarree"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(title,{title=it.take(160)},enabled=!busy,label={Text(opText("Listing title","የማስታወቂያ ርዕስ","Mata duree tarree"))},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=SeraInputShape,textStyle=seraInputTextStyle())
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 listOf("product" to opText("Product","ምርት","Oomisha"),"service" to opText("Service","አገልግሎት","Tajaajila"),"digital" to opText("Digital","ዲጂታል","Dijitaalaa")).forEach{(key,label)->FilterChip(selected=category==key,onClick={category=key},enabled=!busy,label={Text(label)})}
             }
-            OutlinedTextField(location,{location=it.take(160)},enabled=!busy,label={Text(opText("City or location","ከተማ ወይም ቦታ","Magaalaa ykn bakka"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-            OutlinedTextField(price,{price=it.filter{c->c in '0'..'9'}.take(10)},enabled=!busy,label={Text(opText("Price (ETB)","ዋጋ (ብር)","Gatii (ETB)"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.fillMaxWidth())
-            OutlinedTextField(description,{description=it.take(4000)},enabled=!busy,label={Text(opText("Description","መግለጫ","Ibsa"))},minLines=4,modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(location,{location=it.take(160)},enabled=!busy,label={Text(opText("City or location","ከተማ ወይም ቦታ","Magaalaa ykn bakka"))},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=SeraInputShape,textStyle=seraInputTextStyle())
+            OutlinedTextField(price,{price=it.filter{c->c in '0'..'9'}.take(10)},enabled=!busy,label={Text(opText("Price (ETB)","ዋጋ (ብር)","Gatii (ETB)"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.fillMaxWidth(),shape=SeraInputShape,textStyle=seraInputTextStyle())
+            OutlinedTextField(description,{description=it.take(4000)},enabled=!busy,label={Text(opText("Description","መግለጫ","Ibsa"))},minLines=4,modifier=Modifier.fillMaxWidth(),shape=SeraInputShape,textStyle=seraInputTextStyle())
             Row(verticalAlignment=Alignment.CenterVertically){
                 Checkbox(checked=consent,onCheckedChange={consent=it},enabled=!busy)
                 Text(opText("I own or am authorized to offer this item. The details are accurate and legal.","ይህን ለመሸጥ መብት አለኝ። መረጃው ትክክለኛና ሕጋዊ ነው።","Kana dhiheessuuf mirga qaba. Odeeffannoon sirrii fi seera qabeessa dha."),style=MaterialTheme.typography.bodySmall)
@@ -230,7 +230,7 @@ private fun submitMarket(token:String,id:String,title:String,description:String,
             Button(onClick={val p=amount?:return@Button;busy=true;error=false;scope.launch{
                 val ok=withContext(Dispatchers.IO){submitMarket(token,id,title,description,category,location,p)}
                 busy=false;if(ok)onSubmitted()else error=true
-            }},enabled=valid&&consent&&!busy&&token.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087E83))){Text(if(busy)opText("Submitting…","በመላክ ላይ…","Ergamaa jira…")else opText("Submit for review","ለግምገማ ላክ","Mirkaneessaaf ergi"))}
+            }},enabled=valid&&consent&&!busy&&token.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.primary)){Text(if(busy)opText("Submitting…","በመላክ ላይ…","Ergamaa jira…")else opText("Submit for review","ለግምገማ ላክ","Mirkaneessaaf ergi"))}
             TextButton(onClick=onClose,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(opText("Cancel","ሰርዝ","Haqi"))}
         }
     }

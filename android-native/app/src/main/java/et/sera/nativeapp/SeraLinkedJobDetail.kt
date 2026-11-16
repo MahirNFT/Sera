@@ -81,7 +81,7 @@ private fun linkedJobApply(token:String,userId:String,id:String,note:String,atta
         job?.let{j->
             Text(j.optString("title"),style=MaterialTheme.typography.headlineMedium)
             Text(j.optString("company"),color=MaterialTheme.colorScheme.primary)
-            Text(j.optString("location")+" · "+j.optString("work_type"))
+            Text(j.optString("location")+" · "+jobWorkTypeLabel(j.optString("work_type")))
             Text("Employer-provided listing. Never pay to apply.",style=MaterialTheme.typography.bodySmall)
             OutlinedButton(enabled=!busy,onClick={busy=true;scope.launch{
                 val ok=withContext(Dispatchers.IO){runCatching{if(saved)linkedJobWrite(token,"saved_jobs","DELETE",query="?job_id=eq."+id+"&user_id=eq."+userId) else linkedJobWrite(token,"saved_jobs","POST",JSONObject().put("job_id",id).put("user_id",userId))}.getOrDefault(0)}
@@ -97,7 +97,7 @@ private fun linkedJobApply(token:String,userId:String,id:String,note:String,atta
                     HorizontalDivider();Text("Apply for this job",style=MaterialTheme.typography.titleLarge)
                     Text("Share your profile and a cover note with this employer. Review your information before submitting.")
                     profile?.let{p->Text(listOf("full_name","headline","skills","experience","education").map{p.optString(it)}.filter{it.isNotBlank()}.joinToString("\n"),style=MaterialTheme.typography.bodyMedium)}
-                    OutlinedTextField(note,{note=it.take(4000)},label={Text("Cover note (20–4,000 characters)")},modifier=Modifier.fillMaxWidth(),minLines=4)
+                    OutlinedTextField(note,{note=it.take(4000)},label={Text("Cover note (20–4,000 characters)")},modifier=Modifier.fillMaxWidth(),minLines=4,shape=SeraInputShape,textStyle=seraInputTextStyle())
                     Row{Checkbox(checked=consent,onCheckedChange={consent=it});Text("Share my profile details with this employer",Modifier.padding(top=12.dp))}
                     Row{Checkbox(checked=attachCv,onCheckedChange={attachCv=it});Text("Attach my uploaded CV",Modifier.padding(top=12.dp))}
                     Button(enabled=!busy&&consent&&note.trim().length>=20&&profile!=null,onClick={busy=true;error="";scope.launch{

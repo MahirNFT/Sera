@@ -3,8 +3,6 @@ package et.sera.nativeapp
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.rememberLazyListState
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -85,14 +83,14 @@ private fun fetchOpenJobs(token: String): Pair<List<NativeJob>?, String> {
 @Composable
 fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val linkHandler=androidx.compose.ui.platform.LocalUriHandler.current
     var search by rememberSaveable(userId) { mutableStateOf("") }
     var workFilter by rememberSaveable(userId){mutableStateOf("All")}
     val jobsListState=rememberLazyListState()
     var jobs by remember(userId,token) { mutableStateOf<List<NativeJob>>(emptyList()) }
     var cachedJobs by remember(userId,token){mutableStateOf(false)}
     var liveJobs by remember(userId,token){mutableStateOf(false)}
-    var selected by remember { mutableStateOf<NativeJob?>(null) }
+    var selected by remember(userId) { mutableStateOf<NativeJob?>(null) }
+    var fullJobId by rememberSaveable(userId) { mutableStateOf<String?>(null) }
     var showCreate by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -102,6 +100,11 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
     var contactError by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
     if(companyChat!=null){ Box(modifier.fillMaxSize()){SeraCompanyInbox(token,userId,companyChat,onBack={companyChat=null})}; return }
+    fullJobId?.let { id ->
+        androidx.activity.compose.BackHandler { fullJobId=null }
+        Box(modifier.fillMaxSize()) { SeraLinkedJobDetail(token,userId,id,onClose={fullJobId=null}) }
+        return
+    }
     LaunchedEffect(token,userId,reload) {
         loading=true;liveJobs=false
         if(userId.isBlank()||token.isBlank()){jobs=emptyList();loading=false;return@LaunchedEffect}
@@ -134,29 +137,31 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Opportunities", fontSize = 25.sp,
+                Text(opText("Jobs","ሥራዎች","Hojiiwwan"), fontSize = 25.sp,
                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Text("Discover your next chapter.",
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFF657A7E))
+                Text(opText("Discover your next chapter.","ቀጣዩን እድልዎን ያግኙ።","Carraa itti aanu argadhu."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Button(onClick = { showCreate = true },
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087E83)),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Outlined.Add, contentDescription = null,
                     modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Post job", fontWeight = FontWeight.SemiBold)
+                Text(opText("Post job","ሥራ ያስታውቁ","Hojii maxxansi"), fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(
             value = search,
             onValueChange = { if (it.length <= 100) search = it },
-            label = { Text("Search roles, companies, locations") },
+            label = { Text(opText("Search roles, companies, locations","ሥራ፣ ድርጅት፣ ቦታ ፈልግ","Hojii, dhaabbata, bakka barbaadi")) },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = SeraInputShape,
+            textStyle = seraInputTextStyle(),
+            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor=MaterialTheme.colorScheme.surface,unfocusedContainerColor=MaterialTheme.colorScheme.surface,unfocusedBorderColor=MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
@@ -165,7 +170,7 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("${filtered.size} opportunities", color = Color(0xFF087E83), fontWeight = FontWeight.SemiBold)
+            Text("${filtered.size} opportunities", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             TextButton(onClick = { reload++ }, enabled = !loading) { Text("Refresh") }
         }
         if(cachedJobs)Text("Saved opportunities · checking availability",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,14 +196,14 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
                     modifier = Modifier.fillMaxWidth().animateContentSize()
                 ) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(job.title, color = Color(0xFF183B40), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(job.company.ifBlank { "Employer" }, color = Color(0xFF087E83), fontWeight = FontWeight.Medium)
-                        Text(listOf(job.location, job.workType).filter { it.isNotBlank() }.joinToString("  ·  "),
+                        Text(job.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(job.company.ifBlank { "Employer" }, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                        Text(listOf(job.location, jobWorkTypeLabel(job.workType)).filter { it.isNotBlank() }.joinToString("  ·  "),
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         if(job.salaryMax>0)Text(if(job.salaryMin==job.salaryMax) "${job.salaryMax} ETB" else "${job.salaryMin} – ${job.salaryMax} ETB",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
                         if (job.description.isNotBlank())
-                            Text(job.description, maxLines = 3, overflow = TextOverflow.Ellipsis, color = Color(0xFF183B40))
-                        Text("View opportunity  →", color = Color(0xFF087E83), fontWeight = FontWeight.SemiBold)
+                            Text(job.description, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                        Text("View opportunity  →", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -223,8 +228,8 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
                 Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 30.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(job.title, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color(0xFF183B40))
-                Text(job.company, color = Color(0xFF087E83), fontWeight = FontWeight.SemiBold)
+                Text(job.title, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(job.company, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 Text(listOf(job.location, job.workType).filter { it.isNotBlank() }.joinToString(" · "))
                 HorizontalDivider()
                 Text("About the role", fontWeight = FontWeight.Bold)
@@ -233,17 +238,17 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
                     Text("Requirements", fontWeight = FontWeight.Bold)
                     Text(job.requirements, maxLines = 8)
                 }
-                Text("Listings are submitted by employers. Never pay to apply.", fontSize = 12.sp, color = Color.Gray)
+                Text("Listings are submitted by employers. Never pay to apply.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if(contactError.isNotBlank()) Text(contactError,color=MaterialTheme.colorScheme.error)
                 FilledTonalButton(onClick={contacting=true;contactError="";scope.launch{val (id,e)=withContext(Dispatchers.IO){startCompanyJobChat(token,job.id)};contacting=false;if(id!=null){selected=null;companyChat=id}else contactError=e}},enabled=!contacting && userId.isNotBlank()&&liveJobs,modifier=Modifier.fillMaxWidth().heightIn(min=50.dp),shape=RoundedCornerShape(16.dp)){Text(if(contacting)"Opening conversation…" else "Message company") }
                 Button(
                     enabled=liveJobs,
                     onClick = {
-                        selected=null;linkHandler.openUri("https://sera.hisabtech.com/jobs/" + Uri.encode(job.id))
+                        selected=null;fullJobId=job.id
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087E83))
-                ) { Text("View full listing on Sera") }
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) { Text(opText("View & apply","ይመልከቱ እና ያመልክቱ","Ilaali fi iyyadhu")) }
             }
         }
     }
