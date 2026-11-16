@@ -3,7 +3,7 @@ on:
   # A version-file change requests one signed native release from main or
   # the explicitly approved Android release candidate. Same QA gates apply.
   push:
-    branches: [main, release/sera-stable-integration]
+    branches: [main, release/sera-stable-integration, feature/sera-signature-identity-2]
     paths:
       - 'android-native/release-version.properties'
   workflow_dispatch:
@@ -96,12 +96,23 @@ jobs:
           for key in KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD SUPABASE_ANON_KEY; do
             [[ -n "${!key}" ]] || { echo "::error::Missing release secret: $key"; exit 1; }
           done
-          if gh release view "android-v${VERSION_NAME}" >/dev/null 2>&1; then
-            echo "::error::Android version ${VERSION_NAME} is already published."
+          # Feature branches may create an isolated pre-release, never become
+          # the latest production update and never replace an existing tag.
+          if [[ "$GITHUB_REF_NAME" == "feature/sera-signature-identity-2" ]]; then
+            RELEASE_TAG="candidate-auth-v${VERSION_NAME}"
+            RELEASE_CHANNEL="candidate"
+          else
+            RELEASE_TAG="android-v${VERSION_NAME}"
+            RELEASE_CHANNEL="production"
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release tag $RELEASE_TAG already exists."
             exit 1
           fi
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+          echo "RELEASE_CHANNEL=$RELEASE_CHANNEL" >> "$GITHUB_ENV"
       - name: Validate three-language Android resources
         run: python3 android-native/scripts/check_locales.py
       - name: Verify original SERA signature logo is identical in all native assets
@@ -216,7 +227,7 @@ jobs:
           set -euo pipefail
           APK="$(find android-native/app/build/outputs/apk/release -maxdepth 1 -name '*universal*release*.apk' -print -quit)"
           test -s "$APK"
-          TAG="android-v${VERSION_NAME}"
+          TAG="$RELEASE_TAG"
           # Never silently replace an existing published version with different bytes.
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "::error::Release $TAG already exists. Increase version_name and version_code."
@@ -225,11 +236,19 @@ jobs:
           cp release-output/SERA-*.apk .
           for asset in SERA-*.apk; do sha256sum "$asset" > "$asset.sha256"; done
           HIGHLIGHTS="$(sed -n 's/^highlight=/Highlight: /p' android-native/release-version.properties)"
-          NOTES="$(printf 'SERA Android production-signed release. Android versionCode: %s.\n%s\n' "$VERSION_CODE" "$HIGHLIGHTS")"
-          gh release create "$TAG" SERA-*.apk SERA-*.apk.sha256 --target "$GITHUB_SHA" \
-            --title "SERA Android v${VERSION_NAME}" \
-            --notes "$NOTES" \
-            --latest
+          NOTES="$(printf 'Sera Android %s signed release. Android versionCode: %s.\n%s\n' "$RELEASE_CHANNEL" "$VERSION_CODE" "$HIGHLIGHTS")"
+          if [[ "$RELEASE_CHANNEL" == "candidate" ]]; then
+            NOTES="$(printf '%s\n\nSECURITY TEST CANDIDATE: Do not use as production stable release until hardware biometric and update-install verification complete.' "$NOTES")"
+            gh release create "$TAG" SERA-*.apk SERA-*.apk.sha256 --target "$GITHUB_SHA" \
+              --title "Sera Android v${VERSION_NAME} authentication candidate" \
+              --notes "$NOTES" \
+              --prerelease
+          else
+            gh release create "$TAG" SERA-*.apk SERA-*.apk.sha256 --target "$GITHUB_SHA" \
+              --title "Sera Android v${VERSION_NAME}" \
+              --notes "$NOTES" \
+              --latest
+          fi
       # The production asset above is already published to GitHub Releases.
       # Treat a duplicate Actions artifact as best effort if storage is full.
       - uses: actions/upload-artifact@v4
