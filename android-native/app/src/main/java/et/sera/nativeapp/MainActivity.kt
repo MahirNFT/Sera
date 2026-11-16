@@ -749,7 +749,7 @@ internal fun SeraApp(
                                         "Search" -> SeraUniversalSearch(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Explore" -> SeraExplore(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Notifications" -> if(notificationSpace!=null){SeraCollaboration(accessToken ?: "",authenticatedUserId,pageModifier,initialSpace=notificationSpace,initialChat=true){notificationSpace=null}}else SeraNativeNotifications(accessToken ?: "", authenticatedUserId, pageModifier,onOpenConversation={thread->val token=accessToken; if(token!=null)scope.launch{val peer=withContext(Dispatchers.IO){resolveNativeMessagePeer(token,authenticatedUserId,thread)};if(peer!=null&&accessToken==token){openCompanyInbox=false;callThread=thread;callPeer=peer;navigateTo("Inbox")}}})
-                                        "Jobs" -> SeraNativeJobs(accessToken ?: "", authenticatedUserId, pageModifier)
+                                        "Jobs" -> SeraNativeOpportunityHub(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Network" -> SeraNativeNetwork(
                                             accessToken ?: "", authenticatedUserId, pageModifier
                                         )

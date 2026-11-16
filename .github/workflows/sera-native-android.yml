@@ -1,12 +1,12 @@
 name: SERA Native Android
 on:
   push:
-    branches: [main, feature/sera-messaging-intelligence-165]
+    branches: [main, feature/sera-messaging-intelligence-165, feature/sera-opportunities-marketplace]
     paths:
       - 'android-native/**'
       - '.github/workflows/sera-native-android.yml'
   pull_request:
-    branches: [main, release/sera-stable-integration]
+    branches: [main, release/sera-stable-integration, fix/sera-project-continuity-166]
     paths:
       - 'android-native/**'
       - '.github/workflows/sera-native-android.yml'
@@ -64,6 +64,9 @@ jobs:
           fi
           case "$SERA_URL" in https://*.supabase.co) ;; *) echo "::error::Invalid Supabase URL"; exit 1 ;; esac
           gradle :app:assembleDebug --no-daemon -PSERA_SUPABASE_URL="$SERA_URL" -PSERA_SUPABASE_ANON_KEY="$SERA_PUBLIC_KEY"
+      - name: Run native unit tests
+        working-directory: android-native
+        run: gradle :app:testDebugUnitTest --no-daemon --max-workers=1
       - name: Compile optimized unsigned release APK and measure download size
         working-directory: android-native
         env:
@@ -78,7 +81,9 @@ jobs:
           printf "### SERA Android optimized release size\\n\\n**%s bytes (%.2f MiB)**\\n" "$BYTES" "$(awk "BEGIN {print $BYTES/1048576}")" >> "$GITHUB_STEP_SUMMARY"
           echo "Optimized release APK size: $BYTES bytes"
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: SERA-Native-Phase1-debug-apk
           path: android-native/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 3

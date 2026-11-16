@@ -1,0 +1,36 @@
+name: Sera Recruitment Notification QA
+on:
+  push:
+    branches: [feature/sera-opportunities-marketplace]
+    paths:
+      - 'docs/sera-recruitment-notifications-draft.sql'
+      - 'tests/recruitment-notifications*.sql'
+      - '.github/workflows/sera-recruitment-notifications-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres-notifications:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: local_test_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply disposable fixture and recruitment draft
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tests/recruitment-notifications.fixture.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f docs/sera-recruitment-notifications-draft.sql
+      - name: Verify event routing and recipient isolation
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tests/recruitment-notifications.rls.sql

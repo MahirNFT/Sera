@@ -47,7 +47,22 @@ private fun notificationCall(token:String,path:String,patch:Boolean=false):Pair<
 private data class NotificationPerson(val name:String,val avatar:String?)
 private data class NotificationBatch(val rows:List<JSONObject>?,val people:Map<String,NotificationPerson>,val jobs:Map<String,JSONObject>,val enabled:Boolean,val error:String)
 private val notificationTabs=listOf("All","Unread","Social","Network","Opportunities","Collaboration","Calls")
-private val notificationKinds=mapOf("Social" to listOf("like","comment","share","repost","reply"),"Network" to listOf("follow","connection_request","connection_accepted"),"Opportunities" to listOf("job_match","application_update","opportunity_match"),"Collaboration" to listOf("space_invitation","community_invitation","project_invitation","space_message"),"Calls" to listOf("missed_call"))
+internal val recruitmentNotificationKinds=setOf("application_received","application_screened","application_interview","application_offer","application_rejected","application_withdrawn","interview_invited","interview_accepted","interview_declined","interview_cancelled","interview_completed")
+private val employerRecruitmentKinds=setOf("application_received","application_withdrawn","interview_accepted","interview_declined")
+@Composable private fun recruitmentNotificationText(kind:String):String=when(kind){
+    "application_received"->opText("A new candidate applied for your job.","አዲስ አመልካች ለሥራዎ አመልክቷል።","Iyyataan haaraan hojii keetiif iyyate.")
+    "application_screened"->opText("Your application is under review.","ማመልከቻዎ በግምገማ ላይ ነው።","Iyyannoon kee qorannoo irra jira.")
+    "application_interview"->opText("Your application moved to the interview stage.","ማመልከቻዎ ወደ ቃለ መጠይቅ ደረጃ ተሸጋግሯል።","Iyyannoon kee gara af-gaaffiitti darbe.")
+    "application_offer"->opText("Good news! You have a job offer.","መልካም ዜና! የሥራ ቅናሽ አግኝተዋል።","Oduu gaarii! Dhiyeessa hojii argatte.")
+    "application_rejected"->opText("An employer has updated your application decision.","ቀጣሪው የማመልከቻዎን ውሳኔ አድሷል።","Qacaraan murtii iyyannoo kee haaromse.")
+    "application_withdrawn"->opText("A candidate withdrew their application.","አመልካች ማመልከቻውን መልሷል።","Iyyataan iyyannoo isaa deebise.")
+    "interview_invited"->opText("You have a new interview invitation.","አዲስ የቃለ መጠይቅ ጥሪ አለዎት።","Waamicha af-gaaffii haaraa qabda.")
+    "interview_accepted"->opText("A candidate accepted an interview invitation.","አመልካች የቃለ መጠይቅ ጥሪውን ተቀብሏል።","Iyyataan waamicha af-gaaffii fudhate.")
+    "interview_declined"->opText("A candidate declined an interview invitation.","አመልካች የቃለ መጠይቅ ጥሪውን አልተቀበለም።","Iyyataan waamicha af-gaaffii dide.")
+    "interview_cancelled"->opText("An interview has been cancelled.","ቃለ መጠይቁ ተሰርዟል።","Af-gaaffiin haqame.")
+    else->opText("An interview has been marked completed.","ቃለ መጠይቁ ተጠናቋል።","Af-gaaffiin xumurame.")
+}
+private val notificationKinds=mapOf("Social" to listOf("like","comment","share","repost","reply"),"Network" to listOf("follow","connection_request","connection_accepted"),"Opportunities" to (listOf("job_match","application_update","opportunity_match")+recruitmentNotificationKinds),"Collaboration" to listOf("space_invitation","community_invitation","project_invitation","space_message"),"Calls" to listOf("missed_call"))
 private fun JSONObject.field(k:String)=optString(k).takeUnless{it=="null"}.orEmpty()
 private fun loadNotifications(token:String,userId:String,tab:String,page:Int):NotificationBatch{
  val filter=if(tab=="Unread")"&read_at=is.null" else notificationKinds[tab]?.let{"&kind=in.("+it.joinToString(",")+")"}.orEmpty()
@@ -55,7 +70,7 @@ private fun loadNotifications(token:String,userId:String,tab:String,page:Int):No
  val r=notificationCall(token,path)
  if(r.first==null)return NotificationBatch(null,emptyMap(),emptyMap(),false,r.second)
  val rows=runCatching{val a=JSONArray(r.first);(0 until a.length()).map{a.getJSONObject(it)}}.getOrElse{return NotificationBatch(null,emptyMap(),emptyMap(),false,"Unable to read notifications.")}
- val ids=rows.filter{it.field("kind")!="job_match"}.map{it.field("actor_id")}.filter{it.isNotBlank()}.distinct()
+ val ids=rows.filter{it.field("kind")!="job_match"&&it.field("kind") !in recruitmentNotificationKinds}.map{it.field("actor_id")}.filter{it.isNotBlank()}.distinct()
  val people=if(ids.isEmpty())emptyMap() else spaceRows(spaceCall(token,"member_cards",JSONObject().put("ids",JSONArray(ids))).first).associate{card->
   val path=card.field("avatar_path").takeIf{it.isNotBlank()}
   card.field("id") to NotificationPerson(card.field("full_name").ifBlank{"Sera member"},path?.let{signedPostImage(token,it,"sera-account-private")})
@@ -85,7 +100,7 @@ private fun dateGroup(r:JSONObject):String{val now=java.time.LocalDate.now(ZoneI
  var tab by remember(token,userId){mutableStateOf("All")};var page by remember(token,userId){mutableIntStateOf(1)}
  var rows by remember(token,userId){mutableStateOf<List<JSONObject>>(emptyList())};var people by remember(token,userId){mutableStateOf<Map<String,NotificationPerson>>(emptyMap())};var jobs by remember(token,userId){mutableStateOf<Map<String,JSONObject>>(emptyMap())}
  var enabled by remember(token,userId){mutableStateOf(false)};var error by remember(token,userId){mutableStateOf("")};var loading by remember(token,userId){mutableStateOf(true)};var refresh by remember(token,userId){mutableIntStateOf(0)}
- var selectedPost by remember(token,userId){mutableStateOf<String?>(null)};var selectedSpace by remember(token,userId){mutableStateOf<String?>(null)};var selectedJob by remember(token,userId){mutableStateOf<SearchHit?>(null)};var marking by remember(token,userId){mutableStateOf(false)};var sounds by remember{mutableStateOf(false)}
+ var selectedPost by remember(token,userId){mutableStateOf<String?>(null)};var selectedSpace by remember(token,userId){mutableStateOf<String?>(null)};var selectedJob by remember(token,userId){mutableStateOf<SearchHit?>(null)};var marking by remember(token,userId){mutableStateOf(false)};var sounds by remember{mutableStateOf(false)};var recruitmentOpen by remember(token,userId){mutableStateOf<String?>(null)}
  val context=androidx.compose.ui.platform.LocalContext.current
  val displayLocale=androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
  var savedActivity by remember(token,userId){mutableStateOf(false)}
@@ -123,6 +138,11 @@ private fun dateGroup(r:JSONObject):String{val now=java.time.LocalDate.now(ZoneI
  }
  val unread=rememberSeraUnreadActivity(token,userId,"Notifications").first
  selectedSpace?.let{id->SeraCollaboration(token,userId,modifier,initialSpace=id,initialChat=true){selectedSpace=null;refresh++};return}
+ recruitmentOpen?.let{destination->
+  if(destination=="hiring") SeraEmployerDashboard(token,userId,modifier,onBack={recruitmentOpen=null;refresh++})
+  else SeraApplicantWorkspace(token,userId,modifier,onBack={recruitmentOpen=null;refresh++})
+  return
+ }
  if(sounds){SeraSoundSettings(modifier,userId){sounds=false};return}
  selectedJob?.let{hit->SearchResultDetail(token,userId,hit,modifier){selectedJob=null;refresh++};return}
  val groups=groupNativeNotifications(rows.take(30))
@@ -140,12 +160,12 @@ private fun dateGroup(r:JSONObject):String{val now=java.time.LocalDate.now(ZoneI
    groups.forEachIndexed{index,g->
     val n=g.latest;val day=dateGroup(n);if(index==0||dateGroup(groups[index-1].latest)!=day)item(key="day-"+day){Text(stringResource(when(day){"Today"->R.string.language_today;"Yesterday"->R.string.language_yesterday;else->R.string.language_earlier}),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)}
     item(key=n.field("id")){
-     val unreadIds=g.events.filter{it.isNull("read_at")}.map{it.field("id")};val isUnread=liveActivity&&unreadIds.isNotEmpty();val actor=people[n.field("actor_id")];val post=n.field("post_id").takeIf{it.isNotBlank()};val job=jobs[n.field("job_id")];val isJob=n.field("kind")=="job_match"
+     val unreadIds=g.events.filter{it.isNull("read_at")}.map{it.field("id")};val isUnread=liveActivity&&unreadIds.isNotEmpty();val actor=people[n.field("actor_id")];val post=n.field("post_id").takeIf{it.isNotBlank()};val job=jobs[n.field("job_id")];val isJob=n.field("kind")=="job_match";val isRecruitment=n.field("kind") in recruitmentNotificationKinds
      val member=stringResource(R.string.language_member);val names=g.actors.map{people[it]?.name?.takeUnless{it=="Sera member"}?:member};val name=when(names.size){0->member;1->names[0];2->stringResource(R.string.language_people_pair,names[0],names[1]);else->stringResource(R.string.language_people_more,names[0],names[1],names.size-2)}
-     val action=stringResource(when(n.field("kind")){"like"->R.string.language_activity_like;"comment"->R.string.language_activity_comment;"share"->R.string.language_activity_share;"repost"->R.string.language_activity_repost;"reply"->R.string.language_activity_reply;"follow"->R.string.language_activity_follow;"connection_request"->R.string.language_activity_invite;"connection_accepted"->R.string.language_activity_accept;"space_message"->R.string.language_activity_space;"missed_call"->R.string.language_activity_missed;else->R.string.language_activity_other},name)
-     Surface(shape=RoundedCornerShape(18.dp),color=if(isUnread)MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth().clickable(enabled=liveActivity){if(isUnread)mark(unreadIds);if(post!=null)selectedPost=post;if(job!=null)selectedJob=SearchHit(job.field("id"),"Jobs",job.field("title"),job.field("company"));if(n.field("kind")=="space_message"&&SeraMessageAlerts.validId(n.field("space_id")))selectedSpace=n.field("space_id");if(n.field("kind")=="missed_call"&&SeraMessageAlerts.validId(n.field("conversation_id")))onOpenConversation(n.field("conversation_id"))}){
+     val action=if(isRecruitment)recruitmentNotificationText(n.field("kind")) else stringResource(when(n.field("kind")){"like"->R.string.language_activity_like;"comment"->R.string.language_activity_comment;"share"->R.string.language_activity_share;"repost"->R.string.language_activity_repost;"reply"->R.string.language_activity_reply;"follow"->R.string.language_activity_follow;"connection_request"->R.string.language_activity_invite;"connection_accepted"->R.string.language_activity_accept;"space_message"->R.string.language_activity_space;"missed_call"->R.string.language_activity_missed;else->R.string.language_activity_other},name)
+     Surface(shape=RoundedCornerShape(18.dp),color=if(isUnread)MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth().clickable(enabled=liveActivity){if(isUnread)mark(unreadIds);if(isRecruitment)recruitmentOpen=if(n.field("kind") in employerRecruitmentKinds)"hiring" else "applications";if(post!=null)selectedPost=post;if(job!=null)selectedJob=SearchHit(job.field("id"),"Jobs",job.field("title"),job.field("company"));if(n.field("kind")=="space_message"&&SeraMessageAlerts.validId(n.field("space_id")))selectedSpace=n.field("space_id");if(n.field("kind")=="missed_call"&&SeraMessageAlerts.validId(n.field("conversation_id")))onOpenConversation(n.field("conversation_id"))}){
       Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-       if(!isJob&&actor?.avatar!=null)SeraMediaImage(actor.avatar,"Member photo",96,96,Modifier.size(40.dp).clip(CircleShape),accessToken=token)else Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){Text(if(isJob)"J" else name.take(1),fontWeight=FontWeight.Bold)}
+       if(!isJob&&!isRecruitment&&actor?.avatar!=null)SeraMediaImage(actor.avatar,"Member photo",96,96,Modifier.size(40.dp).clip(CircleShape),accessToken=token)else Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){Text(if(isJob||isRecruitment)"J" else name.take(1),fontWeight=FontWeight.Bold)}
        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
         Text(if(isJob)job?.field("title")?:stringResource(R.string.language_not_available) else action,fontWeight=FontWeight.SemiBold,fontSize=14.sp)
         if(isJob&&job!=null){Text(job.field("company"),style=MaterialTheme.typography.bodySmall);val arr=n.optJSONArray("match_reasons");if(arr!=null)Text(stringResource(R.string.language_matches,(0 until arr.length()).map{arr.optString(it)}.joinToString(", ")),color=teal,style=MaterialTheme.typography.labelSmall)}

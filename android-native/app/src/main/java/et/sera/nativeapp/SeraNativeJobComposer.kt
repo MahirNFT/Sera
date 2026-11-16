@@ -27,9 +27,24 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val nativeWorkTypes = listOf("Full-time", "Part-time", "Contract", "Internship")
-private val jobTeal = Color(0xFF087E83)
-private val jobInk = Color(0xFF18383D)
+internal val nativeWorkTypes = listOf("Full-time", "Part-time", "Contract", "Internship", "Daily", "Freelance", "Temporary", "Seasonal", "Apprenticeship", "Volunteer")
+@Composable internal fun jobWorkTypeLabel(type:String):String=when(type){
+    "Full-time"->opText("Full-time","ሙሉ ጊዜ","Yeroo guutuu")
+    "Part-time"->opText("Part-time","ትርፍ ሰዓት","Yeroo muraasa")
+    "Contract"->opText("Contract","ኮንትራት","Kontiraata")
+    "Internship"->opText("Internship","ልምምድ","Shaakala")
+    "Daily"->opText("Daily work","የቀን ሥራ","Hojii guyyaa")
+    "Freelance"->opText("Freelance","ነፃ ሙያ","Hojii dhuunfaa")
+    "Temporary"->opText("Temporary","ጊዜያዊ","Yeroo gabaabaa")
+    "Seasonal"->opText("Seasonal","ወቅታዊ","Hojii waqtii")
+    "Apprenticeship"->opText("Apprenticeship","የሙያ ስልጠና","Leenjii ogummaa")
+    "Volunteer"->opText("Volunteer","የበጎ ፈቃድ","Fedhii ofii")
+    else->type
+}
+private val jobTeal: Color
+    @Composable get() = MaterialTheme.colorScheme.primary
+private val jobInk: Color
+    @Composable get() = MaterialTheme.colorScheme.onSurface
 
 /** Persist unfinished hiring drafts securely, scoped to the authenticated member. */
 private class SeraJobDraftStorage(context: Context) {
@@ -216,11 +231,11 @@ internal fun SeraNativeJobComposer(
                         color = jobInk, fontWeight = FontWeight.Bold)
                     Text(if (restored != null) "Draft restored. Confirm the details before publishing." else "A clear role brings the right people together.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF687E81))
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { requestClose() }, enabled = !sending) { Text("Close") }
             }
-            HorizontalDivider(color = Color(0xFFE2EEEC))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(
                 modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -230,26 +245,26 @@ internal fun SeraNativeJobComposer(
                     color = jobTeal, fontWeight = FontWeight.Bold)
                 OutlinedTextField(title, { if (it.length <= 160) title = it },
                     label = { Text("Job title *") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
+                    modifier = Modifier.fillMaxWidth(), shape = SeraInputShape, textStyle = seraInputTextStyle())
                 OutlinedTextField(company, { if (it.length <= 160) company = it },
-                    label = { Text("Organization *") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
+                    label = { Text(opText("Employer or organization *","ቀጣሪ ወይም ድርጅት *","Qacaraa ykn dhaabbata *")) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), shape = SeraInputShape, textStyle = seraInputTextStyle())
                 OutlinedTextField(location, { if (it.length <= 160) location = it },
                     label = { Text("City or remote region *") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
+                    modifier = Modifier.fillMaxWidth(), shape = SeraInputShape, textStyle = seraInputTextStyle())
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { expanded = true },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                        shape = RoundedCornerShape(17.dp)) {
+                        shape = SeraInputShape) {
                         Text("Work type", modifier = Modifier.weight(1f), color = jobInk)
-                        Text(workType, color = jobTeal, fontWeight = FontWeight.SemiBold)
+                        Text(jobWorkTypeLabel(workType), color = jobTeal, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(8.dp))
                         Text("⌄", color = jobTeal)
                     }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         nativeWorkTypes.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option) },
+                                text = { Text(jobWorkTypeLabel(option)) },
                                 onClick = { workType = option; expanded = false },
                                 leadingIcon = if (workType == option) {
                                     { Text("✓", color = jobTeal) }
@@ -265,27 +280,27 @@ internal fun SeraNativeJobComposer(
                         label = { Text("Minimum ETB") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true, isError = minSalary == null,
-                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
+                        modifier = Modifier.weight(1f), shape = SeraInputShape, textStyle = seraInputTextStyle())
                     OutlinedTextField(salaryMax, { if (it.length <= 10 && it.all(Char::isDigit)) salaryMax = it },
                         label = { Text("Maximum ETB") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true, isError = !salaryValid,
-                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
+                        modifier = Modifier.weight(1f), shape = SeraInputShape, textStyle = seraInputTextStyle())
                 }
                 Text("Use 0 and 0 when compensation is not specified.",
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFF687E81))
-                HorizontalDivider(color = Color(0xFFE2EEEC))
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text("ABOUT THE OPPORTUNITY", style = MaterialTheme.typography.labelMedium,
                     color = jobTeal, fontWeight = FontWeight.Bold)
                 OutlinedTextField(description, { if (it.length <= 12000) description = it },
                     label = { Text("Responsibilities and description *") },
                     modifier = Modifier.fillMaxWidth(), minLines = 5,
-                    shape = RoundedCornerShape(17.dp),
+                    shape = SeraInputShape,
                     supportingText = { Text("${description.length} / 12,000") }, textStyle = seraInputTextStyle())
                 OutlinedTextField(requirements, { if (it.length <= 8000) requirements = it },
                     label = { Text("Experience and requirements *") },
                     modifier = Modifier.fillMaxWidth(), minLines = 3,
-                    shape = RoundedCornerShape(17.dp), textStyle = seraInputTextStyle())
+                    shape = SeraInputShape, textStyle = seraInputTextStyle())
                 Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
                     Checkbox(checked = acknowledged, onCheckedChange = { acknowledged = it },
                         colors = CheckboxDefaults.colors(checkedColor = jobTeal))
@@ -297,7 +312,7 @@ internal fun SeraNativeJobComposer(
                     style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
             }
-            HorizontalDivider(color = Color(0xFFE2EEEC))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
