@@ -37,6 +37,23 @@ internal object SeraUnlockPolicy {
     const val BIOMETRIC = "biometric"
     const val DEVICE = "device"
 
+    // Explicitly allowlisted preferences. Invalid/future values fail safe
+    // to immediate locking instead of unexpectedly disabling app privacy.
+    const val IMMEDIATE = 0L
+    const val THIRTY_SECONDS = 30_000L
+    const val ONE_MINUTE = 60_000L
+    const val FIVE_MINUTES = 300_000L
+
+    fun normalizeDelay(value: Long): Long =
+        if (value in setOf(IMMEDIATE, THIRTY_SECONDS, ONE_MINUTE, FIVE_MINUTES)) value else IMMEDIATE
+
+    fun shouldLockAfterBackground(backgroundAt: Long, now: Long, delay: Long): Boolean {
+        if (backgroundAt <= 0L) return false
+        // Elapsed realtime can reset after device reboot; never interpret
+        // a negative elapsed duration as permission to bypass the lock.
+        return now < backgroundAt || now - backgroundAt >= normalizeDelay(delay)
+    }
+
     fun normalize(value: String?): String =
         if (value == BIOMETRIC || value == DEVICE) value else OFF
 
@@ -63,6 +80,15 @@ internal class SeraDeviceUnlockStore(context: Context) {
 
     fun mode(): String = SeraUnlockPolicy.normalize(preferences.getString("mode", null))
     fun owner(): String? = preferences.getString("owner", null)
+
+    fun lockDelayMs(): Long =
+        SeraUnlockPolicy.normalizeDelay(preferences.getLong("lock_delay_ms", 0L))
+
+    fun setLockDelayMs(value: Long) {
+        require(SeraUnlockPolicy.normalizeDelay(value) == value)
+        require(mode() != SeraUnlockPolicy.OFF)
+        preferences.edit().putLong("lock_delay_ms", value).commit()
+    }
 
     fun enable(ownerId: String, mode: String) {
         require(ownerId.isNotBlank())
@@ -237,11 +263,14 @@ internal fun SeraDeviceSecuritySettings(
     userId: String,
     store: SeraDeviceUnlockStore,
     currentMode: String,
+    currentDelayMs: Long,
     onChanged: (String) -> Unit,
+    onDelayChanged: (Long) -> Unit,
     onLockNow: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     var pendingMode by remember { mutableStateOf<String?>(null) }
+    var pendingDelayMs by remember { mutableStateOf<Long?>(null) }
     val biometric = strongBiometricsReady(activity)
     val device = deviceCredentialsReady(activity)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -293,6 +322,26 @@ internal fun SeraDeviceSecuritySettings(
                             ) { Text(stringResource(R.string.sera_unlock_choose_device)) }
                         }
                         if (currentMode != SeraUnlockPolicy.OFF) {
+                            Text(stringResource(R.string.sera_unlock_delay_title),
+                                style = MaterialTheme.typography.titleSmall)
+                            val delayOptions = listOf(
+                                SeraUnlockPolicy.IMMEDIATE to stringResource(R.string.sera_unlock_delay_now),
+                                SeraUnlockPolicy.THIRTY_SECONDS to stringResource(R.string.sera_unlock_delay_30),
+                                SeraUnlockPolicy.ONE_MINUTE to stringResource(R.string.sera_unlock_delay_60),
+                                SeraUnlockPolicy.FIVE_MINUTES to stringResource(R.string.sera_unlock_delay_300)
+                            )
+                            delayOptions.chunked(2).forEach { pair ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    pair.forEach { (delay, name) ->
+                                        FilterChip(
+                                            selected = currentDelayMs == delay,
+                                            onClick = { if (currentDelayMs != delay) pendingDelayMs = delay },
+                                            label = { Text(name) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
                             TextButton(onClick = { pendingMode = SeraUnlockPolicy.OFF }) {
                                 Text(stringResource(R.string.sera_unlock_disable))
                             }
@@ -309,6 +358,32 @@ internal fun SeraDeviceSecuritySettings(
                 }
             }
         }
+    }
+    pendingDelayMs?.let { delay ->
+        AlertDialog(
+            onDismissRequest = { pendingDelayMs = null },
+            title = { Text(stringResource(R.string.sera_unlock_verify_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.sera_unlock_verify_description))
+                    SeraUnlockChallenge(
+                        method = currentMode,
+                        activity = activity,
+                        onSuccess = {
+                            store.setLockDelayMs(delay)
+                            onDelayChanged(delay)
+                            pendingDelayMs = null
+                        },
+                        label = stringResource(R.string.sera_unlock_verify_button)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingDelayMs = null }) {
+                    Text(stringResource(R.string.sera_unlock_cancel))
+                }
+            }
+        )
     }
     pendingMode?.let { next ->
         AlertDialog(
