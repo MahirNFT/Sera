@@ -1,15 +1,16 @@
 -- Run only on a disposable staging DB containing the marketplace draft.
 begin;
-create temp table qa_ids(owner_id uuid,other_id uuid,listing_id uuid);
-insert into qa_ids values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+create temp table qa_ids(owner_id uuid,other_id uuid,listing_id uuid,moderator_id uuid);
+insert into qa_ids values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
 grant select on qa_ids to authenticated,anon,service_role;
-insert into auth.users(id) select owner_id from qa_ids union all select other_id from qa_ids;
+insert into auth.users(id) select owner_id from qa_ids union all select other_id from qa_ids union all select moderator_id from qa_ids;
 select set_config('request.jwt.claims',json_build_object('sub',(select owner_id from qa_ids),'role','authenticated')::text,true);
 set local role authenticated;
 insert into public.sera_market_listings(id,title,description,category,location,price_etb)
  select listing_id,'QA desk','Fictional QA listing','product','QA city',100 from qa_ids;
 do $$begin
  if not exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids) and status='pending' and owner_id=(select owner_id from qa_ids)) then raise exception 'Pending submission missing';end if;
+ begin perform public.sera_market_review((select listing_id from qa_ids),(select owner_id from qa_ids),'active','Invalid self approval');raise exception 'Member review RPC allowed';exception when insufficient_privilege then null;end;
  begin update public.sera_market_listings set status='active' where id=(select listing_id from qa_ids);raise exception 'Seller self approved';exception when insufficient_privilege then null;end;
  begin insert into public.sera_market_listings(owner_id,title,description,category,location,price_etb) select other_id,'Spoof','Fictional spoof','product','QA city',100 from qa_ids;raise exception 'Owner spoof allowed';exception when insufficient_privilege then null;end;
 end$$;
@@ -22,16 +23,22 @@ do $$declare n int;begin
 end$$;
 reset role;
 set local role service_role;
-update public.sera_market_listings set status='active' where id=(select listing_id from qa_ids);
+select public.sera_market_review((select listing_id from qa_ids),(select moderator_id from qa_ids),'active','QA approved');
+do $begin if not exists(select 1 from public.sera_market_review_log where listing_id=(select listing_id from qa_ids) and old_status='pending' and new_status='active') then raise exception 'Moderation audit missing';end if;end$;
 reset role;
 set local role authenticated;
 do $$declare n int;begin
  if not exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids) and status='active') then raise exception 'Active listing not discoverable';end if;
+ insert into public.sera_market_reports(listing_id,reason,details) select listing_id,'misleading','QA only' from qa_ids;
+ begin insert into public.sera_market_reports(listing_id,reason) select listing_id,'fraud' from qa_ids;raise exception 'Duplicate report allowed';exception when unique_violation then null;end;
+ begin perform * from public.sera_market_reports;raise exception 'Reports leaked';exception when insufficient_privilege then null;end;
+ begin perform * from public.sera_market_review_log;raise exception 'Review audit leaked';exception when insufficient_privilege then null;end;
  update public.sera_market_listings set status='closed' where id=(select listing_id from qa_ids);get diagnostics n=row_count;if n<>0 then raise exception 'Outsider closed active listing';end if;
 end$$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',(select owner_id from qa_ids),'role','authenticated')::text,true);
 set local role authenticated;
+do $begin begin insert into public.sera_market_reports(listing_id,reason) select listing_id,'other' from qa_ids;raise exception 'Self-report allowed';exception when insufficient_privilege then null;end;end$;
 update public.sera_market_listings set status='closed' where id=(select listing_id from qa_ids);
 do $$begin if not exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids) and status='closed') then raise exception 'Owner cannot close';end if;end$$;
 reset role;
@@ -39,5 +46,5 @@ select set_config('request.jwt.claims','{"role":"anon"}',true);
 set local role anon;
 do $$begin begin perform * from public.sera_market_listings;raise exception 'Anonymous access';exception when insufficient_privilege then null;end;end$$;
 reset role;
-select 'PASS: seller, owner, outsider, moderator and anonymous marketplace isolation';
+select 'PASS: marketplace ownership, moderation audit, report isolation and duplicate protection';
 rollback;

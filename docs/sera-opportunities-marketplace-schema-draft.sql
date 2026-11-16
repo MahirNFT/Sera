@@ -29,4 +29,65 @@ create index sera_market_owner_recent on public.sera_market_listings(owner_id,cr
 -- Only a trusted, audited moderator backend may move pending to active/rejected.
 -- No authenticated approval, owner reassignment, delete or payment privileges.
 grant select,insert,update,delete on public.sera_market_listings to service_role;
+-- Reports: only a real authenticated non-owner may report an active listing.
+-- No client can read other reports, amend reports, or impersonate another member.
+create table public.sera_market_reports (
+ id uuid primary key default gen_random_uuid(),
+ listing_id uuid not null references public.sera_market_listings(id) on delete cascade,
+ reporter_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+ reason text not null check (reason in ('fraud','prohibited','misleading','abuse','other')),
+ details text not null default '' check (char_length(details)<=1000),
+ created_at timestamptz not null default now(),
+ unique(listing_id,reporter_id)
+);
+alter table public.sera_market_reports enable row level security;
+revoke all on public.sera_market_reports from public,anon,authenticated;
+grant insert(listing_id,reason,details) on public.sera_market_reports to authenticated;
+create policy market_report_active_nonowner on public.sera_market_reports
+ for insert to authenticated with check (
+ reporter_id=(select auth.uid()) and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ and exists (select 1 from public.sera_market_listings l where l.id=listing_id and l.status='active' and l.owner_id<>(select auth.uid()))
+ );
+grant select on public.sera_market_reports to service_role;
+create index sera_market_reports_recent on public.sera_market_reports(listing_id,created_at desc);
+
+-- Audit log for the trusted server's moderation transaction. No member access.
+create table public.sera_market_review_log (
+ id uuid primary key default gen_random_uuid(),
+ listing_id uuid not null references public.sera_market_listings(id) on delete restrict,
+ moderator_id uuid not null references auth.users(id) on delete restrict,
+ old_status text not null check(old_status in ('pending','active')),
+ new_status text not null check(new_status in ('active','rejected')),
+ reason text not null check(char_length(btrim(reason)) between 3 and 1000),
+ created_at timestamptz not null default now()
+);
+alter table public.sera_market_review_log enable row level security;
+revoke all on public.sera_market_review_log from public,anon,authenticated,service_role;
+grant select,insert on public.sera_market_review_log to service_role;
+create index sera_market_review_recent on public.sera_market_review_log(listing_id,created_at desc);
+
+-- Invoker function, executable exclusively by the trusted server role.
+-- Server must verify the moderator's identity/authorization before calling.
+-- Status update and review record are atomic; row lock prevents concurrent decisions.
+create function public.sera_market_review(p_id uuid,p_moderator uuid,p_decision text,p_reason text)
+ returns uuid language plpgsql security invoker set search_path='' as $
+declare previous text; owner uuid; review_id uuid;
+begin
+ if p_moderator is null or p_decision is null or p_decision not in ('active','rejected')
+    or p_reason is null or char_length(btrim(p_reason)) not between 3 and 1000 then
+   raise exception 'Invalid moderation decision' using errcode='22023';
+ end if;
+ select status,owner_id into previous,owner from public.sera_market_listings where id=p_id for update;
+ if not found or previous not in ('pending','active') or (previous='active' and p_decision='active') then
+   raise exception 'Listing cannot be reviewed in its current state' using errcode='22023';
+ end if;
+ if owner=p_moderator then raise exception 'Cannot review own listing' using errcode='42501'; end if;
+ update public.sera_market_listings set status=p_decision where id=p_id;
+ insert into public.sera_market_review_log(listing_id,moderator_id,old_status,new_status,reason)
+ values(p_id,p_moderator,previous,p_decision,btrim(p_reason)) returning id into review_id;
+ return review_id;
+end;
+$;
+revoke all on function public.sera_market_review(uuid,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.sera_market_review(uuid,uuid,text,text) to service_role;
 commit;
