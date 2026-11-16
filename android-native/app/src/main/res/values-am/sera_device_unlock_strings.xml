@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sera_unlock_title">Sera በደህና ለእርስዎ ብቻ።</string>
+    <string name="sera_unlock_description">ለመቀጠል ማንነትዎን ያረጋግጡ። ውይይቶችዎ ባሉበት ይቆያሉ።</string>
+    <string name="sera_unlock_biometric">በጣት አሻራ ወይም በፊት ይክፈቱ</string>
+    <string name="sera_unlock_device">በስልኩ PIN፣ ስርዓተ ንድፍ ወይም የይለፍ ቃል ይክፈቱ</string>
+    <string name="sera_unlock_signin">በመለያዎ ይግቡ</string>
+    <string name="sera_unlock_prompt_title">Seraን ይክፈቱ</string>
+    <string name="sera_unlock_prompt_subtitle">በስልክዎ የደህንነት ዘዴ ያረጋግጡ</string>
+    <string name="sera_unlock_cancel">ሰርዝ</string>
+    <string name="sera_unlock_unavailable">ይህ ዘዴ አይገኝም። የስልኩን ደህንነት ያዋቅሩ ወይም እንደገና ይግቡ።</string>
+    <string name="sera_unlock_try_again">ማረጋገጥ አልተጠናቀቀም። እንደገና ይሞክሩ።</string>
+    <string name="sera_unlock_settings">የመግቢያ እና የስልክ ደህንነት</string>
+    <string name="sera_unlock_settings_help">ከመተግበሪያው ሲወጡ መቆለፍ ይችላሉ። Android የጣት አሻራ፣ ፊት፣ PIN ወይም ንድፍ ያረጋግጣል። Sera እነዚህን አያስቀምጥም።</string>
+    <string name="sera_unlock_off">የመተግበሪያ መቆለፊያ ጠፍቷል</string>
+    <string name="sera_unlock_choose_biometric">የጣት አሻራ / ፊት መክፈቻ አንቃ</string>
+    <string name="sera_unlock_choose_device">የስልኩን PIN / ንድፍ መክፈቻ አንቃ</string>
+    <string name="sera_unlock_disable">የመተግበሪያ መቆለፊያን አጥፋ</string>
+    <string name="sera_unlock_now">አሁን Seraን ቆልፍ</string>
+    <string name="sera_unlock_setup_device">መጀመሪያ በAndroid ቅንብሮች የጣት አሻራ ወይም PIN/ንድፍ ያዋቅሩ።</string>
+    <string name="sera_unlock_verify_title">ስልክዎን ያረጋግጡ</string>
+    <string name="sera_unlock_verify_description">የSera መቆለፊያን ከመቀየር በፊት Android ማንነትዎን ማረጋገጥ አለበት።</string>
+    <string name="sera_unlock_verify_button">አረጋግጥ እና ቀጥል</string>
+</resources>
