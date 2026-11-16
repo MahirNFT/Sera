@@ -1,0 +1,41 @@
+# Sera Signature Identity 2.0 — native security rollout
+
+## Implemented in this branch
+
+- Opt-in native Android **strong biometric** app unlock, supporting enrolled Class 3 fingerprint and eligible face hardware through `androidx.biometric.BiometricPrompt`.
+- Opt-in Android **system device credential** unlock (PIN/pattern/password). Android itself verifies the credential, controls lockouts and protects secrets. Android 11+ uses credential-only `BiometricPrompt`; Android 8–10 uses the system credential confirmation activity for compatibility.
+- Full-screen, nontransparent app-lock surface that intercepts touches, remains above the retained Compose workspace and does **not** log out or clear feed, message or call state.
+- Lock on background and on restored authenticated sessions when opted in.
+- Device-only, Android Keystore-backed encrypted preferences bind unlock mode to the authenticated Supabase user. Sign-out clears local unlock configuration; a different user cannot inherit it.
+- Security setup lives in **Settings → Sign-in & device security**. Enabling, switching or disabling the feature requires the OS verification prompt.
+- Three-language Android UI: English, Amharic, Afaan Oromo. Account password and OAuth flows remain unchanged.
+- Unit tests for local option normalization and user isolation.
+
+## Security boundaries
+
+Local device unlock is *not* a Supabase authentication method; it never mints tokens or bypasses server authorization. The canonical access/refresh tokens continue to be handled by the existing `SessionStore` and the Supabase Auth API. Sera does not collect or persist biometric images, Android PINs, system gestures or other secret material. The optional app-lock guards casual access to an already signed-in installation; it does **not** defend against a compromised OS or rooted device.
+
+The native credential mode uses the user's **existing Android PIN, pattern or password**, not an independent four-digit Sera PIN or separate Sera-drawn 3×3 pattern. Do not market it as a bespoke lock until the separate secure credential design is audited and implemented.
+
+Authentication failures do not automatically revoke a valid Supabase session. Users may choose full account sign-in as recovery, which clears local session credentials and app-lock preference.
+
+No new backend tables, JWT privileges, public endpoints, auth-provider secrets, or Supabase RLS policies are introduced in this branch.
+
+## Work still required before claiming the entire Signature Identity 2.0 scope
+
+- **Web / Android passkeys**: choose a vetted FIDO2/WebAuthn server-side credential provider, register and verify challenges, support attestation policy, sign-count and device-bound/backup semantics, recovery and revocation, and integrate the resulting trusted identity into Supabase. Android Credential Manager client UI alone is not a secure passkey login implementation.
+- **Account recovery and step-up**: review server-side reauthentication for security changes, support multi-device session revocation, and audit OAuth PKCE/app links.
+- **Optional standalone app PIN / pattern**: only after security review of hardware-backed key-release, brute-force limits, migration, forgotten-secret reset and accessibility. Do not store a PIN or gesture verifier that can be guessed offline.
+- **Automatic lock timings**: this first implementation intentionally locks on background instead of introducing untested timing or exceptions.
+- **System tests**: verify biometric enrollment/re-enrollment, strong/weak face hardware, devices with PIN versus pattern, API 26/28/29/30/35, activity lifecycle, calls, deep links, account switching, offline restore, device restart and update-in-place.
+- **Release**: require successful native CI, signed APK build with existing production signing identity, real-device installation/upgrade verification, and review. Do not merge or publish just because compilation succeeds.
+
+## Acceptance checks
+
+1. With app lock **off**, the prior native sign-in and navigation remain unchanged.
+2. With app lock **on**, backgrounding and returning displays the opaque lock screen, not a reconstructed feed.
+3. Correct OS verification unlocks without refreshing the app or revealing any credential to Sera.
+4. Cancellation, failed verification and unavailable hardware never unlock or unexpectedly log out.
+5. Full account sign-in remains available if the local factor is unusable.
+6. An account change cannot inherit another user's local unlock preference.
+7. No old APK installation must be removed to use the next properly signed upgrade.
