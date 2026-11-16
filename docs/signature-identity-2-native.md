@@ -23,7 +23,8 @@ No new backend tables, JWT privileges, public endpoints, auth-provider secrets, 
 
 ## Work still required before claiming the entire Signature Identity 2.0 scope
 
-- **Web / Android passkeys**: choose a vetted FIDO2/WebAuthn server-side credential provider, register and verify challenges, support attestation policy, sign-count and device-bound/backup semantics, recovery and revocation, and integrate the resulting trusted identity into Supabase. Android Credential Manager client UI alone is not a secure passkey login implementation.
+- **Web passkeys (experimental, gated)**: this branch now includes browser login and enrollment using Supabase Auth's experimental server-verified WebAuthn flow, with `SERA_PASSKEYS_EXPERIMENTAL=disabled` by default. Before enabling, configure **Authentication → Passkeys** in the correct Supabase project, set and permanently stabilize its relying-party ID and approved HTTPS origins, verify the actual deployed sign-in and authenticated registration paths, review security-sensitive account enrollment and user-visible recovery, and run production-like browser tests. This is not publicly released yet.
+- **Native Android passkeys**: still need Credential Manager WebAuthn ceremony integration with signing-certificate app origin and server-verified Supabase challenge flows, plus cross-device and recovery testing. Do not treat Android biometric local unlock as a passkey.
 - **Account recovery and step-up**: review server-side reauthentication for security changes, support multi-device session revocation, and audit OAuth PKCE/app links.
 - **Optional standalone app PIN / pattern**: only after security review of hardware-backed key-release, brute-force limits, migration, forgotten-secret reset and accessibility. Do not store a PIN or gesture verifier that can be guessed offline.
 - **Automatic lock timings**: this first implementation intentionally locks on background instead of introducing untested timing or exceptions.
