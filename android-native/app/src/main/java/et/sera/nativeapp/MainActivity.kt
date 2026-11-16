@@ -525,6 +525,8 @@ internal fun SeraApp(
             !SeraUnlockPolicy.belongsToUser(unlockStore.owner(), authenticatedUserId)) {
             unlockStore.clear()
             quickUnlockMode = SeraUnlockPolicy.OFF
+            quickUnlockDelayMs = SeraUnlockPolicy.IMMEDIATE
+            lastBackgroundElapsedMs = 0L
             appLocked = false
         }
     }
@@ -767,6 +769,10 @@ internal fun SeraApp(
                                                     },
                                                     onChanged = { newMode ->
                                                         quickUnlockMode = newMode
+                                                        if (newMode == SeraUnlockPolicy.OFF) {
+                                                            quickUnlockDelayMs = SeraUnlockPolicy.IMMEDIATE
+                                                            lastBackgroundElapsedMs = 0L
+                                                        }
                                                         appLocked = false
                                                     },
                                                     onLockNow = { appLocked = true }
