@@ -21,4 +21,9 @@
     <string name="sera_unlock_verify_title">ስልክዎን ያረጋግጡ</string>
     <string name="sera_unlock_verify_description">የSera መቆለፊያን ከመቀየር በፊት Android ማንነትዎን ማረጋገጥ አለበት።</string>
     <string name="sera_unlock_verify_button">አረጋግጥ እና ቀጥል</string>
+    <string name="sera_unlock_delay_title">ከመተግበሪያው ከወጡ በኋላ Seraን ቆልፍ</string>
+    <string name="sera_unlock_delay_now">ወዲያውኑ</string>
+    <string name="sera_unlock_delay_30">30 ሰከንድ</string>
+    <string name="sera_unlock_delay_60">1 ደቂቃ</string>
+    <string name="sera_unlock_delay_300">5 ደቂቃ</string>
 </resources>
