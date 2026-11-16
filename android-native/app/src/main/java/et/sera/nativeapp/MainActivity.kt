@@ -88,6 +88,9 @@ class MainActivity : AppCompatActivity() {
         setContent {
             var introVisible by remember { mutableStateOf(playIntro) }
             var destinationReady by remember { mutableStateOf(false) }
+            // Do not expose private message previews over the authentication gate.
+            // Start private until the native app reports that its lock is dismissed.
+            var foregroundPrivate by remember { mutableStateOf(true) }
             Box(Modifier.fillMaxSize()) {
                 SeraApp(
                     context = this@MainActivity,
@@ -95,9 +98,10 @@ class MainActivity : AppCompatActivity() {
                     oauthCallback = callback.value,
                     onCallbackConsumed = { callback.value = null; setIntent(Intent(this@MainActivity, MainActivity::class.java).setAction(Intent.ACTION_MAIN)) },
                     onInitialDestinationReady = { destinationReady = true },
+                    onPrivacyGateChanged = { foregroundPrivate = it },
                     pushKind = pushKind.value, onPushConsumed = { pushKind.value = null }
                 )
-                if(!introVisible) SeraForegroundMessageBanner(Modifier.align(Alignment.TopCenter), onOpen={ pushKind.value=it })
+                if(!introVisible && !foregroundPrivate) SeraForegroundMessageBanner(Modifier.align(Alignment.TopCenter), onOpen={ pushKind.value=it })
                 if (introVisible) SeraSignatureIntro(
                     destinationReady = destinationReady,
                     onWhiteFrame = {
@@ -129,6 +133,7 @@ internal fun SeraApp(
     oauthCallback: Uri? = null,
     onCallbackConsumed: () -> Unit = {},
     onInitialDestinationReady: () -> Unit = {},
+    onPrivacyGateChanged: (Boolean) -> Unit = {},
     pushKind:String?=null, onPushConsumed:()->Unit={}
 ) {
     val session = remember { SessionStore(context) }
@@ -144,6 +149,10 @@ internal fun SeraApp(
         if (accessToken != null && quickUnlockMode != SeraUnlockPolicy.OFF) appLocked = true
     }
     var restoring by remember { mutableStateOf(true) }
+    SideEffect {
+        onPrivacyGateChanged(restoring ||
+            (accessToken != null && appLocked && quickUnlockMode != SeraUnlockPolicy.OFF))
+    }
     var restoreError by remember { mutableStateOf("") }
     var restoreAttempt by remember { mutableIntStateOf(0) }
     val permissionPrefs=remember(context){context.getSharedPreferences("sera_first_launch_permissions",Context.MODE_PRIVATE)}
