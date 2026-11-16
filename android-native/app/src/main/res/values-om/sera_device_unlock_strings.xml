@@ -21,4 +21,9 @@
     <string name="sera_unlock_verify_title">Bilbila kee mirkaneessi</string>
     <string name="sera_unlock_verify_description">Qulfii Sera jijjiiruun dura Android eenyummaa kee mirkaneessuu qaba.</string>
     <string name="sera_unlock_verify_button">Mirkaneessiitii itti fufi</string>
+    <string name="sera_unlock_delay_title">Appii irraa erga baatee booda Sera cufi</string>
+    <string name="sera_unlock_delay_now">Battalumatti</string>
+    <string name="sera_unlock_delay_30">Sekondii 30</string>
+    <string name="sera_unlock_delay_60">Daqiiqaa 1</string>
+    <string name="sera_unlock_delay_300">Daqiiqaa 5</string>
 </resources>
