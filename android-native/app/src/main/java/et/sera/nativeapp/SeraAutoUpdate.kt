@@ -59,7 +59,8 @@ private fun fetchSeraUpdate(abi:String?): SeraUpdateCheck {
             if (!name.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")) ||
                 !sha256.matches(Regex("[0-9a-f]{64}")) ||
                 code <= 0 || parsed.protocol != "https" ||
-                parsed.userInfo != null || parsed.query != null ||
+                parsed.userInfo != null ||
+                (!firstParty && parsed.query != null) ||
                 !(firstParty || officialRelease || officialPublicBinary))
                 return SeraUpdateCheck()
             if (code <= BuildConfig.VERSION_CODE) return SeraUpdateCheck(successful=true)
