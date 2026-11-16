@@ -139,6 +139,8 @@ internal fun SeraApp(
     val session = remember { SessionStore(context) }
     val unlockStore = remember { SeraDeviceUnlockStore(context) }
     var quickUnlockMode by remember { mutableStateOf(unlockStore.mode()) }
+    var quickUnlockDelayMs by remember { mutableLongStateOf(unlockStore.lockDelayMs()) }
+    var lastBackgroundElapsedMs by remember { mutableLongStateOf(0L) }
     // Keep the authenticated workspace composed during a local unlock.
     var appLocked by remember { mutableStateOf(quickUnlockMode != SeraUnlockPolicy.OFF) }
     val haptics = LocalHapticFeedback.current
@@ -146,7 +148,16 @@ internal fun SeraApp(
     var password by remember { mutableStateOf("") }
     var accessToken by remember { mutableStateOf<String?>(null) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (accessToken != null && quickUnlockMode != SeraUnlockPolicy.OFF) appLocked = true
+        if (accessToken != null && quickUnlockMode != SeraUnlockPolicy.OFF) {
+            lastBackgroundElapsedMs = SystemClock.elapsedRealtime()
+            if (quickUnlockDelayMs == SeraUnlockPolicy.IMMEDIATE) appLocked = true
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (accessToken != null && quickUnlockMode != SeraUnlockPolicy.OFF &&
+            SeraUnlockPolicy.shouldLockAfterBackground(
+                lastBackgroundElapsedMs, SystemClock.elapsedRealtime(), quickUnlockDelayMs
+            )) appLocked = true
     }
     var restoring by remember { mutableStateOf(true) }
     SideEffect {
@@ -517,7 +528,7 @@ internal fun SeraApp(
             appLocked = false
         }
     }
-    fun signOutSera(){unlockStore.clear();quickUnlockMode=SeraUnlockPolicy.OFF;appLocked=false;SeraNetworkMemory.clear();SeraAvatarMemory.clear();SeraAccountSnapshot.clear();feedOwner.signOut();runCatching{SeraMessageHistoryCache(context.applicationContext).clear(authenticatedUserId);SeraLocalCache.get(context).clear(authenticatedUserId)};accessToken?.let{token->val uid=authenticatedUserId;scope.launch{SeraPush.unregister(context,token,uid)}};SeraPush.clearLocal(context);session.clear();accessToken=null;authenticatedUserId="";showComposer=false;password="";message="";tab="Home";tabHistory.clear();identity="";profileAvatarUrl=null;profileHeadline="";profileVerified=false;dataError="";dataLoading=false;editProfileRequested=false}
+    fun signOutSera(){unlockStore.clear();quickUnlockMode=SeraUnlockPolicy.OFF;quickUnlockDelayMs=SeraUnlockPolicy.IMMEDIATE;lastBackgroundElapsedMs=0L;appLocked=false;SeraNetworkMemory.clear();SeraAvatarMemory.clear();SeraAccountSnapshot.clear();feedOwner.signOut();runCatching{SeraMessageHistoryCache(context.applicationContext).clear(authenticatedUserId);SeraLocalCache.get(context).clear(authenticatedUserId)};accessToken?.let{token->val uid=authenticatedUserId;scope.launch{SeraPush.unregister(context,token,uid)}};SeraPush.clearLocal(context);session.clear();accessToken=null;authenticatedUserId="";showComposer=false;password="";message="";tab="Home";tabHistory.clear();identity="";profileAvatarUrl=null;profileHeadline="";profileVerified=false;dataError="";dataLoading=false;editProfileRequested=false}
     LaunchedEffect(accessToken,authenticatedUserId){
         val token=accessToken?:return@LaunchedEffect
         if(authenticatedUserId.isNotBlank())return@LaunchedEffect
@@ -750,6 +761,10 @@ internal fun SeraApp(
                                                     userId = authenticatedUserId,
                                                     store = unlockStore,
                                                     currentMode = quickUnlockMode,
+                                                    currentDelayMs = quickUnlockDelayMs,
+                                                    onDelayChanged = { newDelayMs ->
+                                                        quickUnlockDelayMs = newDelayMs
+                                                    },
                                                     onChanged = { newMode ->
                                                         quickUnlockMode = newMode
                                                         appLocked = false
