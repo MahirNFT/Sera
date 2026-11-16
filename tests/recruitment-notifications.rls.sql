@@ -1,7 +1,8 @@
 begin;
 create temp table qa_ids(employer uuid,candidate uuid,outsider uuid,job uuid,app uuid,interview uuid);
 insert into qa_ids values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
-grant select on qa_ids to authenticated,anon;
+grant select on qa_ids to authenticated,anon,service_role;
+insert into public.professional_push_devices select gen_random_uuid(),employer,'android',true from qa_ids union all select gen_random_uuid(),candidate,'android',true from qa_ids;
 insert into public.jobs select job,employer from qa_ids;
 insert into public.applications(id,job_id,candidate_id) select app,job,candidate from qa_ids;
 update public.applications set stage='screened';
@@ -45,5 +46,21 @@ do $qa$begin if not exists(select 1 from public.professional_notifications n,qa_
 -- Existing notification kinds and target constraints must still work.
 insert into public.professional_notifications(recipient_id,actor_id,kind,job_id) select candidate,employer,'job_match',job from qa_ids;
 insert into public.professional_notifications(recipient_id,actor_id,kind,post_id) select candidate,employer,'like',gen_random_uuid() from qa_ids;
+do $qa$begin
+ if (select count(*) from public.sera_recruitment_push_jobs)<>7 then raise exception 'Queue event count mismatch';end if;
+end$qa$;
+set local role authenticated;
+do $qa$begin
+ begin perform * from public.sera_claim_recruitment_pushes();raise exception 'Client claimed push';exception when insufficient_privilege then null;end;
+end$qa$;
+reset role;
+set local role service_role;
+create temp table claimed as select * from public.sera_claim_recruitment_pushes();
+do $qa$begin
+ if (select count(*) from claimed)<>7 then raise exception 'Queue claim count mismatch';end if;
+ if exists(select 1 from public.sera_claim_recruitment_pushes()) then raise exception 'Double claim';end if;
+end$qa$;
+select public.sera_finish_recruitment_push(notification_id,device_id,lease_id,'accepted') from claimed;
+reset role;
 select 'PASS: recruitment event routing, duplicate suppression, recipient isolation and block guard';
 rollback;

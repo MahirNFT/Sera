@@ -1,6 +1,7 @@
 -- Minimal disposable fixture matching the relevant hosted notification constraints.
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin bypassrls;
 create schema auth;
 create schema private;
 create function auth.uid() returns uuid language sql stable as $qa$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$qa$;
@@ -26,3 +27,5 @@ alter table public.professional_notifications enable row level security;
 grant select,update(read_at) on public.professional_notifications to authenticated;
 create policy recipient_read on public.professional_notifications for select to authenticated using(recipient_id=auth.uid());
 create policy recipient_mark on public.professional_notifications for update to authenticated using(recipient_id=auth.uid()) with check(recipient_id=auth.uid() and read_at is not null);
+
+create table public.professional_push_devices(id uuid primary key,user_id uuid not null,platform text not null,enabled boolean not null default true);

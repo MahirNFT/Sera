@@ -253,6 +253,7 @@ class SeraApplication:Application(),coil3.SingletonImageLoader.Factory{
 }
 class SeraFirebaseService:FirebaseMessagingService(){
     override fun onMessageReceived(message:RemoteMessage){
+        if(message.data["kind"]=="recruitment"){SeraRecruitmentPush.receive(this,message.data);return}
         if(message.data["kind"] in listOf("space_message","missed_call")){SeraActivityPush.receive(this,message.data);return}
         if(message.data["kind"]=="voice_call_dismiss"){SeraPush.dismissCallAlert(this,message.data);return}
         if(message.data["kind"]=="voice_call"){SeraPush.notifyCall(this,message.data);val owner=message.data["recipient_id"];val id=message.data["call_id"];if(owner!=null&&id!=null){val preview=SeraMessagePreview.incomingCall(this,owner,id);if(preview!=null){val image=preview.avatar?.let{url->preview.senderId?.let{SeraNotificationAvatars.load(this,owner,it,url)}};SeraPush.enrichCall(this,message.data,preview,image)}};return}

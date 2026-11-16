@@ -56,4 +56,53 @@ begin
 end;$notify$;
 revoke all on function private.sera_notify_interview_event() from public,anon,authenticated;
 create trigger sera_notify_interview_event after insert or update of status on public.sera_interviews for each row execute function private.sera_notify_interview_event();
+-- Per-device durable delivery, created transactionally with each recruitment notice.
+create table public.sera_recruitment_push_jobs(
+ notification_id uuid not null references public.professional_notifications(id) on delete cascade,
+ device_id uuid not null references public.professional_push_devices(id) on delete cascade,
+ recipient_id uuid not null, state text not null default 'pending' check(state in ('pending','leased','accepted','skipped','failed')),
+ attempts integer not null default 0, next_attempt_at timestamptz not null default now(),
+ lease_id uuid, lease_until timestamptz, created_at timestamptz not null default now(),
+ primary key(notification_id,device_id)
+);
+alter table public.sera_recruitment_push_jobs enable row level security;
+revoke all on public.sera_recruitment_push_jobs from public,anon,authenticated;
+grant select,insert,update,delete on public.sera_recruitment_push_jobs to service_role;
+create index recruitment_push_due on public.sera_recruitment_push_jobs(next_attempt_at) where state in ('pending','leased');
+create function private.sera_queue_recruitment_push() returns trigger language plpgsql security definer set search_path='' as $queue$
+begin
+ if new.kind in ('application_received','application_screened','application_interview','application_offer','application_rejected','application_withdrawn','interview_invited','interview_accepted','interview_declined','interview_cancelled','interview_completed') then
+  insert into public.sera_recruitment_push_jobs(notification_id,device_id,recipient_id)
+  select new.id,d.id,new.recipient_id from public.professional_push_devices d
+  where d.user_id=new.recipient_id and d.enabled and d.platform='android'
+  on conflict do nothing;
+ end if;
+ return new;
+end;$queue$;
+revoke all on function private.sera_queue_recruitment_push() from public,anon,authenticated;
+create trigger sera_queue_recruitment_push after insert on public.professional_notifications for each row execute function private.sera_queue_recruitment_push();
+create function public.sera_claim_recruitment_pushes() returns table(notification_id uuid,device_id uuid,recipient_id uuid,lease_id uuid) language plpgsql security invoker set search_path='' as $claim$
+begin
+ update public.sera_recruitment_push_jobs j set state='failed',lease_id=null,lease_until=null
+ where j.state in ('pending','leased') and (j.created_at<now()-interval '1 day' or (j.attempts>=5 and (j.state='pending' or j.lease_until<=now())));
+ return query with due as (
+ select j.notification_id,j.device_id from public.sera_recruitment_push_jobs j
+ where j.attempts<5 and j.created_at>now()-interval '1 day' and
+ ((j.state='pending' and j.next_attempt_at<=now()) or (j.state='leased' and j.lease_until<=now()))
+ order by j.next_attempt_at,j.notification_id,j.device_id limit 8 for update skip locked
+ ), claimed as (
+ update public.sera_recruitment_push_jobs j set state='leased',attempts=j.attempts+1,lease_id=gen_random_uuid(),lease_until=now()+interval '2 minutes'
+ from due where j.notification_id=due.notification_id and j.device_id=due.device_id
+ returning j.notification_id,j.device_id,j.recipient_id,j.lease_id
+ ) select c.notification_id,c.device_id,c.recipient_id,c.lease_id from claimed c;
+end;$claim$;
+create function public.sera_finish_recruitment_push(p_notification uuid,p_device uuid,p_lease uuid,p_result text) returns void language plpgsql security invoker set search_path='' as $finish$
+begin
+ if p_result not in ('accepted','skipped','retry') then raise exception 'Invalid delivery result';end if;
+ update public.sera_recruitment_push_jobs j set state=case when p_result='retry' and j.attempts>=5 then 'failed' when p_result='retry' then 'pending' else p_result end,
+ next_attempt_at=now()+make_interval(mins=>least(30,2*j.attempts)),lease_id=null,lease_until=null
+ where j.notification_id=p_notification and j.device_id=p_device and j.lease_id=p_lease and j.state='leased';
+end;$finish$;
+revoke all on function public.sera_claim_recruitment_pushes(),public.sera_finish_recruitment_push(uuid,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.sera_claim_recruitment_pushes(),public.sera_finish_recruitment_push(uuid,uuid,uuid,text) to service_role;
 commit;
