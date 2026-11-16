@@ -129,4 +129,23 @@ create policy market_cover_no_client_delete on storage.objects as restrictive fo
  using (bucket_id <> 'sera-market-private');
 create policy market_cover_no_anon on storage.objects as restrictive for all to anon
  using (bucket_id <> 'sera-market-private') with check (bucket_id <> 'sera-market-private');
+-- Favorites are private and account-scoped; duplicate saves are idempotent.
+create table public.sera_market_saved (
+ member_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+ listing_id uuid not null references public.sera_market_listings(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ primary key(member_id,listing_id)
+);
+alter table public.sera_market_saved enable row level security;
+revoke all on public.sera_market_saved from public,anon,authenticated;
+grant select,delete on public.sera_market_saved to authenticated;
+grant insert(listing_id) on public.sera_market_saved to authenticated;
+create policy market_saved_read on public.sera_market_saved for select to authenticated
+ using(member_id=(select auth.uid()) and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false));
+create policy market_saved_insert on public.sera_market_saved for insert to authenticated
+ with check(member_id=(select auth.uid()) and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+   and exists(select 1 from public.sera_market_listings l where l.id=listing_id and l.status='active' and l.owner_id<>(select auth.uid())));
+create policy market_saved_remove on public.sera_market_saved for delete to authenticated
+ using(member_id=(select auth.uid()) and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false));
+create index market_saved_recent on public.sera_market_saved(member_id,created_at desc);
 commit;

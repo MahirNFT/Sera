@@ -33,6 +33,7 @@ set local role authenticated;
 do $$declare n int;begin
  if exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids)) then raise exception 'Pending listing leaked';end if;
  if exists(select 1 from storage.objects where bucket_id='sera-market-private') then raise exception 'Pending cover leaked';end if;
+ begin insert into public.sera_market_saved(listing_id) select listing_id from qa_ids;raise exception 'Saved pending listing';exception when insufficient_privilege then null;end;
  update public.sera_market_listings set status='closed' where id=(select listing_id from qa_ids);get diagnostics n=row_count;if n<>0 then raise exception 'Outsider closed listing';end if;
 end$$;
 reset role;
@@ -46,6 +47,10 @@ do $$declare n int;begin
  if not exists(select 1 from storage.objects where bucket_id='sera-market-private') then raise exception 'Approved cover missing';end if;
  begin insert into storage.objects(bucket_id,name) select 'sera-market-private',other_id::text||'/'||listing_id::text||'/cover.jpg' from qa_ids;raise exception 'Outsider upload allowed';exception when insufficient_privilege then null;end;
  insert into public.sera_market_reports(listing_id,reason,details) select listing_id,'misleading','QA only' from qa_ids;
+ insert into public.sera_market_saved(listing_id) select listing_id from qa_ids;
+ if not exists(select 1 from public.sera_market_saved where listing_id=(select listing_id from qa_ids)) then raise exception 'Saved listing missing';end if;
+ begin insert into public.sera_market_saved(listing_id) select listing_id from qa_ids;raise exception 'Duplicate favorite allowed';exception when unique_violation then null;end;
+ begin insert into public.sera_market_saved(member_id,listing_id) select owner_id,listing_id from qa_ids;raise exception 'Favorite member spoof allowed';exception when insufficient_privilege then null;end;
  begin insert into public.sera_market_reports(listing_id,reason) select listing_id,'fraud' from qa_ids;raise exception 'Duplicate report allowed';exception when unique_violation then null;end;
  begin perform * from public.sera_market_reports;raise exception 'Reports leaked';exception when insufficient_privilege then null;end;
  begin perform * from public.sera_market_review_log;raise exception 'Review audit leaked';exception when insufficient_privilege then null;end;
@@ -54,14 +59,27 @@ end$$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',(select owner_id from qa_ids),'role','authenticated')::text,true);
 set local role authenticated;
+do $qa$declare n int;begin
+ if exists(select 1 from public.sera_market_saved) then raise exception 'Favorites leaked';end if;
+ delete from public.sera_market_saved;get diagnostics n=row_count;if n<>0 then raise exception 'Deleted another member favorite';end if;
+ begin insert into public.sera_market_saved(listing_id) select listing_id from qa_ids;raise exception 'Owner saved own listing';exception when insufficient_privilege then null;end;
+end$qa$;
 do $qa$begin begin insert into public.sera_market_reports(listing_id,reason) select listing_id,'other' from qa_ids;raise exception 'Self-report allowed';exception when insufficient_privilege then null;end;end$qa$;
 update public.sera_market_listings set status='closed' where id=(select listing_id from qa_ids);
 do $$begin if not exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids) and status='closed') then raise exception 'Owner cannot close';end if;end$$;
 reset role;
+select set_config('request.jwt.claims',json_build_object('sub',(select other_id from qa_ids),'role','authenticated')::text,true);
+set local role authenticated;
+do $qa$declare n int;begin
+ if not exists(select 1 from public.sera_market_saved where listing_id=(select listing_id from qa_ids)) then raise exception 'Cannot manage closed favorite';end if;
+ if exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids)) then raise exception 'Closed listing leaked through favorite';end if;
+ delete from public.sera_market_saved where listing_id=(select listing_id from qa_ids);get diagnostics n=row_count;if n<>1 then raise exception 'Cannot remove favorite';end if;
+end$qa$;
+reset role;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 set local role anon;
 do $qa$begin if exists(select 1 from storage.objects where bucket_id='sera-market-private') then raise exception 'Anonymous cover leaked';end if;end$qa$;
-do $begin begin perform * from public.sera_market_listings;raise exception 'Anonymous access';exception when insufficient_privilege then null;end;end$$;
+do $qa$begin begin perform * from public.sera_market_listings;raise exception 'Anonymous access';exception when insufficient_privilege then null;end;end$qa$;
 reset role;
-select 'PASS: marketplace ownership, moderation audit, report isolation and duplicate protection';
+select 'PASS: marketplace ownership, moderation audit, cover isolation, reports and private favorites';
 rollback;

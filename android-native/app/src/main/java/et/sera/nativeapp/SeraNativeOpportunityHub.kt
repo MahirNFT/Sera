@@ -94,13 +94,32 @@ private fun marketRequest(token:String,path:String,method:String="GET",body:JSON
     } finally {connection.disconnect()}
 }
 private val marketFields="id,title,description,category,location,price_etb,status,owner_id,photo_expected"
-private fun marketRows(token:String,userId:String,mine:Boolean):Result<List<SeraMarketItem>> = runCatching {
-    val filter=if(mine)"owner_id=eq."+UUID.fromString(userId) else "status=eq.active"
+private fun marketRows(token:String,userId:String,mine:Boolean,savedOnly:Boolean=false):Result<List<SeraMarketItem>> = runCatching {
+    val savedIds=if(savedOnly)marketSavedIds(token,userId) else emptyList()
+    if(savedOnly&&savedIds.isEmpty())return@runCatching emptyList()
+    val filter=if(mine)"owner_id=eq."+UUID.fromString(userId) else "status=eq.active"+(if(savedOnly)"&id=in.("+savedIds.joinToString(",")+")" else "")
     val array=marketRequest(token,"sera_market_listings?select="+marketFields+"&"+filter+"&order=created_at.desc&limit=60")
     (0 until array.length()).map { i -> array.getJSONObject(i).let { o ->
         SeraMarketItem(o.getString("id"),o.getString("title"),o.optString("description"),o.getString("category"),o.optString("location"),o.getLong("price_etb"),o.getString("status"),o.optString("owner_id"),o.optBoolean("photo_expected"))
     }}
 }
+private fun marketSavedIds(token:String,userId:String):List<String>{
+    val rows=marketRequest(token,"sera_market_saved?select=listing_id&member_id=eq."+UUID.fromString(userId)+"&order=created_at.desc&limit=60")
+    return (0 until rows.length()).map{UUID.fromString(rows.getJSONObject(it).getString("listing_id")).toString()}
+}
+private fun marketIsSaved(token:String,userId:String,id:String):Boolean =
+    marketRequest(token,"sera_market_saved?select=listing_id&member_id=eq."+UUID.fromString(userId)+"&listing_id=eq."+UUID.fromString(id)+"&limit=1").length()>0
+private fun setMarketSaved(token:String,userId:String,id:String,save:Boolean):Boolean=runCatching{
+    val member=UUID.fromString(userId);val listing=UUID.fromString(id)
+    if(save){
+        runCatching{marketRequest(token,"sera_market_saved?select=listing_id","POST",JSONObject().put("listing_id",listing.toString()))}
+    }else{
+        runCatching{marketRequest(token,"sera_market_saved?member_id=eq."+member+"&listing_id=eq."+listing,"DELETE")}
+    }
+    // Verify authoritative state, including lost response and duplicate retry.
+    marketIsSaved(token,userId,id)==save
+}.getOrDefault(false)
+
 internal fun validMarketDraft(title:String,description:String,category:String,location:String,price:Long?):Boolean =
     title.trim().length in 3..160 && description.trim().length in 3..4000 &&
     category in listOf("product","service","digital") && location.trim().length in 2..160 &&
@@ -154,11 +173,12 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
     var query by rememberSaveable(userId){mutableStateOf("")}
     var category by rememberSaveable(userId){mutableStateOf("all")}
     var mine by rememberSaveable(userId){mutableStateOf(false)}
-    var rows by remember(userId,token,mine){mutableStateOf<List<SeraMarketItem>>(emptyList())}
-    var loading by remember(userId,token,mine){mutableStateOf(true)}
-    var failed by remember(userId,token,mine){mutableStateOf(false)}
+    var savedOnly by rememberSaveable(userId){mutableStateOf(false)}
+    var rows by remember(userId,token,mine,savedOnly){mutableStateOf<List<SeraMarketItem>>(emptyList())}
+    var loading by remember(userId,token,mine,savedOnly){mutableStateOf(true)}
+    var failed by remember(userId,token,mine,savedOnly){mutableStateOf(false)}
     var reload by remember(userId,token){mutableIntStateOf(0)}
-    var selected by remember(userId,token,mine){mutableStateOf<SeraMarketItem?>(null)}
+    var selected by remember(userId,token,mine,savedOnly){mutableStateOf<SeraMarketItem?>(null)}
     var creating by rememberSaveable(userId){mutableStateOf(false)}
     var notice by remember(userId,token){mutableStateOf(false)}
     var closing by remember(userId,token){mutableStateOf(false)}
@@ -168,10 +188,22 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
     var reportDetails by remember(userId,token){mutableStateOf("")}
     var reportBusy by remember(userId,token){mutableStateOf(false)}
     var reportResult by remember(userId,token){mutableIntStateOf(0)}
+    var saved by remember(userId,token){mutableStateOf<Boolean?>(null)}
+    var saving by remember(userId,token){mutableStateOf(false)}
+    var saveError by remember(userId,token){mutableStateOf(false)}
+    var saveReload by remember(userId,token){mutableIntStateOf(0)}
     val scope=rememberCoroutineScope()
-    LaunchedEffect(userId,token,mine,reload){
+    LaunchedEffect(userId,token,selected?.id,saveReload){
+        saved=null;saveError=false
+        val item=selected
+        if(item!=null&&item.status=="active"&&item.ownerId!=userId){
+            val state=withContext(Dispatchers.IO){runCatching{marketIsSaved(token,userId,item.id)}}
+            saved=state.getOrNull();saveError=state.isFailure
+        }
+    }
+    LaunchedEffect(userId,token,mine,savedOnly,reload){
         loading=true;failed=false
-        val result=withContext(Dispatchers.IO){marketRows(token,userId,mine)}
+        val result=withContext(Dispatchers.IO){marketRows(token,userId,mine,savedOnly)}
         rows=result.getOrDefault(emptyList());failed=result.isFailure;loading=false
     }
     val labels=listOf("all" to opText("All","ሁሉም","Hunda"),"product" to opText("Products","ምርቶች","Oomishaalee"),"service" to opText("Services","አገልግሎቶች","Tajaajiloota"),"digital" to opText("Digital","ዲጂታል","Dijitaalaa"))
@@ -183,9 +215,10 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
                 Text(opText("+ Sell","+ ሽያጭ","+ Gurguri"))
             }
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            FilterChip(selected=!mine,onClick={mine=false;notice=false},label={Text(opText("Discover","አስስ","Sakatta'i"))})
-            FilterChip(selected=mine,onClick={mine=true},label={Text(opText("My listings","የእኔ ማስታወቂያዎች","Tarree koo"))})
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            FilterChip(selected=!mine&&!savedOnly,onClick={mine=false;savedOnly=false;notice=false},label={Text(opText("Discover","አስስ","Sakatta'i"))})
+            FilterChip(selected=mine,onClick={mine=true;savedOnly=false},label={Text(opText("My listings","የእኔ ማስታወቂያዎች","Tarree koo"))})
+            FilterChip(selected=savedOnly,onClick={mine=false;savedOnly=true;notice=false},label={Text(opText("Saved","የተቀመጡ","Olkaa\u0027aman"))})
         }
         if(notice)Text(opText("Submitted for review. Your listing is not public yet.","ለግምገማ ቀርቧል። ገና ለሕዝብ አልታተመም።","Mirkaneessaaf ergame. Ammatti ummataaf hin mul'atu."),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(query,{query=it.take(100)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=SeraInputShape,textStyle=seraInputTextStyle(),label={Text(opText("Search listings","ማስታወቂያዎችን ፈልግ","Tarree barbaadi"))})
@@ -197,7 +230,7 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
             Text(opText("Marketplace is not available yet. Try again later.","ገበያው ገና አልተዘጋጀም። ቆይተው ይሞክሩ።","Gabaan amma hin banamne. Booda yaali."),color=MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick={reload++}){Text(opText("Retry","እንደገና ሞክር","Irra deebi'i"))}
         }else if(!loading&&visible.isEmpty()){
-            Text(opText("No matching listings yet.","የሚዛመድ ማስታወቂያ ገና የለም።","Tarreen walsimu hin jiru."))
+            Text(if(savedOnly)opText("No available saved listings yet.","የተቀመጡ ማስታወቂያዎች ገና የሉም።","Tarreewwan olkaa\u0027aman hin jiran.")else opText("No matching listings yet.","የሚዛመድ ማስታወቂያ ገና የለም።","Tarreen walsimu hin jiru."))
         }
         LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)){
             items(visible,key={it.id}){item->
@@ -218,9 +251,9 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
             }
         }
     }
-    if(creating)MarketSellerSheet(token,userId,onClose={creating=false},onSubmitted={creating=false;mine=true;query="";category="all";notice=true;reload++})
+    if(creating)MarketSellerSheet(token,userId,onClose={creating=false},onSubmitted={creating=false;mine=true;savedOnly=false;query="";category="all";notice=true;reload++})
     selected?.let{item->
-        SeraSignatureSheet(onDismissRequest={if(!closing&&!reportBusy)selected=null},canDismiss=!closing&&!reportBusy){
+        SeraSignatureSheet(onDismissRequest={if(!closing&&!reportBusy&&!saving)selected=null},canDismiss=!closing&&!reportBusy&&!saving){
             Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(item.title,style=MaterialTheme.typography.headlineSmall)
                 Text(item.priceEtb.toString()+" ETB",color=MaterialTheme.colorScheme.primary)
@@ -234,6 +267,18 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
                     closing=false;if(ok){selected=null;reload++}else actionError=true
                 }},enabled=!closing,modifier=Modifier.fillMaxWidth()){Text(opText("Close listing","ማስታወቂያውን ዝጋ","Tarree cufi"))}
                 if(!mine&&item.status=="active"&&item.ownerId.isNotBlank()&&item.ownerId!=userId){
+                    val isSaved=saved
+                    if(isSaved!=null)OutlinedButton(onClick={saving=true;saveError=false;scope.launch{
+                        val ok=withContext(Dispatchers.IO){setMarketSaved(token,userId,item.id,!isSaved)}
+                        saving=false
+                        if(ok){saved=!isSaved;if(savedOnly&&isSaved){selected=null;reload++}}else saveError=true
+                    }},enabled=!saving&&!reportBusy,modifier=Modifier.fillMaxWidth()){
+                        Text(if(saving)opText("Saving…","በማስቀመጥ ላይ…","Olkaa\u0027amaa…")else if(isSaved)opText("Remove from saved","ከተቀመጡት አስወግድ","Olkaa\u0027ame keessaa haqi")else opText("Save listing","ማስታወቂያ አስቀምጥ","Tarree olkaa\u0027i"))
+                    }
+                    if(saveError){Text(opText("Could not update saved listing.","ማስታወቂያውን ማስቀመጥ አልተቻለም።","Tarree olkaa\u0027uun hin danda\u0027amne."),color=MaterialTheme.colorScheme.error)
+                        TextButton(onClick={saveReload++},enabled=!saving){Text(opText("Retry","እንደገና ሞክር","Irra deebi\u0027i"))}
+                    }
+
                     if(reportResult==1) Text(opText("Report received. Thank you.","ሪፖርትዎ ደርሷል። እናመሰግናለን።","Gabaasni kee gaheera. Galatoomi."),color=MaterialTheme.colorScheme.primary)
                     else if(!reporting) TextButton(onClick={reporting=true},modifier=Modifier.fillMaxWidth()){Text(opText("Report listing","ማስታወቂያውን ሪፖርት አድርግ","Tarree gabaasi"),color=MaterialTheme.colorScheme.error)}
                     else {
@@ -258,7 +303,7 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
                         TextButton(onClick={reporting=false;reportDetails="";reportReason="";reportResult=0},enabled=!reportBusy){Text(opText("Cancel","ሰርዝ","Haqi"))}
                     }
                 }
-                OutlinedButton(onClick={selected=null},enabled=!closing&&!reportBusy,modifier=Modifier.fillMaxWidth()){Text(opText("Back","ተመለስ","Deebi'i"))}
+                OutlinedButton(onClick={selected=null},enabled=!closing&&!reportBusy&&!saving,modifier=Modifier.fillMaxWidth()){Text(opText("Back","ተመለስ","Deebi'i"))}
             }
         }
     }
