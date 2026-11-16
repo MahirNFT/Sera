@@ -22,6 +22,9 @@ concurrency:
 jobs:
   feed-qa-preflight:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - name: Require dedicated feed QA credentials before building
@@ -43,6 +46,24 @@ jobs:
           SERA_E2E_OWNER_PASSWORD: ${{ secrets.SERA_E2E_OWNER_PASSWORD }}
           SERA_SUPABASE_ANON_KEY: ${{ secrets.SERA_SUPABASE_ANON_KEY }}
         run: python3 android-native/scripts/feed_qa_auth.py --preflight
+      - name: Verify private-source, public-APK distribution and GitHub OIDC trust
+        shell: bash
+        run: |
+          set -euo pipefail
+          API="https://okegwojigrtxadvgxpwm.supabase.co/functions/v1/sera-android-releases"
+          curl --fail-with-body -sS --connect-timeout 6 --max-time 15 "$API" \
+            | python3 -c 'import json,sys; body=json.load(sys.stdin); assert "available" in body,body'
+          test -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}"
+          test -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}"
+          response="$(curl -fsS --retry 2 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sera-android-release-upload")"
+          oidc="$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          echo "::add-mask::$oidc"
+          version="$(sed -n 's/^version_name=//p' android-native/release-version.properties)"
+          code="$(sed -n 's/^version_code=//p' android-native/release-version.properties)"
+          payload="$(python3 -c 'import json,sys,os;print(json.dumps({"action":"sign-upload","versionName":sys.argv[1],"versionCode":int(sys.argv[2]),"sourceSha":os.environ["GITHUB_SHA"],"type":"universal"}))' "$version" "$code")"
+          curl --fail-with-body -sS --retry 2 -H "Authorization: Bearer $oidc" -H "Content-Type: application/json" -d "$payload" "$API" \
+            | python3 -c 'import json,sys; body=json.load(sys.stdin); assert body["uploadUrl"].startswith("https://okegwojigrtxadvgxpwm.supabase.co/storage/v1/object/upload/sign/sera-android-releases/"),body'
+          echo "GitHub OIDC challenge and public update endpoint passed."
   visual-regression:
     needs: feed-qa-preflight
     uses: ./.github/workflows/messaging-native-visual.yml
