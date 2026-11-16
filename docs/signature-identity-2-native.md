@@ -40,3 +40,12 @@ No new backend tables, JWT privileges, public endpoints, auth-provider secrets, 
 5. Full account sign-in remains available if the local factor is unusable.
 6. An account change cannot inherit another user's local unlock preference.
 7. No old APK installation must be removed to use the next properly signed upgrade.
+
+## Additional native privacy hardening (next signed candidate)
+
+- Task-switcher snapshots: Android 13+ uses `Activity.setRecentsScreenshotEnabled(false)`, so Recents cannot display a capture of private messages or feed drafts. Android 8–12 temporarily sets `FLAG_SECURE` while the activity is paused, then clears it when foregrounded, preserving normal in-app screenshots.
+- Unknown persisted unlock modes map to **device credential**, not an unlocked app. Missing or explicit `off` settings remain unprotected by design.
+- Emulator instrumentation checks that account-bound preferences are encrypted at rest, survive re-creation, reject unsupported lock timings and clear on opt-out. They do not replace genuine fingerprint/face hardware QA.
+- QA before promotion: background Sera while viewing a private conversation, enter Android Recents, verify previews are not readable; resume and test screenshots, calls, authentication prompts, and all supported Android versions.
+
+Android platform reference: https://developer.android.com/reference/android/app/Activity#setRecentsScreenshotEnabled(boolean)
