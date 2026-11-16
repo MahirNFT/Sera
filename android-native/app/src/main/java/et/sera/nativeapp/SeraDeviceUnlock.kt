@@ -54,8 +54,11 @@ internal object SeraUnlockPolicy {
         return now < backgroundAt || now - backgroundAt >= normalizeDelay(delay)
     }
 
-    fun normalize(value: String?): String =
-        if (value == BIOMETRIC || value == DEVICE) value else OFF
+    fun normalize(value: String?): String = when (value) {
+        null, OFF -> OFF // Fresh install, or explicitly opted out of app locking.
+        BIOMETRIC, DEVICE -> value
+        else -> DEVICE // Unknown stored method must never silently disable the lock.
+    }
 
     fun belongsToUser(configuredOwner: String?, authenticatedUser: String): Boolean =
         authenticatedUser.isNotBlank() && authenticatedUser == configuredOwner
