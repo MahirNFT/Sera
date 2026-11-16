@@ -21,4 +21,9 @@
     <string name="sera_unlock_verify_title">Verify your device</string>
     <string name="sera_unlock_verify_description">Android must verify your identity before changing Sera’s app lock.</string>
     <string name="sera_unlock_verify_button">Verify &amp; continue</string>
+    <string name="sera_unlock_delay_title">Lock Sera after leaving the app</string>
+    <string name="sera_unlock_delay_now">Immediately</string>
+    <string name="sera_unlock_delay_30">30 seconds</string>
+    <string name="sera_unlock_delay_60">1 minute</string>
+    <string name="sera_unlock_delay_300">5 minutes</string>
 </resources>
