@@ -23,6 +23,8 @@ concurrency:
 jobs:
   feed-qa-preflight:
     runs-on: ubuntu-latest
+    outputs:
+      already_published: ${{ steps.latest_release.outputs.already_published }}
     permissions:
       contents: read
       id-token: write
@@ -65,13 +67,29 @@ jobs:
           curl --fail-with-body -sS --retry 2 -H "Authorization: Bearer $oidc" -H "Content-Type: application/json" -d "$payload" "$API" \
             | python3 -c 'import json,sys; body=json.load(sys.stdin); assert body["uploadUrl"].startswith("https://okegwojigrtxadvgxpwm.supabase.co/storage/v1/object/upload/sign/sera-android-releases/"),body'
           echo "GitHub OIDC challenge and public update endpoint passed."
+      - name: Skip duplicate signing when a verified equal-or-newer version is already live
+        id: latest_release
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="https://okegwojigrtxadvgxpwm.supabase.co/functions/v1/sera-android-releases"
+          code="$(sed -n 's/^version_code=//p' android-native/release-version.properties)"
+          response="$(curl -fsS --max-time 12 "$api")"
+          current="$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("versionCode",0))')"
+          if [[ "$current" =~ ^[0-9]+$ ]] && (( current >= code )); then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "Sera public release versionCode $current is already installed-channel latest."
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
   visual-regression:
     needs: feed-qa-preflight
     uses: ./.github/workflows/messaging-native-visual.yml
     with:
       live_calling: true
   release:
-    needs: visual-regression
+    needs: [feed-qa-preflight, visual-regression]
+    if: needs.feed-qa-preflight.outputs.already_published != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
