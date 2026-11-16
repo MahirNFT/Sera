@@ -4,6 +4,7 @@ import {
   readJob,
   readApplication,
   readMessage,
+  workTypes,
 } from "../lib/recruitment/validation";
 test("job posts validate lengths, salary and acknowledgement without trusting supplied owner", () => {
   const f = new FormData();
@@ -46,4 +47,11 @@ test("application sharing and message validation reject invalid ids and overlong
   assert.equal(readMessage(f), null);
   f.set("body", "Thanks for your application.");
   assert.ok(readMessage(f));
+});
+
+test("all employment types are accepted and unknown types denied", () => {
+  const f = new FormData();
+  for (const [k,v] of Object.entries({title:"Local electrician",company:"Local employer",location:"Addis Ababa",description:"Repair and maintain household wiring with appropriate safety equipment.",requirements:"Relevant skills; no degree required.",salary_min:"0",salary_max:"0",posting_acknowledgement:"yes"})) f.set(k,v);
+  for (const type of workTypes) { f.set("work_type",type); assert.equal(readJob(f)?.work_type,type); }
+  f.set("work_type","invalid"); assert.equal(readJob(f),null);
 });

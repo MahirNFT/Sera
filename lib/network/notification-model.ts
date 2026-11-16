@@ -1,9 +1,12 @@
 export const notificationTabs=["all","unread","social","network","opportunities","collaboration","calls"] as const;
 export type NotificationTab=typeof notificationTabs[number];
+export const recruitmentNotificationKinds=["application_received","application_screened","application_interview","application_offer","application_rejected","application_withdrawn","interview_invited","interview_accepted","interview_declined","interview_cancelled","interview_completed"] as const;
+export function isRecruitmentNotification(kind:string){return (recruitmentNotificationKinds as readonly string[]).includes(kind);}
+export function recruitmentNotificationHref(kind:string){return ["application_received","application_withdrawn","interview_accepted","interview_declined"].includes(kind)?"/employer":"/applications";}
 export const notificationKinds={
  social:["like","comment","share","repost","reply"],
  network:["follow","connection_request","connection_accepted"],
- opportunities:["job_match","application_update","opportunity_match"],
+ opportunities:["job_match","application_update","opportunity_match",...recruitmentNotificationKinds],
  collaboration:["space_invitation","community_invitation","project_invitation","space_message"],
  calls:["missed_call"],
 } as const;
