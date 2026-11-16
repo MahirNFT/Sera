@@ -6,8 +6,8 @@ grant select on qa_ids to authenticated,anon,service_role;
 insert into auth.users(id) select owner_id from qa_ids union all select other_id from qa_ids union all select moderator_id from qa_ids;
 select set_config('request.jwt.claims',json_build_object('sub',(select owner_id from qa_ids),'role','authenticated')::text,true);
 set local role authenticated;
-insert into public.sera_market_listings(id,title,description,category,location,price_etb)
- select listing_id,'QA desk','Fictional QA listing','product','QA city',100 from qa_ids;
+insert into public.sera_market_listings(id,title,description,category,location,price_etb,photo_expected)
+ select listing_id,'QA desk','Fictional QA listing','product','QA city',100,true from qa_ids;
 do $$begin
  if not exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids) and status='pending' and owner_id=(select owner_id from qa_ids)) then raise exception 'Pending submission missing';end if;
  begin perform public.sera_market_review((select listing_id from qa_ids),(select owner_id from qa_ids),'active','Invalid self approval');raise exception 'Member review RPC allowed';exception when insufficient_privilege then null;end;
@@ -15,10 +15,24 @@ do $$begin
  begin insert into public.sera_market_listings(owner_id,title,description,category,location,price_etb) select other_id,'Spoof','Fictional spoof','product','QA city',100 from qa_ids;raise exception 'Owner spoof allowed';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+set local role service_role;
+do $qa$begin
+ begin perform public.sera_market_review((select listing_id from qa_ids),(select moderator_id from qa_ids),'active','No photo yet');raise exception 'Approved without required photo';exception when invalid_parameter_value then null;end;
+end$qa$;
+reset role;
+set local role authenticated;
+insert into storage.objects(bucket_id,name) select 'sera-market-private',owner_id::text||'/'||listing_id::text||'/cover.jpg' from qa_ids;
+do $qa$declare n int;begin
+ if not exists(select 1 from storage.objects where bucket_id='sera-market-private') then raise exception 'Owner cover not visible';end if;
+ begin insert into storage.objects(bucket_id,name) select 'sera-market-private',other_id::text||'/'||listing_id::text||'/cover.jpg' from qa_ids;raise exception 'Spoofed cover allowed';exception when insufficient_privilege then null;end;
+ delete from storage.objects where bucket_id='sera-market-private';get diagnostics n=row_count;if n<>0 then raise exception 'Client removed immutable cover';end if;
+end$qa$;
+reset role;
 select set_config('request.jwt.claims',json_build_object('sub',(select other_id from qa_ids),'role','authenticated')::text,true);
 set local role authenticated;
 do $$declare n int;begin
  if exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids)) then raise exception 'Pending listing leaked';end if;
+ if exists(select 1 from storage.objects where bucket_id='sera-market-private') then raise exception 'Pending cover leaked';end if;
  update public.sera_market_listings set status='closed' where id=(select listing_id from qa_ids);get diagnostics n=row_count;if n<>0 then raise exception 'Outsider closed listing';end if;
 end$$;
 reset role;
@@ -29,6 +43,8 @@ reset role;
 set local role authenticated;
 do $$declare n int;begin
  if not exists(select 1 from public.sera_market_listings where id=(select listing_id from qa_ids) and status='active') then raise exception 'Active listing not discoverable';end if;
+ if not exists(select 1 from storage.objects where bucket_id='sera-market-private') then raise exception 'Approved cover missing';end if;
+ begin insert into storage.objects(bucket_id,name) select 'sera-market-private',other_id::text||'/'||listing_id::text||'/cover.jpg' from qa_ids;raise exception 'Outsider upload allowed';exception when insufficient_privilege then null;end;
  insert into public.sera_market_reports(listing_id,reason,details) select listing_id,'misleading','QA only' from qa_ids;
  begin insert into public.sera_market_reports(listing_id,reason) select listing_id,'fraud' from qa_ids;raise exception 'Duplicate report allowed';exception when unique_violation then null;end;
  begin perform * from public.sera_market_reports;raise exception 'Reports leaked';exception when insufficient_privilege then null;end;
@@ -44,7 +60,8 @@ do $$begin if not exists(select 1 from public.sera_market_listings where id=(sel
 reset role;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 set local role anon;
-do $$begin begin perform * from public.sera_market_listings;raise exception 'Anonymous access';exception when insufficient_privilege then null;end;end$$;
+do $qa$begin if exists(select 1 from storage.objects where bucket_id='sera-market-private') then raise exception 'Anonymous cover leaked';end if;end$qa$;
+do $begin begin perform * from public.sera_market_listings;raise exception 'Anonymous access';exception when insufficient_privilege then null;end;end$$;
 reset role;
 select 'PASS: marketplace ownership, moderation audit, report isolation and duplicate protection';
 rollback;

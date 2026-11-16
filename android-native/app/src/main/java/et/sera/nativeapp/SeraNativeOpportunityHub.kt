@@ -1,6 +1,13 @@
 package et.sera.nativeapp
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -60,7 +67,7 @@ import java.net.URL
 @Composable internal fun opText(en:String,am:String,om:String):String =
     when(LocalConfiguration.current.locales[0].language){"am"->am;"om"->om;else->en}
 
-internal data class SeraMarketItem(val id:String,val title:String,val description:String,val category:String,val location:String,val priceEtb:Long,val status:String="active",val ownerId:String="")
+internal data class SeraMarketItem(val id:String,val title:String,val description:String,val category:String,val location:String,val priceEtb:Long,val status:String="active",val ownerId:String="",val photoExpected:Boolean=false)
 internal fun marketMatches(item:SeraMarketItem,query:String,category:String):Boolean =
     (category=="all"||item.category==category) &&
     (query.isBlank()||listOf(item.title,item.description,item.location).any{it.contains(query.trim(),ignoreCase=true)})
@@ -86,12 +93,12 @@ private fun marketRequest(token:String,path:String,method:String="GET",body:JSON
         return if(response.isBlank())JSONArray() else JSONArray(response)
     } finally {connection.disconnect()}
 }
-private val marketFields="id,title,description,category,location,price_etb,status,owner_id"
+private val marketFields="id,title,description,category,location,price_etb,status,owner_id,photo_expected"
 private fun marketRows(token:String,userId:String,mine:Boolean):Result<List<SeraMarketItem>> = runCatching {
     val filter=if(mine)"owner_id=eq."+UUID.fromString(userId) else "status=eq.active"
     val array=marketRequest(token,"sera_market_listings?select="+marketFields+"&"+filter+"&order=created_at.desc&limit=60")
     (0 until array.length()).map { i -> array.getJSONObject(i).let { o ->
-        SeraMarketItem(o.getString("id"),o.getString("title"),o.optString("description"),o.getString("category"),o.optString("location"),o.getLong("price_etb"),o.getString("status"),o.optString("owner_id"))
+        SeraMarketItem(o.getString("id"),o.getString("title"),o.optString("description"),o.getString("category"),o.optString("location"),o.getLong("price_etb"),o.getString("status"),o.optString("owner_id"),o.optBoolean("photo_expected"))
     }}
 }
 internal fun validMarketDraft(title:String,description:String,category:String,location:String,price:Long?):Boolean =
@@ -99,15 +106,15 @@ internal fun validMarketDraft(title:String,description:String,category:String,lo
     category in listOf("product","service","digital") && location.trim().length in 2..160 &&
     price!=null && price in 0L..1000000000L
 
-private fun submitMarket(token:String,id:String,title:String,description:String,category:String,location:String,price:Long):Boolean {
-    val body=JSONObject().put("id",id).put("title",title.trim()).put("description",description.trim()).put("category",category).put("location",location.trim()).put("price_etb",price)
+private fun submitMarket(token:String,id:String,title:String,description:String,category:String,location:String,price:Long,photoExpected:Boolean=false):Boolean {
+    val body=JSONObject().put("id",id).put("title",title.trim()).put("description",description.trim()).put("category",category).put("location",location.trim()).put("price_etb",price).put("photo_expected",photoExpected)
     return try {
         marketRequest(token,"sera_market_listings?select="+marketFields,"POST",body).optJSONObject(0)?.optString("id")==id
     } catch (_:Exception) {
         // A timeout may follow a committed insert. Confirm the same id; never create a second listing.
         runCatching {
             val row=marketRequest(token,"sera_market_listings?select="+marketFields+"&id=eq."+UUID.fromString(id)).optJSONObject(0)
-            row!=null&&row.optString("title")==title.trim()&&row.optString("description")==description.trim()&&row.optString("category")==category&&row.optString("location")==location.trim()&&row.optLong("price_etb")==price
+            row!=null&&row.optString("title")==title.trim()&&row.optString("description")==description.trim()&&row.optString("category")==category&&row.optString("location")==location.trim()&&row.optLong("price_etb")==price&&row.optBoolean("photo_expected")==photoExpected
         }.getOrDefault(false)
     }
 }
@@ -198,6 +205,7 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
                     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                         Box(Modifier.fillMaxWidth().height(104.dp).background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.Center){
                             Icon(when(item.category){"service"->Icons.Outlined.Build;"digital"->Icons.Outlined.Devices;else->Icons.Outlined.ShoppingBag},contentDescription=null,tint=MaterialTheme.colorScheme.onSecondaryContainer,modifier=Modifier.size(36.dp))
+                            SeraMarketCover(token,item,Modifier.fillMaxSize())
                         }
                         Column(Modifier.padding(start=12.dp,end=12.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                             Text(item.title,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -217,6 +225,8 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
                 Text(item.title,style=MaterialTheme.typography.headlineSmall)
                 Text(item.priceEtb.toString()+" ETB",color=MaterialTheme.colorScheme.primary)
                 Text(item.location);Text(item.description)
+                if(item.photoExpected) Box(Modifier.fillMaxWidth().height(240.dp).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){SeraMarketCover(token,item,Modifier.fillMaxSize(),ContentScale.Fit)}
+                if(mine&&item.status=="pending"&&item.photoExpected&&item.ownerId==userId) MarketPendingCoverUpload(token,userId,item.id,onUploaded={reload++})
                 if(mine)Text(marketStatus(item.status))
                 if(actionError)Text(opText("Unable to close listing. Retry.","መዝጋት አልተቻለም። ይሞክሩ።","Cufuun hin danda'amne. Irra deebi'i."),color=MaterialTheme.colorScheme.error)
                 if(mine&&item.status in listOf("pending","active"))Button(onClick={closing=true;actionError=false;scope.launch{
@@ -270,6 +280,17 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
     var busy by remember(userId){mutableStateOf(false)}
     var error by remember(userId){mutableStateOf(false)}
     val scope=rememberCoroutineScope()
+    val context=LocalContext.current
+    var photo by remember(userId){mutableStateOf<ByteArray?>(null)}
+    var photoBusy by remember(userId){mutableStateOf(false)}
+    var photoError by remember(userId){mutableStateOf(false)}
+    var listingSubmitted by rememberSaveable(userId){mutableStateOf(false)}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
+        if(uri!=null){photoBusy=true;photoError=false;scope.launch{
+            val data=withContext(Dispatchers.IO){runCatching{prepareMarketCover(context,uri)}.getOrNull()}
+            photoBusy=false;if(data!=null)photo=data else photoError=true
+        }}
+    }
     val amount=price.toLongOrNull()
     val valid=validMarketDraft(title,description,category,location,amount)
     SeraSignatureSheet(onDismissRequest={if(!busy)onClose()},canDismiss=!busy){
@@ -283,16 +304,45 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
             OutlinedTextField(location,{location=it.take(160)},enabled=!busy,label={Text(opText("City or location","ከተማ ወይም ቦታ","Magaalaa ykn bakka"))},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=SeraInputShape,textStyle=seraInputTextStyle())
             OutlinedTextField(price,{price=it.filter{c->c in '0'..'9'}.take(10)},enabled=!busy,label={Text(opText("Price (ETB)","ዋጋ (ብር)","Gatii (ETB)"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.fillMaxWidth(),shape=SeraInputShape,textStyle=seraInputTextStyle())
             OutlinedTextField(description,{description=it.take(4000)},enabled=!busy,label={Text(opText("Description","መግለጫ","Ibsa"))},minLines=4,modifier=Modifier.fillMaxWidth(),shape=SeraInputShape,textStyle=seraInputTextStyle())
+            if(photo!=null){
+                val preview=remember(photo){photo?.let{BitmapFactory.decodeByteArray(it,0,it.size)}}
+                preview?.let{Image(it.asImageBitmap(),opText("Cover photo","የሽፋን ፎቶ","Suuraa"),Modifier.fillMaxWidth().height(180.dp),contentScale=ContentScale.Fit)}
+                TextButton(onClick={photo=null},enabled=!busy&&!listingSubmitted&&!photoBusy){Text(opText("Remove photo","ፎቶ አስወግድ","Suuraa haqi"))}
+            }
+            OutlinedButton(onClick={picker.launch("image/*")},enabled=!busy&&!photoBusy,modifier=Modifier.fillMaxWidth()){Text(if(photoBusy)opText("Preparing photo…","ፎቶ በመዘጋጀት ላይ…","Suuraa qopheessaa…")else opText("Choose cover photo","የሽፋን ፎቶ ይምረጡ","Suuraa filadhu"))}
+            if(photoError)Text(opText("Could not prepare the photo. Choose another image.","ፎቶው አልተዘጋጀም። ሌላ ይምረጡ።","Suuraan hin qophoofne. Kan biraa filadhu."),color=MaterialTheme.colorScheme.error)
+            if(listingSubmitted)Text(opText("Listing saved as pending. Finish uploading its cover here or from My listings.","ማስታወቂያው ተቀምጧል። ፎቶውን እዚህ ወይም በየእኔ ማስታወቂያዎች ይላኩ።","Tarreen eegumsa keessa jira. Suuraa asitti ykn Tarree koo keessaa ergi."),color=MaterialTheme.colorScheme.primary)
             Row(verticalAlignment=Alignment.CenterVertically){
                 Checkbox(checked=consent,onCheckedChange={consent=it},enabled=!busy)
                 Text(opText("I own or am authorized to offer this item. The details are accurate and legal.","ይህን ለመሸጥ መብት አለኝ። መረጃው ትክክለኛና ሕጋዊ ነው።","Kana dhiheessuuf mirga qaba. Odeeffannoon sirrii fi seera qabeessa dha."),style=MaterialTheme.typography.bodySmall)
             }
             if(error)Text(opText("Submission could not be confirmed. Retry with the same details.","መላኩ አልተረጋገጠም። በተመሳሳይ መረጃ ይሞክሩ።","Ergaan hin mirkanoofne. Odeeffannoo wal fakkaatuun irra deebi'i."),color=MaterialTheme.colorScheme.error)
             Button(onClick={val p=amount?:return@Button;busy=true;error=false;scope.launch{
-                val ok=withContext(Dispatchers.IO){submitMarket(token,id,title,description,category,location,p)}
-                busy=false;if(ok)onSubmitted()else error=true
-            }},enabled=valid&&consent&&!busy&&token.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.primary)){Text(if(busy)opText("Submitting…","በመላክ ላይ…","Ergamaa jira…")else opText("Submit for review","ለግምገማ ላክ","Mirkaneessaaf ergi"))}
-            TextButton(onClick=onClose,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(opText("Cancel","ሰርዝ","Haqi"))}
+                val image=photo
+                val ok=listingSubmitted||withContext(Dispatchers.IO){submitMarket(token,id,title,description,category,location,p,image!=null)}
+                if(ok)listingSubmitted=true
+                val coverOk=ok&&(image==null||withContext(Dispatchers.IO){uploadMarketCover(token,userId,id,image)})
+                busy=false;if(coverOk)onSubmitted()else error=true
+            }},enabled=valid&&consent&&!busy&&!photoBusy&&(!listingSubmitted||photo!=null)&&token.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.primary)){Text(if(busy)opText("Submitting…","በመላክ ላይ…","Ergamaa jira…")else opText("Submit for review","ለግምገማ ላክ","Mirkaneessaaf ergi"))}
+            TextButton(onClick={if(listingSubmitted)onSubmitted()else onClose()},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(opText("Cancel","ሰርዝ","Haqi"))}
         }
     }
+}
+
+@Composable private fun MarketPendingCoverUpload(token:String,userId:String,listingId:String,onUploaded:()->Unit){
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var busy by remember(token,listingId){mutableStateOf(false)}
+    var result by remember(token,listingId){mutableIntStateOf(0)}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
+        if(uri!=null){busy=true;result=0;scope.launch{
+            val ok=withContext(Dispatchers.IO){runCatching{uploadMarketCover(token,userId,listingId,prepareMarketCover(context,uri))}.getOrDefault(false)}
+            busy=false;result=if(ok)1 else 2;if(ok)onUploaded()
+        }}
+    }
+    OutlinedButton(onClick={picker.launch("image/*")},enabled=!busy&&result!=1,modifier=Modifier.fillMaxWidth()){
+        Text(if(busy)opText("Uploading…","በመላክ ላይ…","Ergamaa jira…")else opText("Upload pending cover","የሽፋን ፎቶ ላክ","Suuraa ergi"))
+    }
+    if(result==1)Text(opText("Cover uploaded.","ፎቶው ተልኳል።","Suuraan ergameera."),color=MaterialTheme.colorScheme.primary)
+    if(result==2)Text(opText("Upload could not be confirmed. The cover may already exist; retry with the same photo.","መላኩ አልተረጋገጠም። በተመሳሳይ ፎቶ ይሞክሩ።","Ergaan hin mirkanoofne. Suuraa wal fakkaatuun yaali."),color=MaterialTheme.colorScheme.error)
 }

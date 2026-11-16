@@ -9,6 +9,7 @@ create table public.sera_market_listings (
  category text not null check (category in ('product','service','digital')),
  location text not null check (char_length(btrim(location)) between 2 and 160),
  price_etb bigint not null check (price_etb between 0 and 1000000000),
+ photo_expected boolean not null default false,
  status text not null default 'pending' check (status in ('pending','active','closed','rejected')),
  created_at timestamptz not null default now()
 );
@@ -18,7 +19,7 @@ grant select on public.sera_market_listings to authenticated;
 create policy market_read_active_or_owned on public.sera_market_listings
  for select to authenticated using (status='active' or owner_id=(select auth.uid()));
 create index sera_market_active_recent on public.sera_market_listings (created_at desc) where status='active';
-grant insert (id,title,description,category,location,price_etb) on public.sera_market_listings to authenticated;
+grant insert (id,title,description,category,location,price_etb,photo_expected) on public.sera_market_listings to authenticated;
 grant update (status) on public.sera_market_listings to authenticated;
 create policy market_submit_pending on public.sera_market_listings
  for insert to authenticated with check (owner_id=(select auth.uid()) and status='pending' and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false));
@@ -71,15 +72,18 @@ create index sera_market_review_recent on public.sera_market_review_log(listing_
 -- Status update and review record are atomic; row lock prevents concurrent decisions.
 create function public.sera_market_review(p_id uuid,p_moderator uuid,p_decision text,p_reason text)
  returns uuid language plpgsql security invoker set search_path='' as $review$
-declare previous text; owner uuid; review_id uuid;
+declare previous text; owner uuid; needs_photo boolean; review_id uuid;
 begin
  if p_moderator is null or p_decision is null or p_decision not in ('active','rejected')
     or p_reason is null or char_length(btrim(p_reason)) not between 3 and 1000 then
    raise exception 'Invalid moderation decision' using errcode='22023';
  end if;
- select status,owner_id into previous,owner from public.sera_market_listings where id=p_id for update;
+ select status,owner_id,photo_expected into previous,owner,needs_photo from public.sera_market_listings where id=p_id for update;
  if not found or previous not in ('pending','active') or (previous='active' and p_decision='active') then
    raise exception 'Listing cannot be reviewed in its current state' using errcode='22023';
+ end if;
+ if p_decision='active' and needs_photo and not exists (select 1 from storage.objects o where o.bucket_id='sera-market-private' and o.name=owner::text||'/'||p_id::text||'/cover.jpg') then
+   raise exception 'Listing cover image is missing' using errcode='22023';
  end if;
  if owner=p_moderator then raise exception 'Cannot review own listing' using errcode='42501'; end if;
  update public.sera_market_listings set status=p_decision where id=p_id;
@@ -90,4 +94,39 @@ end;
 $review$;
 revoke all on function public.sera_market_review(uuid,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.sera_market_review(uuid,uuid,text,text) to service_role;
+-- Provision bucket sera-market-private through the Storage API, not SQL.
+-- Private, max 2 MiB, allowed MIME image/jpeg. Exactly one immutable cover per listing.
+-- Restrictive policies prevent unrelated permissive storage policies from opening this bucket.
+create policy market_cover_read_guard on storage.objects as restrictive for select to authenticated
+ using (bucket_id <> 'sera-market-private' or exists (
+   select 1 from public.sera_market_listings l where l.photo_expected
+   and name=l.owner_id::text||'/'||l.id::text||'/cover.jpg'
+   and (l.owner_id=(select auth.uid()) or l.status='active')
+   and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ ));
+create policy market_cover_read on storage.objects for select to authenticated
+ using (bucket_id='sera-market-private' and exists (
+   select 1 from public.sera_market_listings l where l.photo_expected
+   and name=l.owner_id::text||'/'||l.id::text||'/cover.jpg'
+   and (l.owner_id=(select auth.uid()) or l.status='active')
+   and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ ));
+create policy market_cover_insert_guard on storage.objects as restrictive for insert to authenticated
+ with check (bucket_id <> 'sera-market-private' or exists (
+   select 1 from public.sera_market_listings l where l.photo_expected and l.status='pending'
+   and l.owner_id=(select auth.uid()) and name=l.owner_id::text||'/'||l.id::text||'/cover.jpg'
+   and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ ));
+create policy market_cover_insert on storage.objects for insert to authenticated
+ with check (bucket_id='sera-market-private' and exists (
+   select 1 from public.sera_market_listings l where l.photo_expected and l.status='pending'
+   and l.owner_id=(select auth.uid()) and name=l.owner_id::text||'/'||l.id::text||'/cover.jpg'
+   and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ ));
+create policy market_cover_no_client_update on storage.objects as restrictive for update to authenticated
+ using (bucket_id <> 'sera-market-private') with check (bucket_id <> 'sera-market-private');
+create policy market_cover_no_client_delete on storage.objects as restrictive for delete to authenticated
+ using (bucket_id <> 'sera-market-private');
+create policy market_cover_no_anon on storage.objects as restrictive for all to anon
+ using (bucket_id <> 'sera-market-private') with check (bucket_id <> 'sera-market-private');
 commit;

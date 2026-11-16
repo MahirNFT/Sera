@@ -47,7 +47,7 @@ fun SeraMediaImage(url: String, description: String, widthPx: Int, heightPx: Int
                     memoryCachePolicy(CachePolicy.ENABLED)
                 }else memoryCachePolicy(CachePolicy.DISABLED)
             }
-            if(accessToken!=null && (selectedUrl==preview||selectedUrl.startsWith(BuildConfig.SUPABASE_URL.trimEnd('/')+"/storage/v1/object/authenticated/sera-post-media/"))){
+            if(accessToken!=null && (selectedUrl==preview||selectedUrl.startsWith(BuildConfig.SUPABASE_URL.trimEnd('/')+"/storage/v1/object/authenticated/sera-post-media/")||selectedUrl.startsWith(BuildConfig.SUPABASE_URL.trimEnd('/')+"/storage/v1/object/authenticated/sera-market-private/"))){
                 httpHeaders(NetworkHeaders.Builder().set("Authorization","Bearer $accessToken").set("apikey",BuildConfig.SUPABASE_ANON_KEY).build())
                 diskCachePolicy(CachePolicy.DISABLED);memoryCachePolicy(CachePolicy.DISABLED)
             }

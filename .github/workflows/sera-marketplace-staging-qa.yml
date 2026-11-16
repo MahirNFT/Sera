@@ -39,6 +39,17 @@ jobs:
           create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
           create function auth.uid() returns uuid language sql stable as $$select nullif(auth.jwt()->>'sub','')::uuid$$;
           grant usage on schema auth to authenticated,anon,service_role;
+          -- Minimal local metadata fixture only, never a production Storage mutation.
+          create schema storage;
+          create table storage.objects(bucket_id text not null,name text not null,primary key(bucket_id,name));
+          alter table storage.objects enable row level security;
+          grant usage on schema storage to authenticated,anon,service_role;
+          grant select,insert,update,delete on storage.objects to authenticated,anon,service_role;
+          -- Deliberately broad legacy policies prove the restrictive guards work.
+          create policy legacy_test_read on storage.objects for select to authenticated,anon using(true);
+          create policy legacy_test_insert on storage.objects for insert to authenticated,anon with check(true);
+          create policy legacy_test_update on storage.objects for update to authenticated,anon using(true) with check(true);
+          create policy legacy_test_delete on storage.objects for delete to authenticated,anon using(true);
           grant execute on function auth.jwt(),auth.uid() to authenticated,anon,service_role;
           SQL
       - name: Apply marketplace schema in disposable database
