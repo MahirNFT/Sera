@@ -14,13 +14,17 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Private, temporary PDF rendering: bounded page bitmap, no external URL. */
-@Composable internal fun SeraPdfPreview(file:NativeChatSelection,onDismiss:()->Unit){
+@Composable internal fun SeraPdfPreview(file:NativeChatSelection,onDismiss:()->Unit)=SeraPdfPreview(file,onDismiss,false)
+
+@Composable internal fun SeraPdfPreview(file:NativeChatSelection,onDismiss:()->Unit,secure:Boolean){
     val context=LocalContext.current
     var page by remember(file){mutableIntStateOf(0)}
     var count by remember(file){mutableIntStateOf(0)}
@@ -50,7 +54,7 @@ import java.io.File
             bitmap=result.first;count=result.second
         }catch(e:CancellationException){throw e}catch(_:Exception){error="This PDF cannot be previewed. It may be protected or damaged."}
     }
-    Dialog(onDismissRequest=onDismiss){
+    Dialog(onDismissRequest=onDismiss,properties=DialogProperties(securePolicy=if(secure)SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit)){
         Surface(shape=MaterialTheme.shapes.large){
             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Text(file.name,style=MaterialTheme.typography.titleMedium,maxLines=2)
@@ -60,11 +64,11 @@ import java.io.File
                     else if(error.isNotBlank())Text(error)else CircularProgressIndicator()
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                    TextButton(onClick={page--},enabled=page>0){Text("Previous")}
+                    TextButton(onClick={page--},enabled=page>0){Text(opText("Previous","ቀዳሚ","Dura"))}
                     Text(if(count>0)"${page+1} / $count"else "")
-                    TextButton(onClick={page++},enabled=page+1<count){Text("Next")}
+                    TextButton(onClick={page++},enabled=page+1<count){Text(opText("Next","ቀጣይ","Itti aanu"))}
                 }
-                TextButton(onClick=onDismiss,modifier=Modifier.align(Alignment.End)){Text("Done")}
+                TextButton(onClick=onDismiss,modifier=Modifier.align(Alignment.End)){Text(opText("Done","ጨርስ","Xumuri"))}
             }
         }
     }
