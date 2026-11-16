@@ -238,8 +238,13 @@ jobs:
           HIGHLIGHTS="$(sed -n 's/^highlight=/Highlight: /p' android-native/release-version.properties)"
           NOTES="$(printf 'Sera Android %s signed release. Android versionCode: %s.\n%s\n' "$RELEASE_CHANNEL" "$VERSION_CODE" "$HIGHLIGHTS")"
           if [[ "$RELEASE_CHANNEL" == "candidate" ]]; then
-            NOTES="$(printf '%s\n\nSECURITY TEST CANDIDATE: Do not use as production stable release until hardware biometric and update-install verification complete.' "$NOTES")"
-            gh release create "$TAG" SERA-*.apk SERA-*.apk.sha256 --target "$GITHUB_SHA" \
+            NOTES="$(printf '%s\n\nSigned and tested source commit: %s\n\nSECURITY TEST CANDIDATE: Do not use as production stable release until hardware biometric and update-install verification complete.' "$NOTES" "$GITHUB_SHA")"
+            # GitHub's GITHUB_TOKEN cannot always create a release tag directly
+            # on a feature-branch commit with modified workflow definitions.
+            # Anchor the candidate tag to the protected default branch; retain
+            # the actual tested source SHA in the immutable release notes.
+            # Production releases still tag the tested main-branch commit.
+            gh release create "$TAG" SERA-*.apk SERA-*.apk.sha256 --target main \
               --title "Sera Android v${VERSION_NAME} authentication candidate" \
               --notes "$NOTES" \
               --prerelease
