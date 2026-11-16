@@ -48,7 +48,7 @@ jobs:
           create policy test_blocks_read on public.professional_blocks for select to authenticated using(blocker_id=auth.uid() or blocked_id=auth.uid());
           create policy test_blocks_insert on public.professional_blocks for insert to authenticated with check(blocker_id=auth.uid());
           create schema storage;
-          create table storage.objects(bucket_id text not null,name text not null,primary key(bucket_id,name));
+          create table storage.objects(bucket_id text not null,name text not null,owner uuid,primary key(bucket_id,name));
           alter table storage.objects enable row level security;
           grant usage on schema storage to authenticated,anon,service_role;
           grant select,insert,update,delete on storage.objects to authenticated,anon,service_role;
