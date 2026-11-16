@@ -73,11 +73,12 @@ internal fun marketMatches(item:SeraMarketItem,query:String,category:String):Boo
     (query.isBlank()||listOf(item.title,item.description,item.location).any{it.contains(query.trim(),ignoreCase=true)})
 
 // Authenticated PostgREST access. No service key, no fabricated listings.
-private fun marketRequest(token:String,path:String,method:String="GET",body:JSONObject?=null):JSONArray {
+internal fun marketRequest(token:String,path:String,method:String="GET",body:JSONObject?=null):JSONArray {
     require(token.isNotBlank()&&BuildConfig.SUPABASE_URL.isNotBlank()&&BuildConfig.SUPABASE_ANON_KEY.isNotBlank())
     val connection=URL(BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/"+path).openConnection() as HttpURLConnection
     try {
         connection.requestMethod=method
+        connection.instanceFollowRedirects=false
         connection.connectTimeout=12000;connection.readTimeout=15000
         connection.setRequestProperty("apikey",BuildConfig.SUPABASE_ANON_KEY)
         connection.setRequestProperty("Authorization","Bearer "+token)
@@ -174,6 +175,10 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
     var category by rememberSaveable(userId){mutableStateOf("all")}
     var mine by rememberSaveable(userId){mutableStateOf(false)}
     var savedOnly by rememberSaveable(userId){mutableStateOf(false)}
+    var chatOpen by rememberSaveable(userId){mutableStateOf(false)}
+    var threadId by rememberSaveable(userId){mutableStateOf<String?>(null)}
+    var openingChat by remember(userId,token){mutableStateOf(false)}
+    var chatError by remember(userId,token){mutableStateOf(false)}
     var rows by remember(userId,token,mine,savedOnly){mutableStateOf<List<SeraMarketItem>>(emptyList())}
     var loading by remember(userId,token,mine,savedOnly){mutableStateOf(true)}
     var failed by remember(userId,token,mine,savedOnly){mutableStateOf(false)}
@@ -206,6 +211,10 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
         val result=withContext(Dispatchers.IO){marketRows(token,userId,mine,savedOnly)}
         rows=result.getOrDefault(emptyList());failed=result.isFailure;loading=false
     }
+    if(chatOpen){
+        SeraMarketInbox(token,userId,threadId,onThread={threadId=it},onClose={chatOpen=false;threadId=null},modifier=modifier)
+        return
+    }
     val labels=listOf("all" to opText("All","ሁሉም","Hunda"),"product" to opText("Products","ምርቶች","Oomishaalee"),"service" to opText("Services","አገልግሎቶች","Tajaajiloota"),"digital" to opText("Digital","ዲጂታል","Dijitaalaa"))
     val visible=remember(rows,query,category){rows.filter{marketMatches(it,query,category)}}
     Column(modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -219,6 +228,7 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
             FilterChip(selected=!mine&&!savedOnly,onClick={mine=false;savedOnly=false;notice=false},label={Text(opText("Discover","አስስ","Sakatta'i"))})
             FilterChip(selected=mine,onClick={mine=true;savedOnly=false},label={Text(opText("My listings","የእኔ ማስታወቂያዎች","Tarree koo"))})
             FilterChip(selected=savedOnly,onClick={mine=false;savedOnly=true;notice=false},label={Text(opText("Saved","የተቀመጡ","Olkaa\u0027aman"))})
+            FilterChip(selected=false,onClick={chatOpen=true;threadId=null},label={Text(opText("Chats","ውይይቶች","Haasawa"))})
         }
         if(notice)Text(opText("Submitted for review. Your listing is not public yet.","ለግምገማ ቀርቧል። ገና ለሕዝብ አልታተመም።","Mirkaneessaaf ergame. Ammatti ummataaf hin mul'atu."),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(query,{query=it.take(100)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=SeraInputShape,textStyle=seraInputTextStyle(),label={Text(opText("Search listings","ማስታወቂያዎችን ፈልግ","Tarree barbaadi"))})
@@ -234,7 +244,7 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
         }
         LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)){
             items(visible,key={it.id}){item->
-                ElevatedCard(onClick={selected=item;actionError=false;reporting=false;reportReason="";reportDetails="";reportResult=0},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){
+                ElevatedCard(onClick={selected=item;actionError=false;chatError=false;reporting=false;reportReason="";reportDetails="";reportResult=0},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){
                     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                         Box(Modifier.fillMaxWidth().height(104.dp).background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.Center){
                             Icon(when(item.category){"service"->Icons.Outlined.Build;"digital"->Icons.Outlined.Devices;else->Icons.Outlined.ShoppingBag},contentDescription=null,tint=MaterialTheme.colorScheme.onSecondaryContainer,modifier=Modifier.size(36.dp))
@@ -253,7 +263,7 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
     }
     if(creating)MarketSellerSheet(token,userId,onClose={creating=false},onSubmitted={creating=false;mine=true;savedOnly=false;query="";category="all";notice=true;reload++})
     selected?.let{item->
-        SeraSignatureSheet(onDismissRequest={if(!closing&&!reportBusy&&!saving)selected=null},canDismiss=!closing&&!reportBusy&&!saving){
+        SeraSignatureSheet(onDismissRequest={if(!closing&&!reportBusy&&!saving&&!openingChat)selected=null},canDismiss=!closing&&!reportBusy&&!saving&&!openingChat){
             Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(item.title,style=MaterialTheme.typography.headlineSmall)
                 Text(item.priceEtb.toString()+" ETB",color=MaterialTheme.colorScheme.primary)
@@ -267,6 +277,15 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
                     closing=false;if(ok){selected=null;reload++}else actionError=true
                 }},enabled=!closing,modifier=Modifier.fillMaxWidth()){Text(opText("Close listing","ማስታወቂያውን ዝጋ","Tarree cufi"))}
                 if(!mine&&item.status=="active"&&item.ownerId.isNotBlank()&&item.ownerId!=userId){
+                    Button(onClick={openingChat=true;chatError=false;scope.launch{
+                        val opened=withContext(Dispatchers.IO){openMarketThread(token,userId,item)}
+                        openingChat=false
+                        if(opened!=null){selected=null;threadId=opened;chatOpen=true}else chatError=true
+                    }},enabled=!openingChat&&!saving&&!reportBusy,modifier=Modifier.fillMaxWidth()){
+                        Text(if(openingChat)opText("Opening…","በመክፈት ላይ…","Banaa jira…")else opText("Message seller","ለሻጩ መልእክት ላክ","Gurguraaf ergaa ergi"))
+                    }
+                    if(chatError)Text(opText("Conversation unavailable. Please retry.","ውይይት መክፈት አልተቻለም። ይሞክሩ።","Haasawni hin banamne. Irra deebi'i."),color=MaterialTheme.colorScheme.error)
+
                     val isSaved=saved
                     if(isSaved!=null)OutlinedButton(onClick={saving=true;saveError=false;scope.launch{
                         val ok=withContext(Dispatchers.IO){setMarketSaved(token,userId,item.id,!isSaved)}
@@ -303,7 +322,7 @@ private fun reportMarket(token:String,id:String,reason:String,details:String):In
                         TextButton(onClick={reporting=false;reportDetails="";reportReason="";reportResult=0},enabled=!reportBusy){Text(opText("Cancel","ሰርዝ","Haqi"))}
                     }
                 }
-                OutlinedButton(onClick={selected=null},enabled=!closing&&!reportBusy&&!saving,modifier=Modifier.fillMaxWidth()){Text(opText("Back","ተመለስ","Deebi'i"))}
+                OutlinedButton(onClick={selected=null},enabled=!closing&&!reportBusy&&!saving&&!openingChat,modifier=Modifier.fillMaxWidth()){Text(opText("Back","ተመለስ","Deebi'i"))}
             }
         }
     }
