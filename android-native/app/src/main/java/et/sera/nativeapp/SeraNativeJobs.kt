@@ -91,6 +91,7 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
     var liveJobs by remember(userId,token){mutableStateOf(false)}
     var selected by remember(userId) { mutableStateOf<NativeJob?>(null) }
     var fullJobId by rememberSaveable(userId) { mutableStateOf<String?>(null) }
+    var jobsWorkspace by rememberSaveable(userId) { mutableStateOf("") }
     var showCreate by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -99,6 +100,15 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
     var contacting by remember { mutableStateOf(false) }
     var contactError by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
+    if(jobsWorkspace=="applications"){
+        SeraApplicantWorkspace(token,userId,modifier,onBack={jobsWorkspace=""},
+            onJob={id->jobsWorkspace="";fullJobId=id})
+        return
+    }
+    if(jobsWorkspace=="hiring"){
+        SeraEmployerDashboard(token,userId,modifier,onBack={jobsWorkspace=""})
+        return
+    }
     if(companyChat!=null){ Box(modifier.fillMaxSize()){SeraCompanyInbox(token,userId,companyChat,onBack={companyChat=null})}; return }
     fullJobId?.let { id ->
         androidx.activity.compose.BackHandler { fullJobId=null }
@@ -153,7 +163,12 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
                 Text(opText("Post job","ሥራ ያስታውቁ","Hojii maxxansi"), fontWeight = FontWeight.SemiBold)
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            FilterChip(selected=false,onClick={jobsWorkspace="applications"},label={Text(opText("My applications","የእኔ ማመልከቻዎች","Iyyannoowwan koo"))})
+            FilterChip(selected=false,onClick={jobsWorkspace="hiring"},label={Text(opText("Hiring workspace","የቅጥር መስሪያ","Bakka qacarrii"))})
+        }
+        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = search,
             onValueChange = { if (it.length <= 100) search = it },
