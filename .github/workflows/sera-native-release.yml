@@ -17,8 +17,9 @@ on:
         required: true
         type: string
 concurrency:
-  group: sera-native-public-release
-  cancel-in-progress: false
+  # Never preempt production signing. Supersede candidate builds only.
+  group: sera-native-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   feed-qa-preflight:
     runs-on: ubuntu-latest
