@@ -1,0 +1,65 @@
+name: Sera Marketplace Storage Integration
+on:
+  push:
+    branches: [feature/sera-opportunities-release-170]
+    paths:
+      - 'docs/sera-opportunities-marketplace-schema-draft.sql'
+      - 'tests/marketplace-storage-e2e.mjs'
+      - '.github/workflows/sera-marketplace-storage-e2e.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.79.0
+      - name: Start isolated Supabase with real Auth, PostgREST and Storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sera-storage-qa"
+          cd "$RUNNER_TEMP/sera-storage-qa"
+          supabase init
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+          supabase status -o env > "$RUNNER_TEMP/sera-local.env"
+          chmod 600 "$RUNNER_TEMP/sera-local.env"
+      - name: Apply only staged marketplace schema to local database
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/sera-local.env"
+          set +a
+          case "$DB_URL" in postgres*://*127.0.0.1:*|postgres*://*localhost:*) ;; *) exit 1 ;; esac
+          psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          create schema if not exists private;
+          create table public.professional_blocks(blocker_id uuid not null,blocked_id uuid not null,primary key(blocker_id,blocked_id));
+          alter table public.professional_blocks enable row level security;
+          grant select on public.professional_blocks to authenticated;
+          create policy block_read on public.professional_blocks for select to authenticated using(blocker_id=auth.uid() or blocked_id=auth.uid());
+          SQL
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f docs/sera-opportunities-marketplace-schema-draft.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';"
+      - name: Verify authenticated photo upload and end-to-end access isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/sera-local.env"
+          set +a
+          node tests/marketplace-storage-e2e.mjs
+      - name: Dispose of local test stack
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/sera-storage-qa"
+          supabase stop --no-backup
+          rm -f "$RUNNER_TEMP/sera-local.env"
