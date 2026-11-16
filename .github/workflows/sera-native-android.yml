@@ -84,7 +84,12 @@ jobs:
           BYTES="$(stat -c%s "$APK")"
           printf "### SERA Android optimized release size\\n\\n**%s bytes (%.2f MiB)**\\n" "$BYTES" "$(awk "BEGIN {print $BYTES/1048576}")" >> "$GITHUB_STEP_SUMMARY"
           echo "Optimized release APK size: $BYTES bytes"
+      # A full Actions artifact quota must never turn a verified Gradle build
+      # into a false compilation failure. The signed production APK is
+      # published separately to GitHub Releases after the release gates.
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
         with:
           name: SERA-Native-Phase1-debug-apk
           path: android-native/app/build/outputs/apk/debug/*.apk
