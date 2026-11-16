@@ -1,7 +1,7 @@
 name: Sera Marketplace Staging QA
 on:
   push:
-    branches: [feature/sera-opportunities-marketplace]
+    branches: [feature/sera-opportunities-marketplace, feature/sera-opportunities-release-170]
     paths:
       - 'docs/sera-opportunities-marketplace-schema-draft.sql'
       - 'tests/marketplace-staging.rls.sql'

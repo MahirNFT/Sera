@@ -15,6 +15,13 @@ import org.junit.Test
 class SeraFeedLayoutTest {
     @get:Rule val compose=createComposeRule()
 
+    @Test fun textTabsKeepBothFeedModesSelectable(){
+        var personalized by mutableStateOf(false)
+        compose.setContent{MaterialTheme{SeraFeedModeTabs(personalized){personalized=it}}}
+        compose.onNodeWithTag("sera_feed_latest").assertIsSelected()
+        compose.onNodeWithTag("sera_feed_for_you").performClick().assertIsSelected()
+        compose.onNodeWithTag("sera_feed_latest").performClick().assertIsSelected()
+    }
     @Test fun duplicateTitleIsNotRenderedTwice(){
         assertEquals("Headline" to "Body",seraFeedCopyParts("Headline","Headline\n\nBody"))
         assertEquals("Headline" to "",seraFeedCopyParts("Headline","Headline"))

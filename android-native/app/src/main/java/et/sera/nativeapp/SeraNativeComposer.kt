@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.activity.compose.BackHandler
@@ -81,9 +82,10 @@ import java.net.URL
 internal fun SeraNativeComposer(
     draft:String,attachment:NativeChatSelection?,album:List<NativeChatSelection>,reply:NativeMessage?,queued:NativePending?,sending:Boolean,checkingFile:Boolean,connectionAvailable:Boolean,sendFailed:Boolean,transferProgress:Int,recordingVoice:Boolean,
     ink:Color,soft:Color,muted:Color,accent:Color,teal:Color,playback:SeraChatPlayback,
-    onDraftChange:(String)->Unit,onAttach:()->Unit,onRemoveAttachment:()->Unit,onRemovePhoto:(Int)->Unit,onCancelReply:()->Unit,onCancelUpload:()->Unit,onRetry:()->Unit,onEditQueued:()->Unit,onVoice:(NativeChatSelection)->Unit,onRecording:(Boolean)->Unit,onError:(String)->Unit,onSend:()->Unit,onSchedule:()->Unit={}
+    onDraftChange:(String)->Unit,onAttach:()->Unit,onRemoveAttachment:()->Unit,onRemovePhoto:(Int)->Unit,onCancelReply:()->Unit,onCancelUpload:()->Unit,onRetry:()->Unit,onEditQueued:()->Unit,onVoice:(NativeChatSelection)->Unit,onRecording:(Boolean)->Unit,onError:(String)->Unit,onSend:()->Unit,onSchedule:()->Unit={},onCamera:()->Unit={}
 ){
     val palette=seraChatColors()
+    val cameraLabel=seraCameraLabel(LocalConfiguration.current.locales[0].language,"Open Sera camera")
     val scope=rememberCoroutineScope()
     var pdfPreview by remember(attachment){mutableStateOf(false)}
     if(pdfPreview&&attachment?.mime=="application/pdf")SeraPdfPreview(attachment,onDismiss={pdfPreview=false})
@@ -130,6 +132,11 @@ internal fun SeraNativeComposer(
             IconButton(onClick = onAttach, enabled = !locked && !checkingFile,
                 modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Outlined.AttachFile, "Open attachment studio", tint = if (locked || checkingFile) muted else accent)
+            }
+            IconButton(onClick=onCamera,enabled=!locked&&!checkingFile&&attachment==null&&album.isEmpty(),modifier=Modifier.size(48.dp)){
+                Box(Modifier.size(40.dp).clip(CircleShape).background(if(locked||checkingFile)muted else teal),contentAlignment=Alignment.Center){
+                    Icon(Icons.Outlined.CameraAlt,cameraLabel,tint=Color.White,modifier=Modifier.size(24.dp))
+                }
             }
             SeraMessageInput(draft, onDraftChange, ink, soft, muted, accent,
                 readOnly = locked, modifier = Modifier.weight(1f), replyFocusId=reply?.id)

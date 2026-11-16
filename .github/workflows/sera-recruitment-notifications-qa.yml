@@ -1,7 +1,7 @@
 name: Sera Recruitment Notification QA
 on:
   push:
-    branches: [feature/sera-opportunities-marketplace]
+    branches: [feature/sera-opportunities-marketplace, feature/sera-opportunities-release-170]
     paths:
       - 'docs/sera-recruitment-notifications-draft.sql'
       - 'tests/recruitment-notifications*.sql'

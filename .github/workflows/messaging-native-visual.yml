@@ -1,7 +1,7 @@
 name: SERA Native Messaging Visual Regression
 on:
   push:
-    branches: [main, feature/sera-control-center-1, feature/sera-messaging-fluid-164, feature/sera-messaging-intelligence-165]
+    branches: [main, feature/sera-control-center-1, feature/sera-messaging-fluid-164, feature/sera-messaging-intelligence-165, feature/sera-camera-166]
     paths:
       - 'android-native/**'
       - 'android-native/app/src/main/java/et/sera/nativeapp/SeraChatDesign.kt'
@@ -73,6 +73,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
           script: |
             gradle -p android-native :app:connectedDebugAndroidTest --no-daemon --max-workers=1 -PSERA_ENABLE_LIVE_CALLING=${{ inputs.live_calling || false }}
             mkdir -p native-messaging-qa
@@ -86,11 +87,18 @@ jobs:
             adb exec-out run-as et.sera.nativeapp cat files/messaging-qa/compact-bubbles.png > native-messaging-qa/compact-bubbles.png
             adb exec-out run-as et.sera.nativeapp cat files/messaging-qa/approved-message-actions.png > native-messaging-qa/approved-message-actions.png
             python3 -c "import pathlib,struct; files=[pathlib.Path('native-messaging-qa')/n for n in ('compact-bubbles.png','approved-message-actions.png')]; [(lambda b: (b[:8]==bytes.fromhex('89504e470d0a1a0a') and b[12:16]==b'IHDR' and min(struct.unpack('>II',b[16:24]))>1 and b[-12:-8]==bytes(4) and b[-8:-4]==b'IEND') or (_ for _ in ()).throw(ValueError('Invalid PNG screenshot')))(p.read_bytes()) for p in files]"
-      - uses: actions/upload-artifact@v4
+      # Test execution and PNG validation above remain mandatory; only archival is optional.
+      - name: Archive visual QA evidence (best effort)
+        id: visual_archive
+        uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: native-messaging-visual-qa
           path: |
             native-messaging-qa/
             android-native/app/build/reports/androidTests/
-          retention-days: 7
+          retention-days: 3
+      - name: Report unavailable screenshot archive
+        if: always() && steps.visual_archive.outcome == 'failure'
+        run: echo '::warning::Visual QA archival failed; inspect mandatory test and PNG validation steps in this run.'

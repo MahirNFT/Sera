@@ -3,10 +3,11 @@ on:
   # A version-file change requests one signed native release from main or
   # the explicitly approved Android release candidate. Same QA gates apply.
   push:
-    branches: [main, release/sera-stable-integration, feature/sera-messaging-intelligence-165]
+    branches: [main, release/sera-stable-integration, feature/sera-messaging-intelligence-165, feature/sera-camera-166, feature/sera-opportunities-release-170]
     paths:
       - 'android-native/release-version.properties'
       - '.github/workflows/sera-native-release.yml'
+      - 'android-native/app/src/main/java/et/sera/nativeapp/SeraAutoUpdate.kt'
   workflow_dispatch:
     inputs:
       version_code:
@@ -54,6 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -156,22 +158,22 @@ jobs:
           set -euo pipefail
           old="$(mktemp -d)"
           trap 'rm -rf "$old"' EXIT
-          gh release download android-v1.0.88 --pattern 'SERA-1.0.88.apk' --dir "$old"
+          gh release download android-v1.0.168 --pattern 'SERA-1.0.168.apk' --dir "$old"
           APK="$(find android-native/app/build/outputs/apk/release -maxdepth 1 -name '*universal*release*.apk' -print -quit)"
           SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          old_cert="$("$SIGNER" verify --print-certs "$old/SERA-1.0.88.apk" | grep 'certificate SHA-256 digest:' | sort)"
+          old_cert="$("$SIGNER" verify --print-certs "$old/SERA-1.0.168.apk" | grep 'certificate SHA-256 digest:' | sort)"
           new_cert="$("$SIGNER" verify --print-certs "$APK" | grep 'certificate SHA-256 digest:' | sort)"
           [[ -n "$old_cert" && "$old_cert" == "$new_cert" ]] || { echo "::error::APK signing certificate mismatch"; exit 1; }
-          old_package="$("$AAPT" dump badging "$old/SERA-1.0.88.apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+          old_package="$("$AAPT" dump badging "$old/SERA-1.0.168.apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
           new_package="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
-          old_code="$("$AAPT" dump badging "$old/SERA-1.0.88.apk" | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p")"
+          old_code="$("$AAPT" dump badging "$old/SERA-1.0.168.apk" | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p")"
           new_code="$("$AAPT" dump badging "$APK" | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p")"
           [[ "$old_package" == "et.sera.nativeapp" && "$new_package" == "$old_package" && "$old_code" =~ ^[0-9]+$ && "$new_code" =~ ^[0-9]+$ ]] || { echo "::error::APK package metadata mismatch"; exit 1; }
           (( new_code > old_code )) || { echo "::error::APK version code must increase"; exit 1; }
           echo "Verified same application ID and signing certificate; versionCode $old_code → $new_code"
           mkdir -p release-output
-          cp "$old/SERA-1.0.88.apk" release-output/previous.apk
+          cp "$old/SERA-1.0.168.apk" release-output/previous.apk
           cp "$APK" "release-output/SERA-${VERSION_NAME}.apk"
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             variant="android-native/app/build/outputs/apk/release/app-$abi-release.apk"
@@ -233,10 +235,38 @@ jobs:
             --title "SERA Android v${VERSION_NAME}" \
             --notes "$NOTES" \
             --latest
-      - uses: actions/upload-artifact@v4
+      - name: Activate signed update inside Sera
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/sera-stable-integration'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SERA_RELEASE_NOTES="$(gh release view "android-v$VERSION_NAME" --json body --jq .body)"
+          node scripts/publish-native-distribution.mjs "$VERSION_NAME" "$VERSION_CODE" .
+      - name: Archive verified feature-branch APKs in a private draft release
+        if: github.ref == 'refs/heads/feature/sera-camera-166' || github.ref == 'refs/heads/feature/sera-opportunities-release-170'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="candidate-android-v${VERSION_NAME}-${GITHUB_SHA:0:12}"
+          cd release-output
+          for asset in SERA-*.apk; do sha256sum "$asset" > "$asset.sha256"; done
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Candidate archive already exists; inspect its exact SHA and hashes."
+            exit 1
+          fi
+          gh release create "$TAG" SERA-*.apk SERA-*.apk.sha256 --target "$GITHUB_SHA" \
+            --draft --prerelease --title "Sera Android ${VERSION_NAME} verified candidate" \
+            --notes "Private draft candidate, commit $GITHUB_SHA. Signed upgrade and automated tests passed. Not a production update; physical-device and delivery verification remain required."
+      - name: Archive signed APKs on failure (best effort)
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
         with:
           name: SERA-signed-release-${{ env.VERSION_NAME }}
-          path: |
-            release-output/SERA-*.apk
-          if-no-files-found: error
-          retention-days: 30
+          path: release-output/SERA-*.apk
+          if-no-files-found: ignore
+          retention-days: 3

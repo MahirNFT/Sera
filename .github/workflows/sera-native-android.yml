@@ -1,7 +1,7 @@
 name: SERA Native Android
 on:
   push:
-    branches: [main, feature/sera-messaging-intelligence-165, feature/sera-opportunities-marketplace]
+    branches: [main, feature/sera-messaging-intelligence-165, feature/sera-opportunities-marketplace, feature/sera-camera-166, feature/sera-opportunities-release-170]
     paths:
       - 'android-native/**'
       - '.github/workflows/sera-native-android.yml'
