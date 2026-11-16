@@ -6,10 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SeraUnlockPolicyTest {
-    @Test fun unknownPreferencesFailClosedToOff() {
+    @Test fun unknownStoredMethodsFailClosedToAndroidDeviceCredential() {
         assertEquals(SeraUnlockPolicy.OFF, SeraUnlockPolicy.normalize(null))
-        assertEquals(SeraUnlockPolicy.OFF, SeraUnlockPolicy.normalize("pin"))
-        assertEquals(SeraUnlockPolicy.OFF, SeraUnlockPolicy.normalize("unexpected"))
+        assertEquals(SeraUnlockPolicy.OFF, SeraUnlockPolicy.normalize("off"))
+        assertEquals(SeraUnlockPolicy.DEVICE, SeraUnlockPolicy.normalize("pin"))
+        assertEquals(SeraUnlockPolicy.DEVICE, SeraUnlockPolicy.normalize("unexpected"))
+        assertTrue(SeraUnlockPolicy.needsLocalUnlock("unexpected", "member-a", "member-a"))
     }
 
     @Test fun onlySupportedSystemVerifiedMethodsRemainEnabled() {
