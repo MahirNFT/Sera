@@ -230,7 +230,10 @@ jobs:
             --title "SERA Android v${VERSION_NAME}" \
             --notes "$NOTES" \
             --latest
+      # The production asset above is already published to GitHub Releases.
+      # Treat a duplicate Actions artifact as best effort if storage is full.
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: SERA-signed-release-${{ env.VERSION_NAME }}
           path: |
