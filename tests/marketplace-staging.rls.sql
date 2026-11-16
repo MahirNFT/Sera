@@ -109,6 +109,21 @@ do $qa$declare n int;begin
  delete from public.sera_market_saved where listing_id=(select listing_id from qa_ids);get diagnostics n=row_count;if n<>1 then raise exception 'Cannot remove favorite';end if;
 end$qa$;
 reset role;
+-- Verify a confirmed account is required, and daily listing rate limit is enforced.
+update auth.users set email_confirmed_at=null where id=(select moderator_id from qa_ids);
+select set_config('request.jwt.claims',json_build_object('sub',(select moderator_id from qa_ids),'role','authenticated')::text,true);
+set local role authenticated;
+do $qa$begin
+ begin insert into public.sera_market_listings(title,description,category,location,price_etb) values('QA unverified','Fictional listing','product','QA city',100);raise exception 'Unverified seller accepted';exception when insufficient_privilege then null;end;
+end$qa$;
+reset role;
+select set_config('request.jwt.claims',json_build_object('sub',(select owner_id from qa_ids),'role','authenticated')::text,true);
+set local role authenticated;
+do $qa$begin
+ for i in 1..9 loop insert into public.sera_market_listings(title,description,category,location,price_etb) values('QA additional','Fictional listing','product','QA city',100);end loop;
+ begin insert into public.sera_market_listings(title,description,category,location,price_etb) values('QA excessive','Fictional listing','product','QA city',100);raise exception 'Listing rate limit bypassed';exception when invalid_parameter_value then null;end;
+end$qa$;
+reset role;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 set local role anon;
 do $qa$begin if exists(select 1 from storage.objects where bucket_id='sera-market-private') then raise exception 'Anonymous cover leaked';end if;end$qa$;

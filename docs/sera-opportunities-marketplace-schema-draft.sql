@@ -39,6 +39,9 @@ create table public.sera_market_reports (
  reason text not null check (reason in ('fraud','prohibited','misleading','abuse','other')),
  details text not null default '' check (char_length(details)<=1000),
  created_at timestamptz not null default now(),
+ resolved_at timestamptz,
+ resolved_by uuid references auth.users(id) on delete set null,
+ resolution text check(resolution in ('dismissed','listing_rejected')),
  unique(listing_id,reporter_id)
 );
 alter table public.sera_market_reports enable row level security;
@@ -49,7 +52,7 @@ create policy market_report_active_nonowner on public.sera_market_reports
  reporter_id=(select auth.uid()) and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
  and exists (select 1 from public.sera_market_listings l where l.id=listing_id and l.status='active' and l.owner_id<>(select auth.uid()))
  );
-grant select on public.sera_market_reports to service_role;
+grant select,update(resolved_at,resolved_by,resolution) on public.sera_market_reports to service_role;
 create index sera_market_reports_recent on public.sera_market_reports(listing_id,created_at desc);
 
 -- Audit log for the trusted server's moderation transaction. No member access.
@@ -89,6 +92,7 @@ begin
  update public.sera_market_listings set status=p_decision where id=p_id;
  insert into public.sera_market_review_log(listing_id,moderator_id,old_status,new_status,reason)
  values(p_id,p_moderator,previous,p_decision,btrim(p_reason)) returning id into review_id;
+ if p_decision='rejected' then update public.sera_market_reports set resolved_at=now(),resolved_by=p_moderator,resolution='listing_rejected' where listing_id=p_id and resolved_at is null;end if;
  return review_id;
 end;
 $review$;
@@ -200,4 +204,47 @@ create policy market_message_send on public.sera_market_messages for insert to a
  and exists(select 1 from public.sera_market_threads t where t.id=thread_id)
 );
 create index market_message_thread_recent on public.sera_market_messages(thread_id,created_at desc,id);
+-- Abuse prevention: verified accounts, per-account serialized rate checks.
+create function private.sera_market_guard() returns trigger language plpgsql security definer set search_path='' as $guard$
+declare u uuid:=auth.uid(); n bigint;
+begin
+ if u is null or not exists(select 1 from auth.users where id=u and email_confirmed_at is not null) then raise exception 'Verified account required' using errcode='42501';end if;
+ perform pg_advisory_xact_lock(hashtextextended(u::text,972));
+ if tg_table_name='sera_market_listings' then
+  if new.owner_id<>u then raise exception 'Owner mismatch' using errcode='42501';end if;
+  select count(*) into n from public.sera_market_listings where owner_id=u and created_at>now()-interval '1 day';
+  if n>=10 then raise exception 'Daily listing limit' using errcode='22023';end if;
+ elsif tg_table_name='sera_market_reports' then
+  if new.reporter_id<>u then raise exception 'Reporter mismatch' using errcode='42501';end if;
+  select count(*) into n from public.sera_market_reports where reporter_id=u and created_at>now()-interval '1 day';
+  if n>=20 then raise exception 'Daily report limit' using errcode='22023';end if;
+ elsif tg_table_name='sera_market_threads' then
+  if new.buyer_id<>u then raise exception 'Buyer mismatch' using errcode='42501';end if;
+  select count(*) into n from public.sera_market_threads where buyer_id=u and created_at>now()-interval '1 day';
+  if n>=20 then raise exception 'Daily conversation limit' using errcode='22023';end if;
+ elsif tg_table_name='sera_market_messages' then
+  if new.sender_id<>u then raise exception 'Sender mismatch' using errcode='42501';end if;
+  select count(*) into n from public.sera_market_messages where sender_id=u and created_at>now()-interval '1 hour';
+  if n>=60 then raise exception 'Hourly message limit' using errcode='22023';end if;
+ end if;
+ return new;
+end;$guard$;
+revoke all on function private.sera_market_guard() from public,anon,authenticated;
+create trigger market_listing_guard before insert on public.sera_market_listings for each row execute function private.sera_market_guard();
+create trigger market_report_guard before insert on public.sera_market_reports for each row execute function private.sera_market_guard();
+create trigger market_thread_guard before insert on public.sera_market_threads for each row execute function private.sera_market_guard();
+create trigger market_message_guard before insert on public.sera_market_messages for each row execute function private.sera_market_guard();
+create index market_message_sender_recent on public.sera_market_messages(sender_id,created_at desc);
+create index market_reporter_recent on public.sera_market_reports(reporter_id,created_at desc);
+-- Resolve reports without changing listing status; preserve audit on each report.
+create function public.sera_market_dismiss_report(p_report uuid,p_moderator uuid) returns void language plpgsql security invoker set search_path='' as $dismiss$
+begin
+ update public.sera_market_reports r set resolved_at=now(),resolved_by=p_moderator,resolution='dismissed'
+ where r.id=p_report and r.resolved_at is null and p_moderator is not null
+ and exists(select 1 from public.sera_market_listings l where l.id=r.listing_id and l.owner_id<>p_moderator)
+ and r.reporter_id<>p_moderator;
+ if not found then raise exception 'Report unavailable' using errcode='22023';end if;
+end;$dismiss$;
+revoke all on function public.sera_market_dismiss_report(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.sera_market_dismiss_report(uuid,uuid) to service_role;
 commit;
