@@ -148,4 +148,56 @@ create policy market_saved_insert on public.sera_market_saved for insert to auth
 create policy market_saved_remove on public.sera_market_saved for delete to authenticated
  using(member_id=(select auth.uid()) and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false));
 create index market_saved_recent on public.sera_market_saved(member_id,created_at desc);
+-- Separate listing-scoped conversations: do not relax the professional inbox rules.
+create table public.sera_market_threads (
+ id uuid primary key default gen_random_uuid(),
+ listing_id uuid not null references public.sera_market_listings(id) on delete cascade,
+ buyer_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+ seller_id uuid not null references auth.users(id) on delete cascade,
+ listing_title text not null check(char_length(btrim(listing_title)) between 3 and 160),
+ created_at timestamptz not null default now(),
+ unique(listing_id,buyer_id),
+ check(buyer_id<>seller_id)
+);
+alter table public.sera_market_threads enable row level security;
+revoke all on public.sera_market_threads from public,anon,authenticated;
+grant select on public.sera_market_threads to authenticated;
+grant insert(listing_id,seller_id,listing_title) on public.sera_market_threads to authenticated;
+create policy market_thread_read on public.sera_market_threads for select to authenticated using (
+ (buyer_id=(select auth.uid()) or seller_id=(select auth.uid()))
+ and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ and not exists(select 1 from public.professional_blocks b where
+ (b.blocker_id=buyer_id and b.blocked_id=seller_id) or (b.blocker_id=seller_id and b.blocked_id=buyer_id))
+);
+create policy market_thread_start on public.sera_market_threads for insert to authenticated with check (
+ buyer_id=(select auth.uid()) and buyer_id<>seller_id
+ and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ and exists(select 1 from public.sera_market_listings l where l.id=listing_id and l.status='active'
+   and l.owner_id=seller_id and l.title=listing_title)
+ and not exists(select 1 from public.professional_blocks b where
+ (b.blocker_id=buyer_id and b.blocked_id=seller_id) or (b.blocker_id=seller_id and b.blocked_id=buyer_id))
+);
+create index market_thread_buyer on public.sera_market_threads(buyer_id,created_at desc);
+create index market_thread_seller on public.sera_market_threads(seller_id,created_at desc);
+
+create table public.sera_market_messages (
+ id uuid primary key default gen_random_uuid(),
+ thread_id uuid not null references public.sera_market_threads(id) on delete cascade,
+ sender_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+ body text not null check(char_length(btrim(body)) between 1 and 4000),
+ created_at timestamptz not null default now()
+);
+alter table public.sera_market_messages enable row level security;
+revoke all on public.sera_market_messages from public,anon,authenticated;
+grant select on public.sera_market_messages to authenticated;
+grant insert(id,thread_id,body) on public.sera_market_messages to authenticated;
+-- Thread RLS carries participant and reciprocal-block checks into message access.
+create policy market_message_read on public.sera_market_messages for select to authenticated using (
+ exists(select 1 from public.sera_market_threads t where t.id=thread_id)
+);
+create policy market_message_send on public.sera_market_messages for insert to authenticated with check (
+ sender_id=(select auth.uid()) and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ and exists(select 1 from public.sera_market_threads t where t.id=thread_id)
+);
+create index market_message_thread_recent on public.sera_market_messages(thread_id,created_at desc,id);
 commit;

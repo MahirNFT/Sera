@@ -40,6 +40,12 @@ jobs:
           create function auth.uid() returns uuid language sql stable as $$select nullif(auth.jwt()->>'sub','')::uuid$$;
           grant usage on schema auth to authenticated,anon,service_role;
           -- Minimal local metadata fixture only, never a production Storage mutation.
+          -- Mirror the established production participant-only block visibility.
+          create table public.professional_blocks(blocker_id uuid not null,blocked_id uuid not null,primary key(blocker_id,blocked_id));
+          alter table public.professional_blocks enable row level security;
+          grant select,insert,delete on public.professional_blocks to authenticated;
+          create policy test_blocks_read on public.professional_blocks for select to authenticated using(blocker_id=auth.uid() or blocked_id=auth.uid());
+          create policy test_blocks_insert on public.professional_blocks for insert to authenticated with check(blocker_id=auth.uid());
           create schema storage;
           create table storage.objects(bucket_id text not null,name text not null,primary key(bucket_id,name));
           alter table storage.objects enable row level security;

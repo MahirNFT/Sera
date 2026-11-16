@@ -1,7 +1,7 @@
 -- Run only on a disposable staging DB containing the marketplace draft.
 begin;
-create temp table qa_ids(owner_id uuid,other_id uuid,listing_id uuid,moderator_id uuid);
-insert into qa_ids values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+create temp table qa_ids(owner_id uuid,other_id uuid,listing_id uuid,moderator_id uuid,thread_id uuid);
+insert into qa_ids values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),null);
 grant select on qa_ids to authenticated,anon,service_role;
 insert into auth.users(id) select owner_id from qa_ids union all select other_id from qa_ids union all select moderator_id from qa_ids;
 select set_config('request.jwt.claims',json_build_object('sub',(select owner_id from qa_ids),'role','authenticated')::text,true);
@@ -37,6 +37,11 @@ do $$declare n int;begin
  update public.sera_market_listings set status='closed' where id=(select listing_id from qa_ids);get diagnostics n=row_count;if n<>0 then raise exception 'Outsider closed listing';end if;
 end$$;
 reset role;
+set local role authenticated;
+do $qa$begin
+ begin insert into public.sera_market_threads(listing_id,seller_id,listing_title) select listing_id,owner_id,'QA desk' from qa_ids;raise exception 'Pending thread allowed';exception when insufficient_privilege then null;end;
+end$qa$;
+reset role;
 set local role service_role;
 select public.sera_market_review((select listing_id from qa_ids),(select moderator_id from qa_ids),'active','QA approved');
 do $qa$begin if not exists(select 1 from public.sera_market_review_log where listing_id=(select listing_id from qa_ids) and old_status='pending' and new_status='active') then raise exception 'Moderation audit missing';end if;end$qa$;
@@ -47,6 +52,10 @@ do $$declare n int;begin
  if not exists(select 1 from storage.objects where bucket_id='sera-market-private') then raise exception 'Approved cover missing';end if;
  begin insert into storage.objects(bucket_id,name) select 'sera-market-private',other_id::text||'/'||listing_id::text||'/cover.jpg' from qa_ids;raise exception 'Outsider upload allowed';exception when insufficient_privilege then null;end;
  insert into public.sera_market_reports(listing_id,reason,details) select listing_id,'misleading','QA only' from qa_ids;
+ insert into public.sera_market_threads(listing_id,seller_id,listing_title) select listing_id,owner_id,'QA desk' from qa_ids;
+ begin insert into public.sera_market_threads(listing_id,seller_id,listing_title) select listing_id,moderator_id,'QA desk' from qa_ids;raise exception 'Spoofed seller allowed';exception when insufficient_privilege then null;end;
+ insert into public.sera_market_messages(thread_id,body) select id,'Buyer question' from public.sera_market_threads;
+ if not exists(select 1 from public.sera_market_messages where body='Buyer question' and sender_id=(select other_id from qa_ids)) then raise exception 'Buyer message missing';end if;
  insert into public.sera_market_saved(listing_id) select listing_id from qa_ids;
  if not exists(select 1 from public.sera_market_saved where listing_id=(select listing_id from qa_ids)) then raise exception 'Saved listing missing';end if;
  begin insert into public.sera_market_saved(listing_id) select listing_id from qa_ids;raise exception 'Duplicate favorite allowed';exception when unique_violation then null;end;
@@ -56,6 +65,30 @@ do $$declare n int;begin
  begin perform * from public.sera_market_review_log;raise exception 'Review audit leaked';exception when insufficient_privilege then null;end;
  update public.sera_market_listings set status='closed' where id=(select listing_id from qa_ids);get diagnostics n=row_count;if n<>0 then raise exception 'Outsider closed active listing';end if;
 end$$;
+reset role;
+update qa_ids set thread_id=(select id from public.sera_market_threads limit 1);
+select set_config('request.jwt.claims',json_build_object('sub',(select moderator_id from qa_ids),'role','authenticated')::text,true);
+set local role authenticated;
+do $qa$begin
+ if exists(select 1 from public.sera_market_threads) or exists(select 1 from public.sera_market_messages) then raise exception 'Outsider saw marketplace chat';end if;
+ begin insert into public.sera_market_messages(thread_id,body) select thread_id,'Spoof message' from qa_ids;raise exception 'Outsider sent message';exception when insufficient_privilege then null;end;
+end$qa$;
+reset role;
+select set_config('request.jwt.claims',json_build_object('sub',(select owner_id from qa_ids),'role','authenticated')::text,true);
+set local role authenticated;
+do $qa$begin
+ if not exists(select 1 from public.sera_market_messages where body='Buyer question') then raise exception 'Seller cannot read message';end if;
+ insert into public.sera_market_messages(thread_id,body) select thread_id,'Seller response' from qa_ids;
+ insert into public.professional_blocks(blocker_id,blocked_id) select owner_id,other_id from qa_ids;
+ if exists(select 1 from public.sera_market_threads) or exists(select 1 from public.sera_market_messages) then raise exception 'Blocked seller saw thread';end if;
+end$qa$;
+reset role;
+select set_config('request.jwt.claims',json_build_object('sub',(select other_id from qa_ids),'role','authenticated')::text,true);
+set local role authenticated;
+do $qa$begin
+ if exists(select 1 from public.sera_market_threads) or exists(select 1 from public.sera_market_messages) then raise exception 'Blocked buyer saw thread';end if;
+ begin insert into public.sera_market_messages(thread_id,body) select thread_id,'Blocked message' from qa_ids;raise exception 'Blocked buyer sent message';exception when insufficient_privilege then null;end;
+end$qa$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',(select owner_id from qa_ids),'role','authenticated')::text,true);
 set local role authenticated;
