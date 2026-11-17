@@ -28,7 +28,10 @@ internal suspend fun checkSeraUpdateResult(): SeraUpdateCheck = withContext(Disp
 
 private fun fetchSeraUpdate(abi:String?): SeraUpdateCheck {
     return try {
-        val connection = URL("https://sera.hisabtech.com/api/native/updates").openConnection() as HttpURLConnection
+        // Public signed-binary channel is independent of our private source repo.
+        // The response is authenticated by a strict first-party URL allowlist
+        // and the binary by SHA-256 plus Android's original signing certificate.
+        val connection = URL("https://okegwojigrtxadvgxpwm.supabase.co/functions/v1/sera-android-releases").openConnection() as HttpURLConnection
         if(abi!=null) connection.setRequestProperty("X-Sera-ABI",abi)
         connection.connectTimeout = 8000
         connection.readTimeout = 8000
@@ -36,6 +39,8 @@ private fun fetchSeraUpdate(abi:String?): SeraUpdateCheck {
         try {
             if (connection.responseCode != 200) return SeraUpdateCheck()
             val data = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            if (!data.optBoolean("available", false))
+                return SeraUpdateCheck(successful = true)
             val code = data.optInt("versionCode", 0)
             val name = data.optString("versionName")
             val address = data.optString("apkUrl")
@@ -46,10 +51,17 @@ private fun fetchSeraUpdate(abi:String?): SeraUpdateCheck {
             val officialRelease = parsed.host == "github.com" &&
                 (parsed.path == "/Mahiruni/Sera/releases/download/android-v$name/SERA-$name.apk" ||
                  (abi!=null && parsed.path == "/Mahiruni/Sera/releases/download/android-v$name/SERA-$name-$abi.apk"))
+            val publicBinaryPrefix = "/storage/v1/object/public/sera-android-releases/$name/"
+            val officialPublicBinary = parsed.host == "okegwojigrtxadvgxpwm.supabase.co" &&
+                (parsed.path == publicBinaryPrefix + "SERA-$name.apk" ||
+                 (abi == "arm64-v8a" &&
+                  parsed.path == publicBinaryPrefix + "SERA-$name-arm64-v8a.apk"))
             if (!name.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")) ||
                 !sha256.matches(Regex("[0-9a-f]{64}")) ||
                 code <= 0 || parsed.protocol != "https" ||
-                parsed.userInfo != null || (officialRelease && parsed.query != null) || !(firstParty || officialRelease))
+                parsed.userInfo != null ||
+                (!firstParty && parsed.query != null) ||
+                !(firstParty || officialRelease || officialPublicBinary))
                 return SeraUpdateCheck()
             if (code <= BuildConfig.VERSION_CODE) return SeraUpdateCheck(successful=true)
             // Eliminate the extra first-party redirect for new clients.
