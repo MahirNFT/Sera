@@ -32,6 +32,7 @@ export type SocialPost = {
   created_at: string;
   published_at: string;
   edited_at: string | null;
+  pinned_at?: string | null;
   photo?: string | null;
   identityVerified?:boolean;
   author: { id: string; full_name: string; headline: string; location: string };
@@ -96,7 +97,11 @@ export async function loadSocialFeed(
     rows = feedResult.rows;
     error = feedResult.error;
   } else {
-    const feedResult = await query
+    // Only author timelines are pin-first; saved/search feeds remain chronological.
+    const scopedQuery = options.authorId
+      ? query.order("pinned_at", { ascending: false, nullsFirst: false })
+      : query;
+    const feedResult = await scopedQuery
       .order("published_at", { ascending: false })
       .order("id", { ascending: false })
       .range(start, start + 20);
