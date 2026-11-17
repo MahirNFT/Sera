@@ -77,8 +77,10 @@ jobs:
             mkdir -p native-messaging-qa
             adb exec-out run-as et.sera.nativeapp cat files/messaging-qa/compact-bubbles.png > native-messaging-qa/compact-bubbles.png
             test -s native-messaging-qa/compact-bubbles.png
+      # Screenshots/reports are optional. Exhausted artifact quota must not block passing emulator tests.
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: native-messaging-visual-qa
           path: |
