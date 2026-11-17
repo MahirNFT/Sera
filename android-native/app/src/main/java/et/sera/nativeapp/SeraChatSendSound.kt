@@ -64,7 +64,7 @@ internal object SeraChatSendSound {
         }
         var track: AudioTrack? = null
         try {
-            track = AudioTrack.Builder()
+            val player = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -77,14 +77,15 @@ internal object SeraChatSendSound {
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .setBufferSizeInBytes(pcm.size)
                 .build()
-            if (track.state != AudioTrack.STATE_INITIALIZED ||
-                track.write(pcm, 0, pcm.size) != pcm.size) {
-                track.release()
+            track = player
+            if (player.state != AudioTrack.STATE_INITIALIZED ||
+                player.write(pcm, 0, pcm.size) != pcm.size) {
+                player.release()
                 return
             }
-            track.setVolume(0.65f)
-            track.play()
-            val finishedTrack = track
+            player.setVolume(0.65f)
+            player.play()
+            val finishedTrack = player
             Handler(Looper.getMainLooper()).postDelayed({
                 runCatching { finishedTrack.stop() }
                 runCatching { finishedTrack.release() }
