@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -51,7 +52,7 @@ private fun audienceIcon(key:String)=when(key){"connections","followers"->Icons.
 internal val seraMultilineKeyboard=KeyboardOptions(capitalization=KeyboardCapitalization.Sentences,imeAction=ImeAction.Default)
 
 private fun managePost(token:String,id:String,action:String,audience:String?=null):Pair<Boolean,String>{
- val r=spaceCall(token,"sera_manage_post",JSONObject().put("p_id",id).put("p_action",action).put("p_audience",audience?:JSONObject.NULL))
+ val r=if(action=="pin"||action=="unpin") spaceCall(token,"sera_set_profile_pin",JSONObject().put("p_id",id).put("p_pinned",action=="pin")) else spaceCall(token,"sera_manage_post",JSONObject().put("p_id",id).put("p_action",action).put("p_audience",audience?:JSONObject.NULL))
  return (r.first!=null) to if(r.first!=null)"" else "Unable to complete this action. Check your connection and try again."
 }
 
@@ -102,8 +103,26 @@ private fun editPostText(token:String,post:SeraPost,title:String,body:String):Pa
    if(result.first){confirm="";panel="";onChanged(action)}else{error=result.second;confirm=""}
   }
  }
- IconButton(onClick={panel="menu";error="";copied=false},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.MoreHoriz,"Post options",tint=MaterialTheme.colorScheme.onSurfaceVariant)}
- if(panel.isNotBlank())SeraSignatureSheet(onDismissRequest={requestClose()},allowPartial=panel=="menu"||panel=="privacy",canDismiss=!busy&&(panel!="edit"||(title==post.title&&body==(if(post.repostOf!=null)post.repostNote else post.body)))){
+ Box {
+  IconButton(onClick={panel="menu";error="";copied=false},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.MoreHoriz,"Post options",tint=MaterialTheme.colorScheme.onSurfaceVariant)}
+  DropdownMenu(
+   expanded=panel=="menu",
+   onDismissRequest={close()},
+   modifier=Modifier.widthIn(min=190.dp,max=238.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+  ){
+   if(owner){
+    DropdownMenuItem(text={Text("Edit post")},leadingIcon={Icon(Icons.Outlined.Edit,null)},onClick={title=post.title;body=if(post.repostOf!=null)post.repostNote else post.body;panel="edit"})
+    DropdownMenuItem(text={Text(if(post.pinnedAt!=null)"Unpin from profile" else "Pin to profile")},leadingIcon={Icon(Icons.Outlined.PushPin,null)},enabled=!busy,onClick={panel="";runAction(if(post.pinnedAt!=null)"unpin" else "pin")})
+    DropdownMenuItem(text={Text("Edit privacy")},leadingIcon={Icon(Icons.Outlined.Lock,null)},onClick={privacy=post.audience;panel="privacy"})
+   }
+   DropdownMenuItem(text={Text("Copy post link")},leadingIcon={Icon(Icons.Outlined.ContentCopy,null)},onClick={panel="link"})
+   if(owner){
+    HorizontalDivider()
+    DropdownMenuItem(text={Text("Move to bin",color=controlRed)},leadingIcon={Icon(Icons.Outlined.DeleteOutline,null,tint=controlRed)},onClick={panel="";confirm="trash"})
+   }
+  }
+ }
+ if(panel.isNotBlank()&&panel!="menu")SeraSignatureSheet(onDismissRequest={requestClose()},allowPartial=panel=="privacy",canDismiss=!busy&&(panel!="edit"||(title==post.title&&body==(if(post.repostOf!=null)post.repostNote else post.body)))){
   val keyboard=WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
   Column(Modifier.fillMaxWidth().heightIn(max=680.dp).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically){Text(when(panel){"edit"->"Edit post";"privacy"->"Who can see your post?";"link"->"Share this post";else->"Post options"},style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));IconButton(onClick={requestClose()},enabled=!busy){Icon(Icons.Outlined.Close,"Close")}}
