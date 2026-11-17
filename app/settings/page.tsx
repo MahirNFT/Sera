@@ -76,13 +76,13 @@ export default async function Page({searchParams}:{searchParams:Promise<{edit?:s
         <Link className="inline-link" href="/settings/safety">View your safety reports</Link>
       </section>
       <div className="account-security panel">
-        <h2>Account security</h2>
+        <h2>Security &amp; sign-in</h2>
         <p>
           Use a unique password. A password-reset email confirms access to your
           registered address before you choose a replacement.
         </p>
-        <Link className="inline-link" href="/forgot-password">
-          Request a password reset
+        <Link className="button secondary" href="/settings/security">
+          Open Sera Security Center
         </Link>
         <form action={signOut}>
           <button className="button secondary">Sign out</button>
