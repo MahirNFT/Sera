@@ -44,6 +44,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -715,9 +718,28 @@ internal fun SeraApp(
                                         )
                                         "Workspace" -> SeraNativeWorkspace(pageModifier,::navigateTo)
                                         "Settings" -> Column(pageModifier.fillMaxSize()){
+                                            OutlinedCard(
+                                                onClick = { navigateTo("Security") },
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                                shape = RoundedCornerShape(16.dp)
+                                            ) {
+                                                Row(
+                                                    Modifier.fillMaxWidth().padding(14.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text("Security & sign-in", fontWeight = FontWeight.SemiBold)
+                                                        Text("Password and account protection", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                                                }
+                                            }
                                             SeraCacheSettings(authenticatedUserId,onClear={feedSession?.invalidatePreview();refresh++})
                                             SeraContentSettings(accessToken ?: "",Modifier.weight(1f)){navigateTo("Profile")}
                                         }
+                                        "Security" -> SeraNativeSecurityCenter(accessToken ?: "", pageModifier) { navigateTo("Settings") }
                                         "Search" -> SeraUniversalSearch(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Explore" -> SeraExplore(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Notifications" -> if(notificationSpace!=null){SeraCollaboration(accessToken ?: "",authenticatedUserId,pageModifier,initialSpace=notificationSpace,initialChat=true){notificationSpace=null}}else SeraNativeNotifications(accessToken ?: "", authenticatedUserId, pageModifier,onOpenConversation={thread->val token=accessToken; if(token!=null)scope.launch{val peer=withContext(Dispatchers.IO){resolveNativeMessagePeer(token,authenticatedUserId,thread)};if(peer!=null&&accessToken==token){openCompanyInbox=false;callThread=thread;callPeer=peer;navigateTo("Inbox")}}})
