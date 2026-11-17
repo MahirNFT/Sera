@@ -6,7 +6,7 @@ import {
   ArrowLeft, ArrowRight, BadgeCheck, CheckCircle2, ChevronRight,
   CircleHelp, Fingerprint, KeyRound, Laptop2, LockKeyhole,
   LogOut, MonitorSmartphone, ShieldCheck, ShieldEllipsis,
-  Smartphone, UserRoundCheck, AlertCircle, LoaderCircle,
+  Smartphone, UserRoundCheck, LoaderCircle,
 } from "lucide-react";
 import { useSera } from "@/components/store";
 import { signOutOtherSessions, type SecurityActionState } from "@/lib/security/actions";
