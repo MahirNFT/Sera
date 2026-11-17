@@ -22,13 +22,13 @@ internal data class SeraChatPalette(
     val button:Color,val onButton:Color,val outgoingBorder:Color,val header:Color
 )
 internal fun seraChatPalette(dark:Boolean)=if(dark) SeraChatPalette(
-    canvas=Color(0xFF142125),surface=Color(0xFF152326),incoming=Color(0xFF293B40),outgoing=Color(0xFF18544F),
+    canvas=Color(0xFF142125),surface=Color(0xFF152326),incoming=Color(0xFF293D40),outgoing=Color(0xFF18544F),
     ink=Color(0xFFE8F1EF),muted=Color(0xFFA9BDBB),accent=Color(0xFF8AD7CA),border=Color(0xFF364B4E),
     quote=Color(0xFF1B2B2E),selection=Color(0xFF244B48),onOutgoing=Color(0xFFEFFBF8),outgoingMeta=Color(0xFFB7D6CE),
     outgoingLink=Color(0xFFA4F0DC),outgoingQuote=Color(0xFF123F3E),read=Color(0xFF99ECD6),
     button=Color(0xFF43D5CC),onButton=Color(0xFF103633),outgoingBorder=Color(0xFF2F635F),header=Color(0xFF0D191D)
 ) else SeraChatPalette(
-    canvas=Color(0xFFF5F9F8),surface=Color.White,incoming=Color.White,outgoing=Color(0xFFD4EFEB),
+    canvas=Color(0xFFF5F9F8),surface=Color.White,incoming=Color(0xFFEDF4F1),outgoing=Color(0xFFCDEAE3),
     ink=Color(0xFF20363A),muted=Color(0xFF5B7073),accent=Color(0xFF086E70),border=Color(0xFFDCE7E3),
     quote=Color(0xFFEDF3F1),selection=Color(0xFFD4EAE4),onOutgoing=Color(0xFF16443F),outgoingMeta=Color(0xFF476C64),
     outgoingLink=Color(0xFF095E59),outgoingQuote=Color(0xFFCCE6E1),read=Color(0xFF096A5B),
@@ -49,8 +49,8 @@ internal fun seraChatTypography(base:Typography)=base.copy(
 internal fun seraChatBody(base:TextStyle)=base.copy(fontFamily=FontFamily.SansSerif,fontSize=15.sp,lineHeight=24.sp,letterSpacing=0.sp,fontWeight=FontWeight.Normal)
 internal fun seraChatMeta(base:TextStyle)=base.copy(fontFamily=FontFamily.SansSerif,fontSize=11.sp,lineHeight=16.sp,letterSpacing=0.1.sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum")
 internal fun seraChatBubbleShape(own:Boolean)=if(own)
-    RoundedCornerShape(topStart=22.dp,topEnd=22.dp,bottomStart=22.dp,bottomEnd=9.dp)
-    else RoundedCornerShape(topStart=22.dp,topEnd=22.dp,bottomStart=9.dp,bottomEnd=22.dp)
+    RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=18.dp,bottomEnd=8.dp)
+    else RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=8.dp,bottomEnd=18.dp)
 internal fun seraChatScheme(base:ColorScheme,p:SeraChatPalette,dark:Boolean)=base.copy(
     primary=p.accent,onPrimary=if(dark)Color(0xFF10383B)else Color.White,
     primaryContainer=p.selection,onPrimaryContainer=p.ink,
