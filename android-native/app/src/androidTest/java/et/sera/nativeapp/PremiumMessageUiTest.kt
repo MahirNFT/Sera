@@ -93,8 +93,10 @@ class PremiumMessageUiTest {
  }
 
 
- @Test fun messageOptionsLeadTextOnSameLineWithoutOversizedEmptyFooters(){
-  for(outgoing in listOf(false,true)){
+ @Test fun incomingMessageMenuIsInlineAndBubbleCompact(){ assertInlineMessageMenu(false) }
+ @Test fun outgoingMessageMenuIsInlineAndBubbleCompact(){ assertInlineMessageMenu(true) }
+
+ private fun assertInlineMessageMenu(outgoing:Boolean){
    val id=if(outgoing)"my-short-message" else "peer-short-message"
    val msg=NativeMessage(id,if(outgoing)"me" else "peer","Awo","","","",emptyList())
    compose.setContent{MaterialTheme{
@@ -110,10 +112,9 @@ class PremiumMessageUiTest {
    val text=compose.onNodeWithText("Awo",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
    val menu=compose.onNodeWithTag("sera_message_menu_anchor_"+id,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
    val bubble=compose.onNodeWithTag("sera_message_"+id,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
-   val limit=with(compose.density){18.dp.toPx()}
+   val limit=text.height * 0.90f
    assertTrue("Menu must lead the message text, not sit underneath",menu.right <= text.left + 3f)
    assertTrue("Menu and body must occupy the same vertical row",kotlin.math.abs(menu.center.y-text.center.y)<limit)
-   assertTrue("A one-word message must use compact bubble height",bubble.height<with(compose.density){84.dp.toPx()})
+   assertTrue("A one-word message must use compact bubble height",bubble.height < menu.height + text.height * 2.6f)
   }
- }
 }
