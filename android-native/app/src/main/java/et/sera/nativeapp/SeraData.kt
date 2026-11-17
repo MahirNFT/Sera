@@ -33,8 +33,8 @@ private fun request(token: String, path: String, auth: Boolean = false): Pair<St
     }
 }
 
-fun loadSeraFeed(token: String, page: Int = 0, postId: String? = null, personalized:Boolean=false,savedOnly:Boolean=false,onBasePosts:((List<SeraPost>)->Unit)?=null,pageSize:Int=20): Pair<List<SeraPost>?, String> {
-    val base=loadSeraFeedBase(token,page,postId,personalized,savedOnly,pageSize)
+fun loadSeraFeed(token: String, page: Int = 0, postId: String? = null, personalized:Boolean=false,savedOnly:Boolean=false,onBasePosts:((List<SeraPost>)->Unit)?=null,pageSize:Int=20,authorId:String?=null): Pair<List<SeraPost>?, String> {
+    val base=loadSeraFeedBase(token,page,postId,personalized,savedOnly,pageSize,authorId)
     val rows=base.first?:return base
     onBasePosts?.invoke(rows)
     return enrichSeraFeed(token,rows)
@@ -69,14 +69,16 @@ private fun requestNativeFeed(token:String,page:Int,personalized:Boolean,pageSiz
     return result
 }
 
-internal fun loadSeraFeedBase(token:String,page:Int=0,postId:String?=null,personalized:Boolean=false,savedOnly:Boolean=false,pageSize:Int=20):Pair<List<SeraPost>?,String>{
+internal fun loadSeraFeedBase(token:String,page:Int=0,postId:String?=null,personalized:Boolean=false,savedOnly:Boolean=false,pageSize:Int=20,authorId:String?=null):Pair<List<SeraPost>?,String>{
     require(pageSize in 1..20)
     if(postId!=null && !Regex("^[0-9a-fA-F-]{36}$").matches(postId))return null to "Invalid post."
-    val filter=postId?.let{"&id=eq.$it"}?:""
+    if(authorId!=null && !Regex("^[0-9a-fA-F-]{36}$").matches(authorId))return null to "Invalid profile."
+    val filter=(postId?.let{"&id=eq.$it"}?:"")+(authorId?.let{"&author_id=eq.$it"}?:"")
+    val order=if(authorId!=null)"pinned_at.desc.nullslast,published_at.desc,id.desc" else "published_at.desc,id.desc"
     val savedJoin=if(savedOnly)",post_saves!inner(post_id)" else ""
-    val nativeFeed=postId==null&&!savedOnly
+    val nativeFeed=postId==null&&authorId==null&&!savedOnly
     var nativeFeedResponse=nativeFeed
-    val directPostPath="posts?select=id,author_id,title,body,kind,like_count,comment_count,share_count,published_at,repost_of,repost_note,audience,edited_at,pinned_at$savedJoin&status=eq.published&order=published_at.desc,id.desc&limit=$pageSize&offset=${page * pageSize}$filter"
+    val directPostPath="posts?select=id,author_id,title,body,kind,like_count,comment_count,share_count,published_at,repost_of,repost_note,audience,edited_at,pinned_at$savedJoin&status=eq.published&order=$order&limit=$pageSize&offset=${page * pageSize}$filter"
     val result = if(nativeFeed){
         val primary=requestNativeFeed(token,page,personalized,pageSize)
         val denied=primary.second.contains("HTTP 401")||primary.second.contains("HTTP 403")
