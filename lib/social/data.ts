@@ -32,6 +32,7 @@ export type SocialPost = {
   created_at: string;
   published_at: string;
   edited_at: string | null;
+  pinned_at?: string | null;
   photo?: string | null;
   identityVerified?:boolean;
   author: { id: string; full_name: string; headline: string; location: string };
@@ -97,6 +98,8 @@ export async function loadSocialFeed(
     error = feedResult.error;
   } else {
     const feedResult = await query
+      // Profile pages surface pinned posts first; other feeds remain chronological.
+      .order("pinned_at", {ascending:false, nullsFirst:false})
       .order("published_at", { ascending: false })
       .order("id", { ascending: false })
       .range(start, start + 20);
