@@ -99,8 +99,8 @@ const COPY = {
 export function SecurityCenter({
   email, emailVerified, authenticators, mfaVerified, mfaAvailable,
 }: Props) {
-  const { lang } = useSera();
-  const t = COPY[lang === "am" ? "am" : lang === "om" ? "om" : "en"];
+  const { locale } = useSera();
+  const t = COPY[locale === "am" ? "am" : locale === "om" ? "om" : "en"];
   const [state, action, pending] = useActionState<SecurityActionState, FormData>(
     signOutOtherSessions, {},
   );
