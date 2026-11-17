@@ -184,7 +184,10 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                                     if(post.identityVerified)SeraIdentityBadge()
                                     }
                                     if(post.headline.isNotBlank()) Text(post.headline,color=feedMuted,fontSize=11.sp,lineHeight=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                    val details = (if(post.repostOf!=null)"Reposted · " else "")+postTimeLabel(post.publishedAt)
+                                    if(post.pinnedAt!=null && currentUserId==post.authorId) {
+                                         Text("📌 Pinned to profile",color=feedTeal,fontSize=11.sp,fontWeight=FontWeight.SemiBold)
+                                     }
+                                     val details = (if(post.repostOf!=null)"Reposted · " else "")+postTimeLabel(post.publishedAt)
                                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                         if(post.authorId in activeAuthors) { SeraOnlineDot() }
                                         Text(details+(if(post.editedAt!=null)" · Edited" else ""), color = feedMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
