@@ -53,6 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -209,7 +210,56 @@ jobs:
           path: ${{ runner.temp }}/sera-call-smoke-logcat.txt
           if-no-files-found: ignore
           retention-days: 7
+      - name: Publish independently verifiable APKs to Sera's public update store
+        shell: bash
+        env:
+          SERA_RELEASES_API: https://okegwojigrtxadvgxpwm.supabase.co/functions/v1/sera-android-releases
+        run: |
+          set -euo pipefail
+          # GitHub's short-lived OIDC identity authorizes exactly this repository,
+          # branch, release workflow and commit. No long-lived Supabase secret
+          # reaches the Android build or GitHub Actions logs.
+          test -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}"
+          test -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}"
+          response="$(curl -fsS --retry 3 --retry-delay 2 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sera-android-release-upload")"
+          oidc="$(printf '%s' "$response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          echo "::add-mask::$oidc"
+          for type in universal arm64-v8a; do
+            if [[ "$type" == "universal" ]]; then
+              file="release-output/SERA-${VERSION_NAME}.apk"
+            else
+              file="release-output/SERA-${VERSION_NAME}-arm64-v8a.apk"
+            fi
+            test -s "$file"
+            body="$(python3 -c 'import json,os,sys;print(json.dumps({"action":"sign-upload","versionName":os.environ["VERSION_NAME"],"versionCode":int(os.environ["VERSION_CODE"]),"sourceSha":os.environ["GITHUB_SHA"],"type":sys.argv[1]}))' "$type")"
+            result="$(curl -fsS --retry 3 --retry-delay 2 -H "Authorization: Bearer $oidc" -H "Content-Type: application/json" -d "$body" "$SERA_RELEASES_API")"
+            signed_url="$(printf '%s' "$result" | python3 -c 'import json,sys; print(json.load(sys.stdin)["uploadUrl"])')"
+            [[ "$signed_url" == https://okegwojigrtxadvgxpwm.supabase.co/storage/v1/object/upload/sign/sera-android-releases/* ]] || exit 1
+            # The APK flows from GitHub's build runner directly to public Storage,
+            # bypassing Vercel's request-size limit and private GitHub URLs.
+            curl -fsS --retry 3 --retry-delay 3 --request PUT \
+              -H 'Content-Type: application/vnd.android.package-archive' \
+              --data-binary "@$file" "$signed_url" >/dev/null
+            echo "Uploaded verified signed $type APK to public release storage"
+          done
+          manifest="$(python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          version=os.environ["VERSION_NAME"]
+          rows=[]
+          for name in (f"SERA-{version}.apk",f"SERA-{version}-arm64-v8a.apk"):
+              path=Path("release-output")/name
+              rows.append({"name":name,"sha256":hashlib.sha256(path.read_bytes()).hexdigest(),"size":path.stat().st_size})
+          summary=[line[len("highlight="):] for line in Path("android-native/release-version.properties").read_text().splitlines() if line.startswith("highlight=")]
+          print(json.dumps({"action":"publish","versionName":version,"versionCode":int(os.environ["VERSION_CODE"]),"sourceSha":os.environ["GITHUB_SHA"],"assets":rows,"notes":"\\n".join(summary[:8])}))
+          PY
+          )"
+          publication="$(curl -fsS --retry 3 --retry-delay 2 -H "Authorization: Bearer $oidc" -H "Content-Type: application/json" -d "$manifest" "$SERA_RELEASES_API")"
+          printf '%s' "$publication" | python3 -c 'import json,sys; result=json.load(sys.stdin); assert result.get("published") is True, result'
+          echo "### Sera Android public signed download channel" >> "$GITHUB_STEP_SUMMARY"
+          echo "Version $VERSION_NAME is published to Storage after signed-install, call and authenticated-feed verification. Candidate branches remain prerelease-only." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish signed APK to GitHub Releases
+        continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
