@@ -94,6 +94,7 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
                 if (canEdit) TextButton(onClick = { editing = true }, contentPadding = PaddingValues(0.dp)) { Text("Update professional details", color = profileTeal) }
             }
         }
+        if(canEdit) SeraProfilePosts(token,userId)
         if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=Color.White,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraPresenceSettings(token,userId)}}
         if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=Color.White,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraUsernameSettings(token,userId)}}
         if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=Color.White,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraPortfolioSettings(token,userId)}}
