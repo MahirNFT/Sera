@@ -173,6 +173,14 @@ export async function managePost(_:SocialState,form:FormData):Promise<SocialStat
  refresh(id);revalidatePath("/settings/bin");revalidatePath("/discover");revalidatePath("/notifications");
  return {success:action==="trash"?"Post moved to your bin.":action==="restore"?"Post restored.":action==="purge"?"Post permanently deleted.":"Privacy updated.",postId:id};
 }
+/** Profile pin changes are owner-checked by the authenticated database RPC. */
+export async function togglePinnedPost(_:SocialState,form:FormData):Promise<SocialState>{
+ const session=await member(),id=form.get("post_id"),action=form.get("action");
+ if(!session||!uuid(id)||(action!=="pin"&&action!=="unpin"))return {error:"Sign in and choose a valid pin action."};
+ const {error}=await session.db.rpc("sera_set_profile_pin",{p_id:id,p_pinned:action==="pin"});
+ if(error)return {error:error.message.includes("three posts")?"You can pin up to three posts. Unpin one first.":"Unable to update your pinned posts. Please retry."};
+ refresh(id);return {success:action==="pin"?"Pinned to your profile.":"Unpinned from your profile.",postId:id};
+}
 export async function deletePost(_:SocialState,form:FormData):Promise<SocialState>{
  form.set("action","trash");const result=await managePost({},form);if(result.success&&form.get("return_to")==="/feed")redirect("/feed");return result;
 }
