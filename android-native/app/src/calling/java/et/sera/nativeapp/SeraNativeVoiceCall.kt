@@ -386,16 +386,16 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
     if(host==null)IconButton(onClick={if(active)minimized=false else request(false)},modifier=Modifier.size(buttonSize)){Icon(Icons.Outlined.Call,voiceText(if(active)"Return to call" else "Voice call"),tint=if(headerStyle)ink else if(MaterialTheme.colorScheme.surface.luminance()<.5f)Color(0xFFC4B5FD) else Color(0xFF4C1D95))}
     if(host==null&&(videoAccess?.optBoolean("enabled")==true||headerStyle)&&!active)IconButton(onClick={if(videoAccess?.optBoolean("enabled")==true)videoPicker=true else android.widget.Toast.makeText(context,"Video calling is unavailable for this conversation",android.widget.Toast.LENGTH_SHORT).show()},modifier=Modifier.size(buttonSize)){Icon(Icons.Outlined.Videocam,voiceText("Video call"),tint=ink)}
     if(videoPicker&&!active){
-        val premium=videoAccess?.optBoolean("premium")==true;val ready=videoAccess?.optBoolean("peer_ready")==true
+        val premium=videoAccess?.optBoolean("premium")==true;val freeQuality=videoAccess?.optBoolean("quality_free")==true;val ready=videoAccess?.optBoolean("peer_ready")==true
         AlertDialog(onDismissRequest={videoPicker=false},title={Text(voiceText("Video quality"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(voiceText("Video adapts to your network. Voice always comes first."))
             if(!ready)Text(voiceText("Recipient must open Sera to receive video calls."))
             listOf("standard" to "Standard · 480p","hd" to "HD · 720p","super_hd" to "Super HD · 1080p").forEach{(q,label)->
                 OutlinedButton(onClick={request(false,true,true,q)},enabled=ready&&(q=="standard"||premium),modifier=Modifier.fillMaxWidth()){
-                    Icon(if(q!="standard"&&!premium)Icons.Outlined.Lock else Icons.Outlined.Videocam,null);Spacer(Modifier.width(8.dp));Text(label+" · "+voiceText(if(q=="standard")"Free" else "Premium"))
+                    Icon(if(q!="standard"&&!premium)Icons.Outlined.Lock else Icons.Outlined.Videocam,null);Spacer(Modifier.width(8.dp));Text(label+" · "+voiceText(if(q=="standard"||freeQuality)"Free" else "Premium"))
                 }
             }
-            if(!premium)Text(voiceText("HD and Super HD require an active subscription."))
+            if(!premium&&!freeQuality)Text(voiceText("HD and Super HD require an active subscription."))
         }},confirmButton={TextButton(onClick={videoPicker=false}){Text(voiceText("Close"))}})
     }
     if(host==null&&minimized&&active){

@@ -58,7 +58,7 @@ export async function getPendingIncomingCall():Promise<PendingIncomingCall|null>
  return {id:data.id,conversation:data.conversation_id,name:card?.name||"Sera member",photo:card?.photo??null,expiresAt:data.expires_at};
 }
 
-export type VideoAccess={enabled:boolean;premium:boolean;peer_ready:boolean};
+export type VideoAccess={enabled:boolean;premium:boolean;peer_ready:boolean;quality_free?:boolean};
 export async function getVideoAccess(conversation:string):Promise<VideoAccess>{
  try{const db=await dbFor(conversation);const {data,error}=await db.rpc("sera_call_video_access",{p_conversation:conversation});return !error&&data?data:{enabled:false,premium:false,peer_ready:false};}catch{return {enabled:false,premium:false,peer_ready:false};}
 }
