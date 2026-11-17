@@ -97,9 +97,11 @@ export async function loadSocialFeed(
     rows = feedResult.rows;
     error = feedResult.error;
   } else {
-    const feedResult = await query
-      // Profile pages surface pinned posts first; other feeds remain chronological.
-      .order("pinned_at", {ascending:false, nullsFirst:false})
+    // Only author timelines are pin-first; saved/search feeds remain chronological.
+    const scopedQuery = options.authorId
+      ? query.order("pinned_at", { ascending: false, nullsFirst: false })
+      : query;
+    const feedResult = await scopedQuery
       .order("published_at", { ascending: false })
       .order("id", { ascending: false })
       .range(start, start + 20);
