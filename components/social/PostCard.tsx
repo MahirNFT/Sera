@@ -47,6 +47,7 @@ export function PostCard({
             {post.author.full_name}{post.identityVerified&&<IdentityBadge/>}
           </Link>{post.repost_of&&<span className="sera-repost-byline"> | Reposted from {post.original?<Link prefetch={false} href={"/members/"+post.original.author_id}>{post.original.name}</Link>:"original author"}</span>}
           {post.author.headline&&<p className="sera-author-occupation">{post.author.headline}</p>}
+          {post.pinned_at&&<small className="sera-pinned-label">📌 Pinned to profile</small>}
           <small>
             <time dateTime={post.created_at}>
               {post.repost_of?"Reposted ":""}{new Date(post.published_at||post.created_at).toLocaleString("en-GB", {
