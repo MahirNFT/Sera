@@ -33,7 +33,9 @@ class SeraUnlockEntryUiTest {
         }
         compose.onNodeWithTag("sera_unlock_primary").assertExists()
         compose.onNodeWithTag("sera_unlock_help").assertExists()
-        compose.onNodeWithTag("sera_unlock_backdrop").assertExists()
+        // The outer privacy Surface intentionally merges child semantics for
+        // accessibility. Inspect the unmerged tree for decorative artwork.
+        compose.onNodeWithTag("sera_unlock_backdrop", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("sera_unlock_heading").assertExists()
         compose.onNodeWithText("Your conversations. Your community.").assertExists()
         compose.onNodeWithText("Use your fingerprint or face to continue").assertExists()
@@ -64,6 +66,6 @@ class SeraUnlockEntryUiTest {
         }
         compose.onNodeWithText("Verify with your device PIN, pattern or password").assertExists()
         compose.onNodeWithText("Use your fingerprint or face to continue").assertDoesNotExist()
-        compose.onNodeWithTag("sera_unlock_primary").assertExists()
+        compose.onNodeWithTag("sera_unlock_primary", useUnmergedTree = true).assertExists()
     }
 }
