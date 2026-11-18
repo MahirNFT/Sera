@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -100,10 +101,13 @@ internal fun SeraUnlockBackdrop(modifier: Modifier = Modifier) {
 @Composable
 internal fun SeraUnlockOrb(method: String, onClick: () -> Unit) {
     val biometric = method == SeraUnlockPolicy.BIOMETRIC
+    val actionDescription = stringResource(
+        if (biometric) R.string.sera_unlock_biometric else R.string.sera_unlock_device
+    )
     Box(
         Modifier.size(158.dp)
             .testTag("sera_unlock_primary")
-            .semantics { contentDescription = if (biometric) "Unlock with device biometrics" else "Unlock with device credentials" }
+            .semantics { contentDescription = actionDescription }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null, role = Role.Button, onClick = onClick
