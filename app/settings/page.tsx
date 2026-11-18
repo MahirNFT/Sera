@@ -77,7 +77,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{edit?:s
         <Link className="inline-link" href="/settings/safety">View your safety reports</Link>
       </section>
       <div className="account-security panel">
-        <h2>Account security</h2>
+        <h2>Security &amp; sign-in</h2>
+        <p>Manage your verified devices, sign-in methods and account recovery.</p>
+        <Link className="button secondary" href="/settings/security">Open Sera Security Center</Link>
         {process.env.SERA_PASSKEYS_EXPERIMENTAL === "enabled" && (
           <section aria-label="Passkey security">
             <h3>Passkeys</h3>
