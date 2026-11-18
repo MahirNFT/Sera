@@ -8,7 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
@@ -80,7 +80,7 @@ internal fun SeraFloatingDock(
     ) {
         Surface(
             color = colors.surface,
-            shape = RectangleShape,
+            shape = RoundedCornerShape(0.dp),
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth().height(64.dp).testTag("sera_dock_surface")
