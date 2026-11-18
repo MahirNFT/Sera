@@ -57,7 +57,6 @@ import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.ui.text.style.TextOverflow
 import java.util.UUID
 import android.media.MediaPlayer
-import android.media.ToneGenerator
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -553,7 +552,7 @@ private class InboxController(
         get() = thread.attachmentStudio
         set(value) { thread.attachmentStudio = value }
 
-    fun chime(){if(sound)runCatching{val tone=ToneGenerator(AudioManager.STREAM_NOTIFICATION,35);tone.startTone(ToneGenerator.TONE_PROP_BEEP,120);android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({tone.release()},180)}}
+    fun chime() { if (sound) scope.launch(Dispatchers.Default) { SeraChatSendSound.play(context.applicationContext) } }
     fun loadEarlier(){
         if(historyLimit>=1000||!connectionAvailable)return
         historyLimit=(historyLimit+100).coerceAtMost(1000)

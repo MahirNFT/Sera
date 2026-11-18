@@ -11,6 +11,10 @@ on:
       - 'android-native/**'
       - '.github/workflows/sera-native-android.yml'
   workflow_dispatch:
+# Avoid wasting Android runners validating superseded pull-request commits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -52,6 +56,13 @@ jobs:
         run: python3 android-native/scripts/check_locales.py
       - name: Verify original SERA signature logo is identical in all native assets
         run: python3 android-native/scripts/check_signature_mark.py
+      - name: Verify native auth and regression unit tests
+        working-directory: android-native
+        env:
+          SERA_URL: https://okegwojigrtxadvgxpwm.supabase.co
+          SERA_PUBLIC_KEY: ${{ secrets.SERA_SUPABASE_ANON_KEY }}
+        run: |
+          gradle :app:testDebugUnitTest --no-daemon -PSERA_SUPABASE_URL="$SERA_URL" -PSERA_SUPABASE_ANON_KEY="$SERA_PUBLIC_KEY"
       - name: Compile native debug APK
         working-directory: android-native
         env:
@@ -77,8 +88,11 @@ jobs:
           BYTES="$(stat -c%s "$APK")"
           printf "### SERA Android optimized release size\\n\\n**%s bytes (%.2f MiB)**\\n" "$BYTES" "$(awk "BEGIN {print $BYTES/1048576}")" >> "$GITHUB_STEP_SUMMARY"
           echo "Optimized release APK size: $BYTES bytes"
-      # Debug artifact upload is optional while repository artifact-storage quota is exhausted.
+      # A full Actions artifact quota must never turn a verified Gradle build
+      # into a false compilation failure. The signed production APK is
+      # published separately to GitHub Releases after the release gates.
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         with:
           name: SERA-Native-Phase1-debug-apk

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sera_security_title">ደህንነት እና መግቢያ</string>
+    <string name="sera_security_settings_summary">የመቆለፊያ፣ የይለፍ ቃል እና የመለያ ጥበቃ</string>
+    <string name="sera_security_back">ቅንብሮች</string>
+    <string name="sera_security_tagline">መለያዎ። ጥበቃዎ። ቁጥጥርዎ።</string>
+    <string name="sera_security_access">የመለያ መዳረሻ</string>
+    <string name="sera_security_change_password">የይለፍ ቃል ይቀይሩ</string>
+    <string name="sera_security_password_help">የይለፍ ቃልዎን በSera ውስጥ በደህና ይቀይሩ።</string>
+    <string name="sera_security_device_title">የመሣሪያ ጥበቃ</string>
+    <string name="sera_security_device_explainer">የመክፈቻ ዘዴ እና የመቆለፊያ ጊዜ ይምረጡ። ለለውጦች የAndroid ማረጋገጫ ያስፈልጋል።</string>
+    <string name="sera_security_sessions">ንቁ ክፍለ ጊዜዎች</string>
+    <string name="sera_security_this_device">ይህ የAndroid መሣሪያ</string>
+    <string name="sera_security_session_help">የአሁኑ የSera ክፍለ ጊዜዎ። የርቀት መሣሪያዎች ዝርዝር ገና አይገኝም።</string>
+    <string name="sera_security_mfa_coming">ባለሁለት ደረጃ ማረጋገጫ እና passkey በደህና ሲደገፉ ይገኛሉ።</string>
+</resources>

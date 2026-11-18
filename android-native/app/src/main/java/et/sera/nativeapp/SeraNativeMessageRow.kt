@@ -133,6 +133,20 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                     val time = runCatching { java.time.Instant.parse(message.createdAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("")
                     val read = message.readAt.isNotBlank() && message.readAt != "null"
                     val delivered = read || (message.deliveredAt.isNotBlank() && message.deliveredAt != "null")
+                    val showMessageOptions = !message.unsent && !readOnly && !selectionMode
+                    // Leading inline action: never add a full-height menu row under short text.
+                    val messageMenu: @Composable () -> Unit = {
+                        Box(Modifier.size(28.dp).testTag("sera_message_menu_anchor_"+message.id)) {
+                            IconButton(
+                                onClick = { onMenu(false); optionsOpen = true },
+                                modifier = Modifier.size(28.dp).semantics { contentDescription = "Message options" }
+                            ) {
+                                Icon(Icons.Outlined.MoreVert, null, Modifier.size(16.dp),
+                                    tint = if (own) palette.outgoingMeta else muted)
+                            }
+                            actions()
+                        }
+                    }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(if(selectionMode)Modifier.background(if(selected)palette.selection else Color.Transparent).semantics{this.selected=selected}.clickable(enabled=!message.unsent,onClick=onSelect)else Modifier), horizontalArrangement = if (own) Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.Bottom) {
                         if(selectionMode)Checkbox(checked=selected,onCheckedChange={onSelect()},enabled=!message.unsent,modifier=Modifier.align(Alignment.CenterVertically))
                         if(!own&&!selectionMode&&reservePeerAvatar){
@@ -155,11 +169,29 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                                 if(message.forwarded&&!message.unsent)Text("Forwarded",style=seraChatMeta(MaterialTheme.typography.labelSmall),color=if(own)palette.outgoingMeta else accent)
                                 if(message.replyId.isNotBlank()&&!message.unsent){val original=originalMessage;Surface(color=if(own)palette.outgoingQuote else palette.quote,shape=RoundedCornerShape(12.dp),modifier=Modifier.padding(bottom=5.dp).testTag("sera_quote_"+message.id).then(if(!readOnly&&!selectionMode)Modifier.clickable{onQuote(message.replyId)}else Modifier)){Row(Modifier.height(IntrinsicSize.Min)){Box(Modifier.width(3.dp).fillMaxHeight().background(if(own)palette.outgoingLink else accent));Column(Modifier.padding(horizontal=10.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(if(original?.senderId==userId)"You" else peerName,style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.SemiBold,color=if(own)palette.outgoingLink else accent,maxLines=1);Text(if(original?.unsent==true)"Message unsent" else original?.body?.take(100)?:"Earlier message",style=MaterialTheme.typography.bodySmall,color=if(own)palette.onOutgoing else inboxInk,maxLines=2,overflow=TextOverflow.Ellipsis)}}}}
                                 val meeting=if(message.unsent)null else parseSeraMeeting(message.body)
+                                val hasInlineText = meeting == null &&
+                                    (message.unsent || (message.body.isNotBlank() &&
+                                        (message.files.isEmpty() || message.body !in listOf("Attachment", "Voice message"))))
+                                if (!hasInlineText && showMessageOptions) messageMenu()
                                 var meetingResponse by remember(message.id){mutableStateOf(false)}
                                 var alternativeMeeting by remember(message.id){mutableStateOf(false)}
                                 if(meeting!=null){SeraMeetingCard(meeting,!own&&!readOnly&&!selectionMode&&onMeetingResponse!=null){meetingResponse=true};if(meetingResponse)AlertDialog(onDismissRequest={meetingResponse=false},title={Text("Respond to meeting")},text={Text(meeting.title)},confirmButton={TextButton(onClick={meetingResponse=false;onMeetingResponse?.invoke(message,"I accept the proposed meeting time.")}){Text("Accept")}},dismissButton={TextButton(onClick={meetingResponse=false;alternativeMeeting=true}){Text("Suggest time")}})}
                                 if(alternativeMeeting&&meeting!=null)SeraMeetingDialog(onDismiss={alternativeMeeting=false},onAdd={proposal->alternativeMeeting=false;onMeetingResponse?.invoke(message,proposal)},initialTitle=meeting.title)
-                                if(meeting==null&&(message.unsent||message.files.isEmpty()||message.body !in listOf("Attachment","Voice message")))SeraRichMessageText(if(message.unsent) "Message unsent" else message.body,color=if(message.unsent)muted else if(own)palette.onOutgoing else inboxInk,linkColor=if(own)palette.outgoingLink else accent)
+                                if (hasInlineText) {
+                                    Row(
+                                        verticalAlignment = Alignment.Top,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (showMessageOptions) messageMenu()
+                                        Box(Modifier.padding(top = if (showMessageOptions) 2.dp else 0.dp)) {
+                                            SeraRichMessageText(
+                                                if (message.unsent) "Message unsent" else message.body,
+                                                color = if (message.unsent) muted else if (own) palette.onOutgoing else inboxInk,
+                                                linkColor = if (own) palette.outgoingLink else accent
+                                            )
+                                        }
+                                    }
+                                }
                                 if(!message.unsent)SeraSharedLinkCards(message.body,if(own)palette.onOutgoing else inboxInk,if(own)palette.outgoingQuote else palette.quote)
                                 if(!message.unsent&&message.reactions.isNotEmpty()) Column(verticalArrangement=Arrangement.spacedBy(3.dp)){message.reactions.groupBy{it.second}.entries.chunked(3).forEach{group->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){group.forEach{(emoji,people)->Surface(color=if(own)palette.outgoingQuote else palette.quote,shape=CircleShape){TextButton(enabled=!readOnly&&!selectionMode,onClick={onReaction(emoji)},contentPadding=PaddingValues(horizontal=5.dp,vertical=2.dp)){Text(emoji+" "+people.size,color=if(own)palette.onOutgoing else inboxInk,fontSize=12.sp)}}}}}}
 
@@ -173,13 +205,16 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                                     }
                                     Text("${file.bytes / 1024} KB · ${if (file.mime == "application/pdf") "PDF" else "Image"}",fontSize=11.sp,color=if(own) palette.outgoingMeta else muted)}
                                 }
-                                Row(verticalAlignment=Alignment.CenterVertically){
-                                    if((own&&!message.unsent&&!read)||(message.editedAt.isNotBlank()&&!message.unsent))Column{SeraCompactReceipt("",own&&!message.unsent,delivered,read,if(own&&!message.unsent)palette.outgoingMeta else muted,edited=message.editedAt.isNotBlank()&&!message.unsent)}
-                                    if(!message.unsent&&!readOnly&&!selectionMode)IconButton(onClick={onMenu(false);optionsOpen=true},modifier=Modifier.size(28.dp).semantics{contentDescription="Message options"}){Icon(Icons.Outlined.MoreVert,null,Modifier.size(15.dp),tint=if(own)palette.outgoingMeta else muted)}
+                                if ((own && !message.unsent && !read) ||
+                                    (message.editedAt.isNotBlank() && !message.unsent)) {
+                                    SeraCompactReceipt(
+                                        "", own && !message.unsent, delivered, read,
+                                        if (own && !message.unsent) palette.outgoingMeta else muted,
+                                        edited = message.editedAt.isNotBlank() && !message.unsent
+                                    )
                                 }
                         }
-
-                        actions() }
+                        }
                         if(!own&&time.isNotBlank())Text(time,color=muted,fontSize=10.sp,maxLines=1,modifier=Modifier.testTag("sera_message_time_"+message.id))
                         }
                     }

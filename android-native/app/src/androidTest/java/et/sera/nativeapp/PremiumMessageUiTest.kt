@@ -92,4 +92,29 @@ class PremiumMessageUiTest {
   assertTrue("Timestamp must be vertically centered",kotlin.math.abs(time.center.y-bubble.center.y)<2f)
  }
 
+
+ @Test fun incomingMessageMenuIsInlineAndBubbleCompact(){ assertInlineMessageMenu(false) }
+ @Test fun outgoingMessageMenuIsInlineAndBubbleCompact(){ assertInlineMessageMenu(true) }
+
+ private fun assertInlineMessageMenu(outgoing:Boolean){
+   val id=if(outgoing)"my-short-message" else "peer-short-message"
+   val msg=NativeMessage(id,if(outgoing)"me" else "peer","Awo","","","",emptyList())
+   compose.setContent{MaterialTheme{
+    val context=LocalContext.current
+    val playback=remember{SeraChatPlayback(context.applicationContext)}
+    SeraNativeMessageRow(message=msg,originalMessage=null,userId="me",peerName="Contact",
+     token="",playback=playback,maxBubbleWidth=320.dp,inboxInk=Color.Black,
+     inboxSoft=Color.LightGray,chatSurface=Color.White,muted=Color.DarkGray,
+     accent=Color(0xFF087E83),outgoing=Color(0xFFCDEAE3),incoming=Color(0xFFEDF4F1),
+     menuOpen=false,onMenu={},onReply={},onReact={},onForward={},onCopy={},
+     onUnsend={},onReaction={},onImage={},onError={})
+   }}
+   val text=compose.onNodeWithText("Awo",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+   val menu=compose.onNodeWithTag("sera_message_menu_anchor_"+id,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+   val bubble=compose.onNodeWithTag("sera_message_"+id,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+   val limit=text.height * 0.90f
+   assertTrue("Menu must lead the message text, not sit underneath",menu.right <= text.left + 3f)
+   assertTrue("Menu and body must occupy the same vertical row",kotlin.math.abs(menu.center.y-text.center.y)<limit)
+   assertTrue("A one-word message must use compact bubble height",bubble.height < menu.height + text.height * 2.6f)
+  }
 }

@@ -1,7 +1,9 @@
 package et.sera.nativeapp
 
 import android.os.Bundle
+import android.os.Build
 import android.os.SystemClock
+import android.view.WindowManager
 import android.content.Intent
 import android.net.Uri
 import android.content.Context
@@ -34,6 +36,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -72,6 +77,10 @@ class MainActivity : AppCompatActivity() {
         // Android 12+ and earlier versions show the same static S mark first.
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Task switcher must not expose private chats, feed drafts or profile
+        // details. Android 13+ supports a targeted Recents screenshot policy.
+        // Foreground screenshots remain available to the user.
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         callback.value = intent?.data?.takeIf { isSeraOAuthCallback(it) }
         pushKind.value = SeraActivityPush.launchDestination(intent)?:seraLaunchDestination(intent)
         SeraPush.channel(this)
@@ -88,6 +97,9 @@ class MainActivity : AppCompatActivity() {
         setContent {
             var introVisible by remember { mutableStateOf(playIntro) }
             var destinationReady by remember { mutableStateOf(false) }
+            // Do not expose private message previews over the authentication gate.
+            // Start private until the native app reports that its lock is dismissed.
+            var foregroundPrivate by remember { mutableStateOf(true) }
             Box(Modifier.fillMaxSize()) {
                 SeraApp(
                     context = this@MainActivity,
@@ -95,9 +107,10 @@ class MainActivity : AppCompatActivity() {
                     oauthCallback = callback.value,
                     onCallbackConsumed = { callback.value = null; setIntent(Intent(this@MainActivity, MainActivity::class.java).setAction(Intent.ACTION_MAIN)) },
                     onInitialDestinationReady = { destinationReady = true },
+                    onPrivacyGateChanged = { foregroundPrivate = it },
                     pushKind = pushKind.value, onPushConsumed = { pushKind.value = null }
                 )
-                if(!introVisible) SeraForegroundMessageBanner(Modifier.align(Alignment.TopCenter), onOpen={ pushKind.value=it })
+                if(!introVisible && !foregroundPrivate) SeraForegroundMessageBanner(Modifier.align(Alignment.TopCenter), onOpen={ pushKind.value=it })
                 if (introVisible) SeraSignatureIntro(
                     destinationReady = destinationReady,
                     onWhiteFrame = {
@@ -111,9 +124,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-    override fun onResume(){super.onResume();SeraMessageAlerts.setForeground(true)}
+    override fun onResume(){
+        super.onResume()
+        // Pre-Android 13 fallback. Only secure task snapshots while backgrounded,
+        // rather than blocking screenshots during ordinary foreground usage.
+        if (Build.VERSION.SDK_INT < 33)
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        SeraMessageAlerts.setForeground(true)
+    }
     override fun onDestroy(){android.util.Log.d("SeraFeed","Activity destroyed changingConfig=$isChangingConfigurations finishing=$isFinishing");super.onDestroy()}
-    override fun onPause(){SeraMessageAlerts.setForeground(false);super.onPause()}
+    override fun onPause(){
+        SeraMessageAlerts.setForeground(false)
+        if (Build.VERSION.SDK_INT < 33)
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onPause()
+    }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -129,14 +154,37 @@ internal fun SeraApp(
     oauthCallback: Uri? = null,
     onCallbackConsumed: () -> Unit = {},
     onInitialDestinationReady: () -> Unit = {},
+    onPrivacyGateChanged: (Boolean) -> Unit = {},
     pushKind:String?=null, onPushConsumed:()->Unit={}
 ) {
     val session = remember { SessionStore(context) }
+    val unlockStore = remember { SeraDeviceUnlockStore(context) }
+    var quickUnlockMode by remember { mutableStateOf(unlockStore.mode()) }
+    var quickUnlockDelayMs by remember { mutableLongStateOf(unlockStore.lockDelayMs()) }
+    var lastBackgroundElapsedMs by remember { mutableLongStateOf(0L) }
+    // Keep the authenticated workspace composed during a local unlock.
+    var appLocked by remember { mutableStateOf(quickUnlockMode != SeraUnlockPolicy.OFF) }
     val haptics = LocalHapticFeedback.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var accessToken by remember { mutableStateOf<String?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (accessToken != null && quickUnlockMode != SeraUnlockPolicy.OFF) {
+            lastBackgroundElapsedMs = SystemClock.elapsedRealtime()
+            if (quickUnlockDelayMs == SeraUnlockPolicy.IMMEDIATE) appLocked = true
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (accessToken != null && quickUnlockMode != SeraUnlockPolicy.OFF &&
+            SeraUnlockPolicy.shouldLockAfterBackground(
+                lastBackgroundElapsedMs, SystemClock.elapsedRealtime(), quickUnlockDelayMs
+            )) appLocked = true
+    }
     var restoring by remember { mutableStateOf(true) }
+    SideEffect {
+        onPrivacyGateChanged(restoring ||
+            (accessToken != null && appLocked && quickUnlockMode != SeraUnlockPolicy.OFF))
+    }
     var restoreError by remember { mutableStateOf("") }
     var restoreAttempt by remember { mutableIntStateOf(0) }
     val permissionPrefs=remember(context){context.getSharedPreferences("sera_first_launch_permissions",Context.MODE_PRIVATE)}
@@ -366,6 +414,7 @@ internal fun SeraApp(
         if (result.first != null) {
             val (token, refreshToken) = result.first!!
             session.saveRefreshToken(refreshToken)
+            appLocked = false
             accessToken = token
         }
         // Failures are surfaced on the sign-in screen below.
@@ -490,7 +539,19 @@ internal fun SeraApp(
     SeraPresenceHeartbeat(accessToken.orEmpty(),authenticatedUserId,networkLink.available)
     var dataError by remember { mutableStateOf("") }
     var dataLoading by remember { mutableStateOf(false) }
-    fun signOutSera(){SeraNetworkMemory.clear();SeraAvatarMemory.clear();SeraAccountSnapshot.clear();feedOwner.signOut();runCatching{SeraMessageHistoryCache(context.applicationContext).clear(authenticatedUserId);SeraLocalCache.get(context).clear(authenticatedUserId)};accessToken?.let{token->val uid=authenticatedUserId;scope.launch{SeraPush.unregister(context,token,uid)}};SeraPush.clearLocal(context);session.clear();accessToken=null;authenticatedUserId="";showComposer=false;password="";message="";tab="Home";tabHistory.clear();identity="";profileAvatarUrl=null;profileHeadline="";profileVerified=false;dataError="";dataLoading=false;editProfileRequested=false}
+    // Never reuse another member's local app-lock preference.
+    LaunchedEffect(authenticatedUserId) {
+        if (authenticatedUserId.isNotBlank() &&
+            quickUnlockMode != SeraUnlockPolicy.OFF &&
+            !SeraUnlockPolicy.belongsToUser(unlockStore.owner(), authenticatedUserId)) {
+            unlockStore.clear()
+            quickUnlockMode = SeraUnlockPolicy.OFF
+            quickUnlockDelayMs = SeraUnlockPolicy.IMMEDIATE
+            lastBackgroundElapsedMs = 0L
+            appLocked = false
+        }
+    }
+    fun signOutSera(){unlockStore.clear();quickUnlockMode=SeraUnlockPolicy.OFF;quickUnlockDelayMs=SeraUnlockPolicy.IMMEDIATE;lastBackgroundElapsedMs=0L;appLocked=false;SeraNetworkMemory.clear();SeraAvatarMemory.clear();SeraAccountSnapshot.clear();feedOwner.signOut();runCatching{SeraMessageHistoryCache(context.applicationContext).clear(authenticatedUserId);SeraLocalCache.get(context).clear(authenticatedUserId)};accessToken?.let{token->val uid=authenticatedUserId;scope.launch{SeraPush.unregister(context,token,uid)}};SeraPush.clearLocal(context);session.clear();accessToken=null;authenticatedUserId="";showComposer=false;password="";message="";tab="Home";tabHistory.clear();identity="";profileAvatarUrl=null;profileHeadline="";profileVerified=false;dataError="";dataLoading=false;editProfileRequested=false}
     LaunchedEffect(accessToken,authenticatedUserId){
         val token=accessToken?:return@LaunchedEffect
         if(authenticatedUserId.isNotBlank())return@LaunchedEffect
@@ -569,6 +630,7 @@ internal fun SeraApp(
                             val result = withContext(Dispatchers.IO) { signIn(email.trim(), password) }
                             if (result.first != null) result.third?.let { session.saveRefreshToken(it) }
                             authenticatedUserId = ""
+                            if (result.first != null) appLocked = false
                             accessToken = result.first
                             message = result.second
                             busy = false
@@ -577,6 +639,7 @@ internal fun SeraApp(
                     onLanguage = { showLanguagePicker = true },
                     onAuthenticated = { token, refreshToken ->
                         session.saveRefreshToken(refreshToken)
+                        appLocked = false
                         authenticatedUserId = ""
                         accessToken = token
                     }
@@ -715,8 +778,46 @@ internal fun SeraApp(
                                         )
                                         "Workspace" -> SeraNativeWorkspace(pageModifier,::navigateTo)
                                         "Settings" -> Column(pageModifier.fillMaxSize()){
+                                            OutlinedCard(
+                                                onClick = { navigateTo("Security") },
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                                shape = RoundedCornerShape(18.dp)
+                                            ) {
+                                                Row(
+                                                    Modifier.fillMaxWidth().padding(16.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(stringResource(R.string.sera_security_title), fontWeight = FontWeight.SemiBold)
+                                                        Text(stringResource(R.string.sera_security_settings_summary),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                                                }
+                                            }
                                             SeraCacheSettings(authenticatedUserId,onClear={feedSession?.invalidatePreview();refresh++})
                                             SeraContentSettings(accessToken ?: "",Modifier.weight(1f)){navigateTo("Profile")}
+                                        }
+                                        "Security" -> (context as? AppCompatActivity)?.let { activity ->
+                                            SeraNativeSecurityCenter(
+                                                token = accessToken ?: "", activity = activity,
+                                                userId = authenticatedUserId, store = unlockStore,
+                                                currentMode = quickUnlockMode, currentDelayMs = quickUnlockDelayMs,
+                                                onDelayChanged = { quickUnlockDelayMs = it },
+                                                onChanged = { newMode ->
+                                                    quickUnlockMode = newMode
+                                                    if (newMode == SeraUnlockPolicy.OFF) {
+                                                        quickUnlockDelayMs = SeraUnlockPolicy.IMMEDIATE
+                                                        lastBackgroundElapsedMs = 0L
+                                                    }
+                                                    appLocked = false
+                                                },
+                                                onLockNow = { appLocked = true },
+                                                modifier = pageModifier, onBack = { navigateTo("Settings") }
+                                            )
                                         }
                                         "Search" -> SeraUniversalSearch(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Explore" -> SeraExplore(accessToken ?: "", authenticatedUserId, pageModifier)
@@ -780,6 +881,17 @@ internal fun SeraApp(
                 val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 SeraUpdateProgressPanel(highlights=activeRelease?.highlights.orEmpty(),version=activeRelease?.versionName.orEmpty(),progress=updateProgress,bytes=updateBytes,total=updateTotalBytes,downloaded=updateDownloaded,verifying=checkingApkIntegrity,preparing=preparingInstaller,permission=installerPermissionRequired,requested=installerRequested,onInstall={launchVerifiedInstaller()},onPermission={openUpdatePermission()},modifier=Modifier.align(Alignment.BottomCenter).padding(horizontal=12.dp).padding(bottom=bottom + if(accessToken!=null) 76.dp else 12.dp))
             }
+            if (accessToken != null && appLocked && quickUnlockMode != SeraUnlockPolicy.OFF) {
+                BackHandler { /* Verified device unlock or full sign-in dismisses the app lock. */ }
+                (context as? AppCompatActivity)?.let { activity ->
+                    SeraDeviceUnlockScreen(
+                        activity = activity,
+                        method = quickUnlockMode,
+                        onUnlocked = { appLocked = false },
+                        onAccountSignIn = ::signOutSera
+                    )
+                }
+            }
             }
         }
         }
@@ -836,11 +948,12 @@ private fun BoxScope.SeraChromeOverlays(
     ) {
         SeraFloatingDock(
             selected = selected,
-            sections = listOf("Home", "Network", "Explore", "Jobs", "Inbox"),
+            sections = listOf("Home", "Explore", "Jobs", "Notifications", "Inbox"),
             onNavigate = onNavigate,
             canCompose = canCompose,
             profileAvatarUrl = profileAvatarUrl,
-            inboxCount = inboxCount
+            inboxCount = inboxCount,
+            notificationCount = notificationCount
         )
     }
 }

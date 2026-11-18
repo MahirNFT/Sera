@@ -8,6 +8,7 @@ import { accountAssets } from "@/lib/account/assets";
 import { requiredProfile } from "@/lib/auth/profile";
 import { pageMetadata } from "@/lib/seo";
 import { signOut } from "@/lib/auth/actions";
+import { SeraPasskeyAction } from "@/components/auth/sera-passkeys";
 import { serverClient } from "@/lib/supabase/server";
 import { saveProfileVisibility } from "@/lib/account/visibility";
 import { updatePublicPortfolio } from "@/lib/account/public-portfolio";
@@ -76,7 +77,16 @@ export default async function Page({searchParams}:{searchParams:Promise<{edit?:s
         <Link className="inline-link" href="/settings/safety">View your safety reports</Link>
       </section>
       <div className="account-security panel">
-        <h2>Account security</h2>
+        <h2>Security &amp; sign-in</h2>
+        <p>Manage your verified devices, sign-in methods and account recovery.</p>
+        <Link className="button secondary" href="/settings/security">Open Sera Security Center</Link>
+        {process.env.SERA_PASSKEYS_EXPERIMENTAL === "enabled" && (
+          <section aria-label="Passkey security">
+            <h3>Passkeys</h3>
+            <p>Add a device-backed passkey for secure, passwordless sign-in. Your account must be verified.</p>
+            <SeraPasskeyAction kind="register" lang={profile?.locale || "en"} />
+          </section>
+        )}
         <p>
           Use a unique password. A password-reset email confirms access to your
           registered address before you choose a replacement.

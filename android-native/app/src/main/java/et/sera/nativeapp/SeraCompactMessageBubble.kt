@@ -26,7 +26,7 @@ internal fun SeraCompactMessageBubble(own:Boolean,color:Color,modifier:Modifier=
         color=color,modifier=modifier,
         border=BorderStroke(0.5.dp,if(own)seraChatColors().outgoingBorder else seraChatColors().border)
     ){
-        Column(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp),content=content)
+        Column(Modifier.padding(horizontal=12.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(3.dp),content=content)
     }
 }
 
