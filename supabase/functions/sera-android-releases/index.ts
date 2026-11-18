@@ -10,7 +10,7 @@ import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
 const ORIGIN = "https://token.actions.githubusercontent.com";
 const AUDIENCE = "sera-android-release-upload";
 const PROJECT = "okegwojigrtxadvgxpwm";
-const REPO = "Mahiruni/Sera";
+const REPO = "MahirfxCapital/Sera";
 const REPO_ID = "1449254410";
 const WORKFLOW = REPO + "/.github/workflows/sera-native-release.yml@";
 const BRANCH_MAIN = "refs/heads/main";
