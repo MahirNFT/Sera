@@ -123,7 +123,7 @@ internal fun SeraFloatingDock(
                             Modifier.weight(1f).fillMaxHeight()
                                 .testTag("sera_dock_" + section)
                                 .semantics {
-                                    selected = active
+                                    this.selected = active
                                     contentDescription = label
                                 }
                                 .clickable(
