@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sera_unlock_title">Your Sera, securely yours.</string>
-    <string name="sera_unlock_description">Verify it is you to continue. Your conversations stay exactly where you left them.</string>
+    <string name="sera_unlock_title">Sera is locked</string>
+    <string name="sera_unlock_description">Your conversations are private. Unlock to continue where you left off.</string>
+    <string name="sera_unlock_primary">Unlock Sera</string>
+    <string name="sera_unlock_help">Having trouble?</string>
+    <string name="sera_unlock_recovery_title">Can\'t unlock Sera?</string>
+    <string name="sera_unlock_recovery_description">If device verification is unavailable, you can sign in again. This will sign out the current session on this device.</string>
+    <string name="sera_unlock_device_short">Use device PIN or pattern</string>
     <string name="sera_unlock_biometric">Unlock with fingerprint or face</string>
     <string name="sera_unlock_device">Use device PIN, pattern or password</string>
     <string name="sera_unlock_signin">Sign in to your account instead</string>

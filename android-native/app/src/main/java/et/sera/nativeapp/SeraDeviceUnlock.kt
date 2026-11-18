@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -123,16 +124,18 @@ private fun SeraUnlockChallenge(
     activity: AppCompatActivity,
     onSuccess: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String
+    label: String,
+    offerLegacyFallback: Boolean = false
 ) {
     val latestSuccess by rememberUpdatedState(onSuccess)
-    val context = activity
     var error by remember { mutableStateOf("") }
     val unavailable = stringResource(R.string.sera_unlock_unavailable)
     val tryAgain = stringResource(R.string.sera_unlock_try_again)
     val promptTitle = stringResource(R.string.sera_unlock_prompt_title)
     val promptSubtitle = stringResource(R.string.sera_unlock_prompt_subtitle)
     val cancel = stringResource(R.string.sera_unlock_cancel)
+    val deviceReady = deviceCredentialsReady(activity)
+    val biometricReady = strongBiometricsReady(activity)
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -151,7 +154,7 @@ private fun SeraUnlockChallenge(
                     latestSuccess()
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    // Cancellation is not a session failure and must never sign the user out.
+                    // Never treat a canceled OS challenge as account sign-out.
                     error = errString.toString()
                 }
                 override fun onAuthenticationFailed() {
@@ -159,48 +162,132 @@ private fun SeraUnlockChallenge(
                 }
             })
     }
-
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Button(
-            onClick = {
-                error = ""
-                when (method) {
-                    SeraUnlockPolicy.BIOMETRIC -> {
-                        if (!strongBiometricsReady(context)) {
-                            error = unavailable
-                        } else {
-                            val info = BiometricPrompt.PromptInfo.Builder()
-                                .setTitle(promptTitle).setSubtitle(promptSubtitle)
-                                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                                .setNegativeButtonText(cancel).build()
-                            prompt.authenticate(info)
-                        }
+    fun launchDeviceCredential() {
+        if (!deviceReady) {
+            error = unavailable
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(promptTitle).setSubtitle(promptSubtitle)
+                .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build()
+            prompt.authenticate(info)
+        } else {
+            @Suppress("DEPRECATION")
+            val intent = (activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager)
+                .createConfirmDeviceCredentialIntent(promptTitle, promptSubtitle)
+            if (intent != null) launcher.launch(intent) else error = unavailable
+        }
+    }
+    fun launchPrimary() {
+        error = ""
+        when (method) {
+            SeraUnlockPolicy.BIOMETRIC -> {
+                when {
+                    Build.VERSION.SDK_INT >= 30 && deviceReady -> {
+                        // Let Android own the biometric -> PIN/pattern fallback
+                        // within ONE system prompt, not three Sera buttons.
+                        val allowed = if (biometricReady) {
+                            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                        } else BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                        val info = BiometricPrompt.PromptInfo.Builder()
+                            .setTitle(promptTitle).setSubtitle(promptSubtitle)
+                            .setAllowedAuthenticators(allowed)
+                            .build()
+                        prompt.authenticate(info)
                     }
-                    SeraUnlockPolicy.DEVICE -> {
-                        if (!deviceCredentialsReady(context)) {
-                            error = unavailable
-                        } else if (Build.VERSION.SDK_INT >= 30) {
-                            val info = BiometricPrompt.PromptInfo.Builder()
-                                .setTitle(promptTitle).setSubtitle(promptSubtitle)
-                                .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                                .build()
-                            prompt.authenticate(info)
-                        } else {
-                            @Suppress("DEPRECATION")
-                            val intent = (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager)
-                                .createConfirmDeviceCredentialIntent(promptTitle, promptSubtitle)
-                            if (intent != null) launcher.launch(intent) else error = unavailable
-                        }
+                    biometricReady -> {
+                        val info = BiometricPrompt.PromptInfo.Builder()
+                            .setTitle(promptTitle).setSubtitle(promptSubtitle)
+                            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                            .setNegativeButtonText(cancel).build()
+                        prompt.authenticate(info)
                     }
+                    deviceReady -> launchDeviceCredential()
                     else -> error = unavailable
                 }
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            }
+            SeraUnlockPolicy.DEVICE -> launchDeviceCredential()
+            else -> error = unavailable
+        }
+    }
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Button(
+            onClick = ::launchPrimary,
+            modifier = Modifier.fillMaxWidth().height(54.dp).testTag("sera_unlock_primary"),
             shape = RoundedCornerShape(16.dp)
         ) { Text(label, fontWeight = FontWeight.SemiBold) }
+        // Android 8–10 cannot use the combined BiometricPrompt authenticator
+        // mask; expose only a *text* fallback on those older devices.
+        if (offerLegacyFallback && method == SeraUnlockPolicy.BIOMETRIC &&
+            Build.VERSION.SDK_INT < 30 && deviceReady && biometricReady) {
+            TextButton(onClick = ::launchDeviceCredential,
+                modifier = Modifier.testTag("sera_unlock_legacy_fallback")) {
+                Text(stringResource(R.string.sera_unlock_device_short))
+            }
+        }
         if (error.isNotBlank()) {
             Text(error, color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall)
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * One-action privacy gate: brand + brief context + a single primary action.
+ * Recovery is contextual, not a competing full-size unlock button.
+ */
+@Composable
+internal fun SeraUnlockEntryLayout(
+    onHelp: () -> Unit,
+    unlockAction: @Composable () -> Unit
+) {
+    Surface(
+        Modifier.fillMaxSize().clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null
+        ) { },
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            Modifier.fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 26.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.weight(1f))
+            SeraOfficialMark(56.dp, description = "Sera")
+            Spacer(Modifier.height(22.dp))
+            Text(
+                stringResource(R.string.sera_unlock_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.sera_unlock_description),
+                modifier = Modifier.widthIn(max = 310.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(28.dp))
+            Box(Modifier.fillMaxWidth().widthIn(max = 330.dp)) {
+                unlockAction()
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onHelp,
+                modifier = Modifier.testTag("sera_unlock_help")) {
+                Text(stringResource(R.string.sera_unlock_help),
+                    style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
@@ -212,47 +299,33 @@ internal fun SeraDeviceUnlockScreen(
     onUnlocked: () -> Unit,
     onAccountSignIn: () -> Unit
 ) {
-    // An opaque clickable surface prevents touch-through to the live workspace.
-    Surface(
-        Modifier.fillMaxSize().clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null
-        ) { },
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                SeraOfficialMark(68.dp)
-                Text(stringResource(R.string.sera_unlock_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center)
-                Text(stringResource(R.string.sera_unlock_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                SeraUnlockChallenge(
-                    method = method, activity = activity, onSuccess = onUnlocked,
-                    label = if (method == SeraUnlockPolicy.BIOMETRIC)
-                        stringResource(R.string.sera_unlock_biometric)
-                    else stringResource(R.string.sera_unlock_device)
-                )
-                if (method == SeraUnlockPolicy.BIOMETRIC && deviceCredentialsReady(activity)) {
-                    SeraUnlockChallenge(
-                        method = SeraUnlockPolicy.DEVICE, activity = activity,
-                        onSuccess = onUnlocked,
-                        label = stringResource(R.string.sera_unlock_device)
-                    )
-                }
-                TextButton(onClick = onAccountSignIn) {
-                    Text(stringResource(R.string.sera_unlock_signin))
+    var recoveryOpen by remember { mutableStateOf(false) }
+    SeraUnlockEntryLayout(onHelp = { recoveryOpen = true }) {
+        SeraUnlockChallenge(
+            method = method,
+            activity = activity,
+            onSuccess = onUnlocked,
+            label = stringResource(R.string.sera_unlock_primary),
+            offerLegacyFallback = true
+        )
+    }
+    if (recoveryOpen) {
+        AlertDialog(
+            onDismissRequest = { recoveryOpen = false },
+            title = { Text(stringResource(R.string.sera_unlock_recovery_title)) },
+            text = { Text(stringResource(R.string.sera_unlock_recovery_description)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    recoveryOpen = false
+                    onAccountSignIn()
+                }) { Text(stringResource(R.string.sera_unlock_signin)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { recoveryOpen = false }) {
+                    Text(stringResource(R.string.sera_unlock_cancel))
                 }
             }
-        }
+        )
     }
 }
 

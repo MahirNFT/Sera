@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sera_unlock_title">Sera በደህና ለእርስዎ ብቻ።</string>
-    <string name="sera_unlock_description">ለመቀጠል ማንነትዎን ያረጋግጡ። ውይይቶችዎ ባሉበት ይቆያሉ።</string>
+    <string name="sera_unlock_title">Sera ተቆልፏል</string>
+    <string name="sera_unlock_description">ውይይቶችዎ የግል ናቸው። ከቆሙበት ለመቀጠል ይክፈቱ።</string>
+    <string name="sera_unlock_primary">Seraን ይክፈቱ</string>
+    <string name="sera_unlock_help">መክፈት አልቻሉም?</string>
+    <string name="sera_unlock_recovery_title">Seraን መክፈት አልቻሉም?</string>
+    <string name="sera_unlock_recovery_description">በስልክዎ ማረጋገጥ ካልተቻለ በመለያዎ እንደገና መግባት ይችላሉ። ይህ ከአሁኑ ክፍለ ጊዜ ያስወጣዎታል።</string>
+    <string name="sera_unlock_device_short">በስልክ PIN ወይም ንድፍ ይክፈቱ</string>
     <string name="sera_unlock_biometric">በጣት አሻራ ወይም በፊት ይክፈቱ</string>
     <string name="sera_unlock_device">በስልኩ PIN፣ ስርዓተ ንድፍ ወይም የይለፍ ቃል ይክፈቱ</string>
     <string name="sera_unlock_signin">በመለያዎ ይግቡ</string>
