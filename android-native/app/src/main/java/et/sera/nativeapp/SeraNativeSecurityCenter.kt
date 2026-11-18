@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.appcompat.app.AppCompatActivity
 
 /**
  * Native entry point for security controls.
@@ -27,6 +29,14 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun SeraNativeSecurityCenter(
     token: String,
+    activity: AppCompatActivity,
+    userId: String,
+    store: SeraDeviceUnlockStore,
+    currentMode: String,
+    currentDelayMs: Long,
+    onChanged: (String) -> Unit,
+    onDelayChanged: (Long) -> Unit,
+    onLockNow: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: () -> Unit
 ) {
@@ -40,7 +50,7 @@ internal fun SeraNativeSecurityCenter(
         TextButton(onClick = onBack) {
             Icon(Icons.Outlined.ArrowBack, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Settings")
+            Text(stringResource(R.string.sera_security_back))
         }
 
         Surface(
@@ -58,12 +68,12 @@ internal fun SeraNativeSecurityCenter(
                     modifier = Modifier.size(32.dp)
                 )
                 Text(
-                    "Security & sign-in",
+                    stringResource(R.string.sera_security_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Your account. Your protection. Your control.",
+                    stringResource(R.string.sera_security_tagline),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -71,7 +81,7 @@ internal fun SeraNativeSecurityCenter(
         }
 
         Text(
-            "ACCOUNT ACCESS",
+            stringResource(R.string.sera_security_access),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary
         )
@@ -87,9 +97,9 @@ internal fun SeraNativeSecurityCenter(
             ) {
                 Icon(Icons.Outlined.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
-                    Text("Change password", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.sera_security_change_password), fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Update your password securely without leaving Sera.",
+                        stringResource(R.string.sera_security_password_help),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -99,52 +109,29 @@ internal fun SeraNativeSecurityCenter(
         }
 
         Text(
-            "DEVICE PROTECTION",
+            stringResource(R.string.sera_security_device_title),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary
         )
-        OutlinedCard(
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Fingerprint & face unlock", fontWeight = FontWeight.SemiBold)
-                }
-                Text(
-                    "Sera's local app lock is not active in this release. " +
-                        "Keep your device protected with Android's screen lock. " +
-                        "The future app lock will use Android BiometricPrompt, " +
-                        "not camera images or stored fingerprint data.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                HorizontalDivider()
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("PIN & pattern", fontWeight = FontWeight.SemiBold)
-                }
-                Text(
-                    "App-specific PIN and pattern setup is not available yet. " +
-                        "Your Android device lock remains independent from your Sera account credentials.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        Text(
+            stringResource(R.string.sera_security_device_explainer),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        // Real OS-backed lock settings remain collapsed until requested.
+        SeraDeviceSecuritySettings(
+            activity = activity,
+            userId = userId,
+            store = store,
+            currentMode = currentMode,
+            currentDelayMs = currentDelayMs,
+            onChanged = onChanged,
+            onDelayChanged = onDelayChanged,
+            onLockNow = onLockNow
+        )
 
         Text(
-            "ACTIVE SESSIONS",
+            stringResource(R.string.sera_security_sessions),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary
         )
@@ -159,10 +146,9 @@ internal fun SeraNativeSecurityCenter(
             ) {
                 Icon(Icons.Outlined.Devices, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Column {
-                    Text("This Android device", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.sera_security_this_device), fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Current signed-in application session. Device listing and " +
-                            "remote session management are not yet available in the native app.",
+                        stringResource(R.string.sera_security_session_help),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -171,8 +157,7 @@ internal fun SeraNativeSecurityCenter(
         }
 
         Text(
-            "Two-step verification and passkey management will appear here only " +
-                "when all Sera clients and backend authorization enforce them consistently.",
+            stringResource(R.string.sera_security_mfa_coming),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
