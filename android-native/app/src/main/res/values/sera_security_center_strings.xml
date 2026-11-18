@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sera_security_title">Security &amp; sign-in</string>
+    <string name="sera_security_settings_summary">Manage app lock, password and account protection</string>
+    <string name="sera_security_back">Settings</string>
+    <string name="sera_security_tagline">Your account. Your protection. Your control.</string>
+    <string name="sera_security_access">ACCOUNT ACCESS</string>
+    <string name="sera_security_change_password">Change password</string>
+    <string name="sera_security_password_help">Update your password securely inside Sera.</string>
+    <string name="sera_security_device_title">DEVICE PROTECTION</string>
+    <string name="sera_security_device_explainer">Choose your device-backed lock method and timing. Changes require Android verification.</string>
+    <string name="sera_security_sessions">ACTIVE SESSIONS</string>
+    <string name="sera_security_this_device">This Android device</string>
+    <string name="sera_security_session_help">Your current Sera session. Remote device inventory is not yet available in this Android release.</string>
+    <string name="sera_security_mfa_coming">Two-step verification and passkeys appear only when supported securely across Sera.</string>
+</resources>

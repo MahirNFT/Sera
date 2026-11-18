@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sera_security_title">Nageenya fi seensa</string>
+    <string name="sera_security_settings_summary">Qulfii, jecha icciitii fi eegumsa herregaa</string>
+    <string name="sera_security_back">Qindaa\'ina</string>
+    <string name="sera_security_tagline">Herrega kee. Eegumsa kee. To\'annoo kee.</string>
+    <string name="sera_security_access">SEENSA HERREGAA</string>
+    <string name="sera_security_change_password">Jecha icciitii jijjiiri</string>
+    <string name="sera_security_password_help">Jecha icciitii kee Sera keessatti nageenyaan jijjiiri.</string>
+    <string name="sera_security_device_title">EEGUMSA MEESHAA</string>
+    <string name="sera_security_device_explainer">Mala ittiin baniitu fi yeroo qulfii filadhu. Jijjiiramni mirkaneessa Android barbaada.</string>
+    <string name="sera_security_sessions">SEENSOTA HOJIRRA JIRAN</string>
+    <string name="sera_security_this_device">Meeshaa Android kana</string>
+    <string name="sera_security_session_help">Seensa Sera amma fayyadamtu. Tarreen meeshaalee fagoo amma hin jiru.</string>
+    <string name="sera_security_mfa_coming">Mirkaneessi sadarkaa lamaa fi passkey yeroo nageenyaan deeggaramanitti ni dabalamu.</string>
+</resources>
