@@ -31,4 +31,10 @@
     <string name="sera_unlock_delay_30">Sekondii 30</string>
     <string name="sera_unlock_delay_60">Daqiiqaa 1</string>
     <string name="sera_unlock_delay_300">Daqiiqaa 5</string>
+    <string name="sera_unlock_tagline">Haasawa keessan. Hawaasa keessan.</string>
+    <string name="sera_unlock_hero_title">Sera bani</string>
+    <string name="sera_unlock_hero_biometric">Itti fufuuf quba ykn fuula keetiin mirkaneessi</string>
+    <string name="sera_unlock_hero_device">PIN, fakkii qulfii ykn jecha icciitii bilbilaatiin mirkaneessi</string>
+    <string name="sera_unlock_signin_short">Bakka isaa seeni</string>
+    <string name="sera_unlock_privacy_footer">Nageenya · Dhuunfaa · Kan kee</string>
 </resources>
