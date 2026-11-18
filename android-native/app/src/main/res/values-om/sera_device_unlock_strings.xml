@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sera_unlock_title">Sera cufameera</string>
+    <string name="sera_unlock_description">Haasawni kee dhuunfaa dha. Bakka dhaabde irraa itti fufuuf bani.</string>
+    <string name="sera_unlock_primary">Sera bani</string>
+    <string name="sera_unlock_help">Banuun si rakkisee?</string>
+    <string name="sera_unlock_recovery_title">Sera banuu hin dandeenye?</string>
+    <string name="sera_unlock_recovery_description">Mirkaneessi bilbilaatiin yoo hin danda\'amne, irra deebi\'ii seenuu dandeessa. Kun bilbila kana irratti seensa amma jiru ni cufa.</string>
+    <string name="sera_unlock_device_short">PIN ykn fakkii qulfii bilbilaatiin bani</string>
+    <string name="sera_unlock_biometric">Mallattoo qubaa ykn fuulaan bani</string>
+    <string name="sera_unlock_device">PIN, fakkii qulfii ykn jecha icciitiin bani</string>
+    <string name="sera_unlock_signin">Qooda kanaan seeni</string>
+    <string name="sera_unlock_prompt_title">Sera bani</string>
+    <string name="sera_unlock_prompt_subtitle">Nageenya bilbila keetiin mirkaneessi</string>
+    <string name="sera_unlock_cancel">Dhiisi</string>
+    <string name="sera_unlock_unavailable">Malli nageenyaa kun hin jiru. Qulfii bilbilaa qindeessi ykn irra deebi’ii seeni.</string>
+    <string name="sera_unlock_try_again">Mirkaneessi hin xumuramne. Irra deebi’ii yaali.</string>
+    <string name="sera_unlock_settings">Seensa fi nageenya bilbilaa</string>
+    <string name="sera_unlock_settings_help">Appiin erga duubatti deebi’ee booda qulfii eeyyamuu dandeessa. Android mallattoo qubaa, fuula, PIN ykn fakkii qulfii mirkaneessa. Sera icciitii kana hin kuusu.</string>
+    <string name="sera_unlock_off">Qulfiin appii dhaamsameera</string>
+    <string name="sera_unlock_choose_biometric">Mallattoo qubaa / fuulaan banuu dandeessisi</string>
+    <string name="sera_unlock_choose_device">PIN / fakkii qulfii bilbilaatiin banuu dandeessisi</string>
+    <string name="sera_unlock_disable">Qulfii appii dhaamsi</string>
+    <string name="sera_unlock_now">Amma Sera cufi</string>
+    <string name="sera_unlock_setup_device">Dura Android Settings keessatti mallattoo qubaa ykn PIN/fakkii qulfii qindeessi.</string>
+    <string name="sera_unlock_verify_title">Bilbila kee mirkaneessi</string>
+    <string name="sera_unlock_verify_description">Qulfii Sera jijjiiruun dura Android eenyummaa kee mirkaneessuu qaba.</string>
+    <string name="sera_unlock_verify_button">Mirkaneessiitii itti fufi</string>
+    <string name="sera_unlock_delay_title">Appii irraa erga baatee booda Sera cufi</string>
+    <string name="sera_unlock_delay_now">Battalumatti</string>
+    <string name="sera_unlock_delay_30">Sekondii 30</string>
+    <string name="sera_unlock_delay_60">Daqiiqaa 1</string>
+    <string name="sera_unlock_delay_300">Daqiiqaa 5</string>
+    <string name="sera_unlock_tagline">Haasawa keessan. Hawaasa keessan.</string>
+    <string name="sera_unlock_hero_title">Sera bani</string>
+    <string name="sera_unlock_hero_biometric">Itti fufuuf quba ykn fuula keetiin mirkaneessi</string>
+    <string name="sera_unlock_hero_device">PIN, fakkii qulfii ykn jecha icciitii bilbilaatiin mirkaneessi</string>
+    <string name="sera_unlock_signin_short">Bakka isaa seeni</string>
+    <string name="sera_unlock_privacy_footer">Nageenya · Dhuunfaa · Kan kee</string>
+    <string name="sera_unlock_or">yookaan</string>
+</resources>

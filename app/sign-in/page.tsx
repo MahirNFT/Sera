@@ -15,6 +15,7 @@ export default async function Page({
   return (
     <><ClearSignedOutFeed/><PremiumAuth
       mode="signin"
+      passkeysEnabled={process.env.SERA_PASSKEYS_EXPERIMENTAL === "enabled"}
       destination={status.next}
       notice={
         status.password === "updated"

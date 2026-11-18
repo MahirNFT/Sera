@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sera_unlock_title">Sera is locked</string>
+    <string name="sera_unlock_description">Your conversations are private. Unlock to continue where you left off.</string>
+    <string name="sera_unlock_primary">Unlock Sera</string>
+    <string name="sera_unlock_help">Having trouble?</string>
+    <string name="sera_unlock_recovery_title">Can\'t unlock Sera?</string>
+    <string name="sera_unlock_recovery_description">If device verification is unavailable, you can sign in again. This will sign out the current session on this device.</string>
+    <string name="sera_unlock_device_short">Use device PIN or pattern</string>
+    <string name="sera_unlock_biometric">Unlock with fingerprint or face</string>
+    <string name="sera_unlock_device">Use device PIN, pattern or password</string>
+    <string name="sera_unlock_signin">Sign in to your account instead</string>
+    <string name="sera_unlock_prompt_title">Unlock Sera</string>
+    <string name="sera_unlock_prompt_subtitle">Verify using your device security</string>
+    <string name="sera_unlock_cancel">Cancel</string>
+    <string name="sera_unlock_unavailable">This security method is not available. Configure your device lock screen or sign in again.</string>
+    <string name="sera_unlock_try_again">Verification was not completed. Try again.</string>
+    <string name="sera_unlock_settings">Sign-in &amp; device security</string>
+    <string name="sera_unlock_settings_help">Optionally protect this signed-in app when leaving it. Android verifies your fingerprint, eligible face, PIN or pattern. Sera never stores those secrets.</string>
+    <string name="sera_unlock_off">App lock is off</string>
+    <string name="sera_unlock_choose_biometric">Enable fingerprint / face unlock</string>
+    <string name="sera_unlock_choose_device">Enable device PIN / pattern unlock</string>
+    <string name="sera_unlock_disable">Disable app lock</string>
+    <string name="sera_unlock_now">Lock Sera now</string>
+    <string name="sera_unlock_setup_device">First set up fingerprint or a PIN/pattern in Android Settings.</string>
+    <string name="sera_unlock_verify_title">Verify your device</string>
+    <string name="sera_unlock_verify_description">Android must verify your identity before changing Sera’s app lock.</string>
+    <string name="sera_unlock_verify_button">Verify &amp; continue</string>
+    <string name="sera_unlock_delay_title">Lock Sera after leaving the app</string>
+    <string name="sera_unlock_delay_now">Immediately</string>
+    <string name="sera_unlock_delay_30">30 seconds</string>
+    <string name="sera_unlock_delay_60">1 minute</string>
+    <string name="sera_unlock_delay_300">5 minutes</string>
+    <string name="sera_unlock_tagline">Your conversations. Your community.</string>
+    <string name="sera_unlock_hero_title">Unlock Sera</string>
+    <string name="sera_unlock_hero_biometric">Use your fingerprint or face to continue</string>
+    <string name="sera_unlock_hero_device">Verify with your device PIN, pattern or password</string>
+    <string name="sera_unlock_signin_short">Sign in instead</string>
+    <string name="sera_unlock_privacy_footer">Secure · Private · Yours</string>
+    <string name="sera_unlock_or">or</string>
+</resources>

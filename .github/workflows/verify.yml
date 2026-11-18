@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   pull_request:
+# New PR commits supersede earlier validation runs. Never cancel the separate
+# signed-release pipeline, which uses its own non-cancelling concurrency group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

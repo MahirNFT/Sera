@@ -21,6 +21,7 @@ import { register, signIn, type ActionState } from "@/lib/auth/actions";
 import { continueWithGoogle } from "@/lib/auth/google";
 import { continueWithLinkedIn } from "@/lib/auth/linkedin";
 import { liMessage } from "@/lib/auth/linkedin-copy";
+import { SeraPasskeyAction } from "./sera-passkeys";
 
 type Mode = "signin" | "signup";
 type Notice = "password-updated" | "signed-out";
@@ -279,11 +280,13 @@ export function PremiumAuth({
   registrationOpen = false,
   destination,
   notice,
+  passkeysEnabled = false,
 }: {
   mode: Mode;
   registrationOpen?: boolean;
   destination?: string;
   notice?: Notice;
+  passkeysEnabled?: boolean;
 }) {
   const { lang, locale } = useSera();
   const t: Copy = lang === "am" ? T.am : T.en;
@@ -661,6 +664,12 @@ export function PremiumAuth({
             )}
           </form>
         </div>
+
+        {!signup && passkeysEnabled && (
+          <div className="ax-social" aria-label="Passkey sign-in">
+            <SeraPasskeyAction kind="signin" lang={lang} destination={destination} />
+          </div>
+        )}
 
         <p className="ax-switch">
           {signup ? t.haveAccount : t.newHere}{" "}
