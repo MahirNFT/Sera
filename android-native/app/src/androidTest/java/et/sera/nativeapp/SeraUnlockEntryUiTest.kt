@@ -36,11 +36,11 @@ class SeraUnlockEntryUiTest {
         // The outer privacy Surface intentionally merges child semantics for
         // accessibility. Inspect the unmerged tree for decorative artwork.
         compose.onNodeWithTag("sera_unlock_backdrop", useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("sera_unlock_heading").assertExists()
-        compose.onNodeWithText("Your conversations. Your community.").assertExists()
-        compose.onNodeWithText("Use your fingerprint or face to continue").assertExists()
-        compose.onNodeWithText("Sign in instead").assertExists()
-        compose.onNodeWithText("Use device PIN, pattern or password").assertDoesNotExist()
+        compose.onNodeWithTag("sera_unlock_heading", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Your conversations. Your community.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Use your fingerprint or face to continue", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Sign in instead", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Use device PIN, pattern or password", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("sera_unlock_help").performClick()
         compose.runOnIdle { assertTrue(helpOpened) }
     }
@@ -64,8 +64,8 @@ class SeraUnlockEntryUiTest {
                 }
             }
         }
-        compose.onNodeWithText("Verify with your device PIN, pattern or password").assertExists()
-        compose.onNodeWithText("Use your fingerprint or face to continue").assertDoesNotExist()
+        compose.onNodeWithText("Verify with your device PIN, pattern or password", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Use your fingerprint or face to continue", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("sera_unlock_primary", useUnmergedTree = true).assertExists()
     }
 }
