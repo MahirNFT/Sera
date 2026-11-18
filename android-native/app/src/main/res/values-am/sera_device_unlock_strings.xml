@@ -31,4 +31,10 @@
     <string name="sera_unlock_delay_30">30 ሰከንድ</string>
     <string name="sera_unlock_delay_60">1 ደቂቃ</string>
     <string name="sera_unlock_delay_300">5 ደቂቃ</string>
+    <string name="sera_unlock_tagline">ውይይቶችዎ። ማህበረሰብዎ።</string>
+    <string name="sera_unlock_hero_title">Seraን ይክፈቱ</string>
+    <string name="sera_unlock_hero_biometric">ለመቀጠል በጣት አሻራ ወይም በፊት ያረጋግጡ</string>
+    <string name="sera_unlock_hero_device">በስልክዎ PIN፣ ንድፍ ወይም የይለፍ ቃል ያረጋግጡ</string>
+    <string name="sera_unlock_signin_short">በመለያዎ ይግቡ</string>
+    <string name="sera_unlock_privacy_footer">ደህንነት · ግላዊነት · የእርስዎ</string>
 </resources>
