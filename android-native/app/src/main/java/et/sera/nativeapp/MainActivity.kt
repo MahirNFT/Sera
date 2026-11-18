@@ -864,11 +864,12 @@ private fun BoxScope.SeraChromeOverlays(
     ) {
         SeraFloatingDock(
             selected = selected,
-            sections = listOf("Home", "Network", "Explore", "Jobs", "Inbox"),
+            sections = listOf("Home", "Explore", "Jobs", "Notifications", "Inbox"),
             onNavigate = onNavigate,
             canCompose = canCompose,
             profileAvatarUrl = profileAvatarUrl,
-            inboxCount = inboxCount
+            inboxCount = inboxCount,
+            notificationCount = notificationCount
         )
     }
 }
