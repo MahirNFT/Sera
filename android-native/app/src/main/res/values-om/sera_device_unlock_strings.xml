@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sera_unlock_title">Sera kee, haala nageenya qabuun.</string>
-    <string name="sera_unlock_description">Itti fufuuf eenyummaa kee mirkaneessi. Haasawni kee bakka turetti hafa.</string>
+    <string name="sera_unlock_title">Sera cufameera</string>
+    <string name="sera_unlock_description">Haasawni kee dhuunfaa dha. Bakka dhaabde irraa itti fufuuf bani.</string>
+    <string name="sera_unlock_primary">Sera bani</string>
+    <string name="sera_unlock_help">Banuun si rakkisee?</string>
+    <string name="sera_unlock_recovery_title">Sera banuu hin dandeenye?</string>
+    <string name="sera_unlock_recovery_description">Mirkaneessi bilbilaatiin yoo hin danda\'amne, irra deebi\'ii seenuu dandeessa. Kun bilbila kana irratti seensa amma jiru ni cufa.</string>
+    <string name="sera_unlock_device_short">PIN ykn fakkii qulfii bilbilaatiin bani</string>
     <string name="sera_unlock_biometric">Mallattoo qubaa ykn fuulaan bani</string>
     <string name="sera_unlock_device">PIN, fakkii qulfii ykn jecha icciitiin bani</string>
     <string name="sera_unlock_signin">Qooda kanaan seeni</string>
