@@ -31,4 +31,10 @@
     <string name="sera_unlock_delay_30">30 seconds</string>
     <string name="sera_unlock_delay_60">1 minute</string>
     <string name="sera_unlock_delay_300">5 minutes</string>
+    <string name="sera_unlock_tagline">Your conversations. Your community.</string>
+    <string name="sera_unlock_hero_title">Unlock Sera</string>
+    <string name="sera_unlock_hero_biometric">Use your fingerprint or face to continue</string>
+    <string name="sera_unlock_hero_device">Verify with your device PIN, pattern or password</string>
+    <string name="sera_unlock_signin_short">Sign in instead</string>
+    <string name="sera_unlock_privacy_footer">Secure · Private · Yours</string>
 </resources>
