@@ -29,9 +29,10 @@ test("security settings are translated in English, Amharic and Afaan Oromo", () 
   assert.match(securityClient, /useSera\(\)/);
 });
 
-test("unimplemented local app locks and MFA enrollment are not advertised as active", () => {
+test("native device lock is real; unsupported remote protections remain unavailable", () => {
   assert.match(securityClient, /not yet available/);
   assert.match(securityClient, /not available here/);
-  assert.match(androidScreen, /not active in this release/);
+  assert.match(androidScreen, /SeraDeviceSecuritySettings\(/);
+  assert.doesNotMatch(androidScreen, /not active in this release/);
   assert.match(androidScreen, /SeraNativeChangePassword\(/);
 });
