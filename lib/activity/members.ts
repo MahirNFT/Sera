@@ -4,17 +4,18 @@ import { serverClient } from "@/lib/supabase/server";
 import { ASSET_BUCKET } from "@/lib/account/assets";
 
 export type MemberIdentity = { name: string; photo: string | null; identityVerified?:boolean };
-export async function memberCards(ids: string[]) {
+export async function memberCards(ids: string[], strict=false) {
   const cards = new Map<string, MemberIdentity>();
   const unique = [...new Set(ids)];
   if (!unique.length) return cards;
   const db = await serverClient();
   for (let offset = 0; offset < unique.length; offset += 200) {
     const batch=unique.slice(offset,offset+200);
-    const [{data:badges},{data}]=await Promise.all([
+    const [{data:badges},{data,error}]=await Promise.all([
       db.rpc("sera_identity_badges",{p_ids:batch}),
       db.rpc("member_cards",{ids:batch}),
     ]);
+    if(strict&&error)throw new Error("Unable to load member profiles. Please refresh.");
     const verified=new Set((badges??[]).map((r:{id:string})=>r.id));
     const rows = (data ?? []) as {
       id: string;

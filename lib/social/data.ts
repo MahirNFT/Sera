@@ -112,7 +112,8 @@ export async function loadSocialFeed(
     throw new Error("Unable to load the community feed. Please try again.");
   const posts = (rows || []).slice(0, 20) as unknown as SocialPost[];
   const sourceIds=[...new Set(posts.flatMap(p=>p.repost_of?[p.repost_of]:[]))];
-  const {data:sourceRows}=sourceIds.length?await db.from("posts").select("id,author_id,title,body,published_at,audience").in("id",sourceIds).eq("status","published"):{data:[]};
+  const {data:sourceRows,error:sourceError}=sourceIds.length?await db.from("posts").select("id,author_id,title,body,published_at,audience").in("id",sourceIds).eq("status","published"):{data:[],error:null};
+  if(sourceError)throw new Error("Unable to load original posts. Please refresh.");
   const sources=sourceRows||[];
   const ids = [...new Set([...posts.map((p) => p.id),...sources.map(p=>p.id)])];
   if (!ids.length) return { posts: [], userId: auth.user.id, hasMore: false };
@@ -133,7 +134,7 @@ export async function loadSocialFeed(
       .select("post_id")
       .in("post_id", ids)
       .eq("user_id", auth.user.id),
-    memberCards([...posts.map((p) => p.author_id),...sources.map(p=>p.author_id)]),
+    memberCards([...posts.map((p) => p.author_id),...sources.map(p=>p.author_id)],true),
     db.rpc("sera_repost_states",{p_ids:[...new Set(posts.map(p=>p.repost_of||p.id))]}),
   ]);
   if ([profiles, images, likes, saves].some((r) => r.error))
