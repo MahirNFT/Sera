@@ -37,4 +37,5 @@
     <string name="sera_unlock_hero_device">Verify with your device PIN, pattern or password</string>
     <string name="sera_unlock_signin_short">Sign in instead</string>
     <string name="sera_unlock_privacy_footer">Secure · Private · Yours</string>
+    <string name="sera_unlock_or">or</string>
 </resources>
