@@ -10,10 +10,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,6 +26,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.delay
 import androidx.core.content.ContextCompat
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -125,7 +130,9 @@ private fun SeraUnlockChallenge(
     onSuccess: () -> Unit,
     modifier: Modifier = Modifier,
     label: String,
-    offerLegacyFallback: Boolean = false
+    offerLegacyFallback: Boolean = false,
+    autoStart: Boolean = false,
+    premium: Boolean = false
 ) {
     val latestSuccess by rememberUpdatedState(onSuccess)
     var error by remember { mutableStateOf("") }
@@ -214,26 +221,73 @@ private fun SeraUnlockChallenge(
         }
     }
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Button(
-            onClick = ::launchPrimary,
-            modifier = Modifier.fillMaxWidth().height(54.dp).testTag("sera_unlock_primary"),
-            shape = RoundedCornerShape(16.dp)
-        ) { Text(label, fontWeight = FontWeight.SemiBold) }
-        // Android 8–10 cannot use the combined BiometricPrompt authenticator
-        // mask; expose only a *text* fallback on those older devices.
-        if (offerLegacyFallback && method == SeraUnlockPolicy.BIOMETRIC &&
-            Build.VERSION.SDK_INT < 30 && deviceReady && biometricReady) {
-            TextButton(onClick = ::launchDeviceCredential,
-                modifier = Modifier.testTag("sera_unlock_legacy_fallback")) {
-                Text(stringResource(R.string.sera_unlock_device_short))
+    // One prompt on opening the app; recomposition must never reopen it.
+    // The user can tap the illuminated ring to retry after cancellation.
+    LaunchedEffect(autoStart, method, activity) {
+        if (autoStart) {
+            delay(260)
+            launchPrimary()
+        }
+    }
+
+    Column(
+        modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (premium) 12.dp else 6.dp)
+    ) {
+        if (premium) {
+            SeraUnlockOrb(
+                method = if (method == SeraUnlockPolicy.BIOMETRIC && !biometricReady)
+                    SeraUnlockPolicy.DEVICE else method,
+                onClick = ::launchPrimary
+            )
+        } else {
+            Button(
+                onClick = ::launchPrimary,
+                modifier = Modifier.fillMaxWidth().height(54.dp)
+                    .testTag("sera_unlock_primary"),
+                shape = RoundedCornerShape(16.dp)
+            ) { Text(label, fontWeight = FontWeight.SemiBold) }
+        }
+
+        // Explicit fallback is secondary; the system still owns credential
+        // validation, retry limits and any Android biometric lockout.
+        if ((premium || offerLegacyFallback) &&
+            method == SeraUnlockPolicy.BIOMETRIC && deviceReady &&
+            (premium || Build.VERSION.SDK_INT < 30)) {
+            if (premium) {
+                OutlinedButton(
+                    onClick = ::launchDeviceCredential,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .testTag("sera_unlock_device_fallback"),
+                    shape = RoundedCornerShape(32.dp),
+                    border = BorderStroke(1.dp, seraUnlockWhite.copy(alpha = 0.36f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = seraUnlockWhite,
+                        containerColor = seraUnlockWhite.copy(alpha = 0.065f)
+                    )
+                ) {
+                    Text(
+                        stringResource(R.string.sera_unlock_device_short),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            } else {
+                TextButton(
+                    onClick = ::launchDeviceCredential,
+                    modifier = Modifier.testTag("sera_unlock_legacy_fallback")
+                ) {
+                    Text(stringResource(R.string.sera_unlock_device_short))
+                }
             }
         }
         if (error.isNotBlank()) {
-            Text(error, color = MaterialTheme.colorScheme.error,
+            Text(
+                error,
+                color = if (premium) Color(0xFFFFC1C3) else MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center)
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
@@ -245,48 +299,99 @@ private fun SeraUnlockChallenge(
 @Composable
 internal fun SeraUnlockEntryLayout(
     onHelp: () -> Unit,
+    method: String = SeraUnlockPolicy.BIOMETRIC,
     unlockAction: @Composable () -> Unit
 ) {
+    // Full-screen opaque privacy gate: nothing from a cached chat can show
+    // through while Android is awaiting user verification.
     Surface(
         Modifier.fillMaxSize().clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null
         ) { },
-        color = MaterialTheme.colorScheme.background
+        color = Color(0xFF062535)
     ) {
-        Column(
-            Modifier.fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 26.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.weight(1f))
-            SeraOfficialMark(56.dp, description = "Sera")
-            Spacer(Modifier.height(22.dp))
-            Text(
-                stringResource(R.string.sera_unlock_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                stringResource(R.string.sera_unlock_description),
-                modifier = Modifier.widthIn(max = 310.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(28.dp))
-            Box(Modifier.fillMaxWidth().widthIn(max = 330.dp)) {
-                unlockAction()
-            }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onHelp,
-                modifier = Modifier.testTag("sera_unlock_help")) {
-                Text(stringResource(R.string.sera_unlock_help),
-                    style = MaterialTheme.typography.labelLarge)
+        Box(Modifier.fillMaxSize()) {
+            SeraUnlockBackdrop()
+            BoxWithConstraints(
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+            ) {
+                val compact = maxHeight < 680.dp
+                Column(
+                    Modifier.fillMaxSize().padding(
+                        horizontal = if (compact) 24.dp else 30.dp,
+                        vertical = if (compact) 18.dp else 28.dp
+                    ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 9.dp)
+                    ) {
+                        SeraOfficialMark(if (compact) 65.dp else 83.dp, description = "Sera")
+                        Text(
+                            "Sera", color = seraUnlockWhite,
+                            fontSize = if (compact) 32.sp else 39.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            stringResource(R.string.sera_unlock_tagline),
+                            color = seraUnlockMuted,
+                            fontSize = if (compact) 12.sp else 14.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 15.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.sera_unlock_hero_title),
+                            color = seraUnlockWhite,
+                            fontSize = if (compact) 26.sp else 31.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("sera_unlock_heading")
+                        )
+                        Text(
+                            stringResource(
+                                if (method == SeraUnlockPolicy.BIOMETRIC)
+                                    R.string.sera_unlock_hero_biometric
+                                else R.string.sera_unlock_hero_device
+                            ),
+                            color = seraUnlockMuted,
+                            fontSize = if (compact) 13.sp else 15.sp,
+                            lineHeight = if (compact) 19.sp else 22.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Box(
+                            Modifier.widthIn(max = 330.dp).fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) { unlockAction() }
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        TextButton(
+                            onClick = onHelp,
+                            modifier = Modifier.testTag("sera_unlock_help"),
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF42E9E6))
+                        ) {
+                            Text(
+                                stringResource(R.string.sera_unlock_signin_short),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.sera_unlock_privacy_footer),
+                            color = seraUnlockMuted.copy(alpha = 0.82f),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
             }
         }
     }
@@ -300,13 +405,37 @@ internal fun SeraDeviceUnlockScreen(
     onAccountSignIn: () -> Unit
 ) {
     var recoveryOpen by remember { mutableStateOf(false) }
-    SeraUnlockEntryLayout(onHelp = { recoveryOpen = true }) {
+    // Match the real Android system bars to the dark native security screen;
+    // restore the normal light/dark app configuration after a verified unlock.
+    DisposableEffect(activity) {
+        val window = activity.window
+        val previousStatusColor = window.statusBarColor
+        val previousNavigationColor = window.navigationBarColor
+        val systemBars = WindowInsetsControllerCompat(window, window.decorView)
+        val previousStatusIcons = systemBars.isAppearanceLightStatusBars
+        val previousNavigationIcons = systemBars.isAppearanceLightNavigationBars
+        window.statusBarColor = android.graphics.Color.rgb(5, 34, 48)
+        window.navigationBarColor = android.graphics.Color.rgb(6, 27, 46)
+        systemBars.isAppearanceLightStatusBars = false
+        systemBars.isAppearanceLightNavigationBars = false
+        onDispose {
+            window.statusBarColor = previousStatusColor
+            window.navigationBarColor = previousNavigationColor
+            systemBars.isAppearanceLightStatusBars = previousStatusIcons
+            systemBars.isAppearanceLightNavigationBars = previousNavigationIcons
+        }
+    }
+    SeraUnlockEntryLayout(
+        onHelp = { recoveryOpen = true },
+        method = method
+    ) {
         SeraUnlockChallenge(
             method = method,
             activity = activity,
             onSuccess = onUnlocked,
             label = stringResource(R.string.sera_unlock_primary),
-            offerLegacyFallback = true
+            autoStart = true,
+            premium = true
         )
     }
     if (recoveryOpen) {
