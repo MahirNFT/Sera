@@ -10,6 +10,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
@@ -262,6 +265,7 @@ private fun SeraThreadCommentCard(
     onReply: () -> Unit,
     onLike:()->Unit={},onEdit:(()->Unit)?=null,onDelete:(()->Unit)?=null
 ) {
+    var actionMenu by remember(comment.id) { mutableStateOf(false) }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(if (isReply) 16.dp else 20.dp),
@@ -317,6 +321,25 @@ private fun SeraThreadCommentCard(
                         color = Color(0xFF688184)
                     )
                 }
+                if (onEdit != null || onDelete != null) {
+                    Box {
+                        IconButton(onClick = { actionMenu = true }, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Outlined.MoreHoriz, "Comment options", tint = Color(0xFF688184))
+                        }
+                        DropdownMenu(expanded = actionMenu, onDismissRequest = { actionMenu = false }, modifier = Modifier.widthIn(min = 170.dp, max = 210.dp)) {
+                            if (onEdit != null) DropdownMenuItem(
+                                text = { Text("Edit comment") },
+                                leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                                onClick = { actionMenu = false; onEdit() }
+                            )
+                            if (onDelete != null) DropdownMenuItem(
+                                text = { Text("Delete comment", color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
+                                onClick = { actionMenu = false; onDelete() }
+                            )
+                        }
+                    }
+                }
             }
             Text(
                 comment.body,
@@ -327,8 +350,6 @@ private fun SeraThreadCommentCard(
                 IconButton(onClick=onLike,modifier=Modifier.size(40.dp)){SeraReactionGlyph(SeraReactionKind.LIKE,active=comment.liked,modifier=Modifier.size(18.dp))}
                 if(comment.likes>0)Text(comment.likes.toString(),style=MaterialTheme.typography.labelSmall)
                 TextButton(onClick=onReply){Text("Reply")}
-                if(onEdit!=null)TextButton(onClick=onEdit){Text("Edit")}
-                if(onDelete!=null)TextButton(onClick=onDelete){Text("Delete")}
             }
         }
     }

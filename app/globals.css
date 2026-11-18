@@ -7452,3 +7452,36 @@ html[data-sera-theme="dark"] .sera-aura-overlay{--aura-bg:#102428;--aura-surface
 .sera-header-wordmark,.auth-wordmark,.brand {display:inline-flex;align-items:center;gap:7px;}
 .sera-signature-brand-symbol {display:block;flex:0 0 auto;width:24px;height:28px;object-fit:contain;filter:none;}
 .sera-auth-mark-link .sera-signature-brand-symbol {width:28px;height:32px;}
+
+
+/* Sera signature anchored overflow menus — never attached to the mobile dock. */
+.social-card:has(.sera-post-popover),.social-comment:has(.sera-comment-popover){position:relative;overflow:visible;z-index:20}
+.sera-post-options:has(.sera-post-popover){z-index:60}
+.sera-post-popover,.sera-comment-popover{
+ position:absolute;inset-block-start:calc(100% + 5px);inset-inline-end:0;
+ width:max-content;min-width:190px;max-width:min(244px,calc(100vw - 24px));
+ background:var(--sera-surface,#fff);color:var(--sera-ink,#183b40);
+ border:1px solid #cee2df;border-radius:17px;box-shadow:0 14px 42px #0a33343b;
+ padding:6px;z-index:100;transform-origin:top right;
+ animation:sera-anchor-reveal 160ms cubic-bezier(.18,.82,.24,1) both
+}
+.sera-post-popover .sera-control-list{gap:1px}
+.sera-post-popover .sera-control-row{width:100%;min-height:43px;padding:9px 10px;border-radius:11px;font-size:13px;gap:10px;white-space:nowrap}
+.sera-post-popover .sera-control-row svg{width:18px;height:18px;flex-shrink:0}
+.sera-post-popover .sera-control-row svg:last-child{margin-left:auto}
+.sera-post-popover hr{margin:3px 7px}
+.sera-comment-options{position:relative;margin-inline-start:auto;display:inline-flex;vertical-align:middle}
+.sera-comment-more{width:40px;height:40px;display:inline-grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#537477;cursor:pointer}
+.sera-comment-more:hover,.sera-comment-more:focus-visible{background:#dbece9}
+.sera-comment-popover{max-width:min(220px,calc(100vw - 24px))}
+.sera-comment-popover button{display:flex;align-items:center;gap:11px;width:100%;min-height:44px;border:0;border-radius:10px;background:transparent;color:inherit;text-align:left;padding:10px 12px;font-weight:600;font-size:13px;cursor:pointer}
+.sera-comment-popover button:hover,.sera-comment-popover button:focus-visible{background:#e7f4f1}
+.sera-comment-popover .sera-comment-delete{color:#b42334}
+.sera-comment-edit-field{display:grid;gap:8px;font-size:13px;color:inherit;margin-block:10px}
+.sera-comment-edit-field textarea{width:100%;padding:12px;border-radius:12px;background:transparent;color:inherit;border:1px solid #9cbab5;font:inherit}
+.sera-comment-edit-controls{display:flex;justify-content:flex-end;gap:8px}
+.sera-comment-edit-controls button{min-height:40px;padding-inline:14px;border-radius:10px}
+.sera-pinned-label{display:block;color:#0d7c86;font-size:11px;font-weight:700;margin-block:2px}
+@keyframes sera-anchor-reveal{from{opacity:0;transform:translateY(-5px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.sera-post-popover,.sera-comment-popover{animation:none}}
+@media(prefers-color-scheme:dark){.sera-post-popover,.sera-comment-popover{background:#17292c;color:#edf8f6;border-color:#3c5657}.sera-comment-popover button:hover,.sera-comment-popover button:focus-visible{background:#284345}.sera-comment-more{color:#c3dfdc}}
