@@ -26,16 +26,20 @@ class SeraDockLayoutTest {
             var active by remember{mutableStateOf("Home")}
             MaterialTheme {
                 Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter){
-                    SeraFloatingDock(active,listOf("Home","Network","Explore","Jobs","Inbox"),{active=it},inboxCount=3)
+                    SeraFloatingDock(active,listOf("Home","Explore","Jobs","Notifications","Inbox"),{active=it},inboxCount=3,notificationCount=2)
                 }
             }
         }
         compose.onNodeWithTag("sera_dock_Home").assertIsSelected()
-        compose.onNodeWithTag("sera_dock_surface").assertHeightIsEqualTo(58.dp)
+        compose.onNodeWithTag("sera_dock_surface").assertHeightIsEqualTo(64.dp)
         val root=compose.onNodeWithTag("sera_dock_root").fetchSemanticsNode().boundsInRoot
         val surface=compose.onNodeWithTag("sera_dock_surface").fetchSemanticsNode().boundsInRoot
         assertEquals(insetPx.toFloat(),root.bottom-surface.bottom,1f)
+        compose.onNodeWithTag("sera_dock_Network").assertDoesNotExist()
         compose.onNodeWithTag("sera_dock_Explore").performClick().assertIsSelected()
+        compose.onNodeWithTag("sera_dock_Jobs").performClick().assertIsSelected()
+        compose.onNodeWithTag("sera_dock_Notifications").performClick().assertIsSelected()
+        compose.onNodeWithContentDescription("Notifications, 2 unread", substring = true).assertExists()
         compose.onNodeWithTag("sera_dock_Inbox").assertExists().performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Messages, 3 unread",substring=true).assertExists()
     }
