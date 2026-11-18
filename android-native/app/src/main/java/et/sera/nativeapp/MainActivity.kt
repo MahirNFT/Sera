@@ -36,6 +36,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -775,29 +778,46 @@ internal fun SeraApp(
                                         )
                                         "Workspace" -> SeraNativeWorkspace(pageModifier,::navigateTo)
                                         "Settings" -> Column(pageModifier.fillMaxSize()){
-                                            (context as? AppCompatActivity)?.let { activity ->
-                                                SeraDeviceSecuritySettings(
-                                                    activity = activity,
-                                                    userId = authenticatedUserId,
-                                                    store = unlockStore,
-                                                    currentMode = quickUnlockMode,
-                                                    currentDelayMs = quickUnlockDelayMs,
-                                                    onDelayChanged = { newDelayMs ->
-                                                        quickUnlockDelayMs = newDelayMs
-                                                    },
-                                                    onChanged = { newMode ->
-                                                        quickUnlockMode = newMode
-                                                        if (newMode == SeraUnlockPolicy.OFF) {
-                                                            quickUnlockDelayMs = SeraUnlockPolicy.IMMEDIATE
-                                                            lastBackgroundElapsedMs = 0L
-                                                        }
-                                                        appLocked = false
-                                                    },
-                                                    onLockNow = { appLocked = true }
-                                                )
+                                            OutlinedCard(
+                                                onClick = { navigateTo("Security") },
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                                shape = RoundedCornerShape(18.dp)
+                                            ) {
+                                                Row(
+                                                    Modifier.fillMaxWidth().padding(16.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(stringResource(R.string.sera_security_title), fontWeight = FontWeight.SemiBold)
+                                                        Text(stringResource(R.string.sera_security_settings_summary),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                                                }
                                             }
                                             SeraCacheSettings(authenticatedUserId,onClear={feedSession?.invalidatePreview();refresh++})
                                             SeraContentSettings(accessToken ?: "",Modifier.weight(1f)){navigateTo("Profile")}
+                                        }
+                                        "Security" -> (context as? AppCompatActivity)?.let { activity ->
+                                            SeraNativeSecurityCenter(
+                                                token = accessToken ?: "", activity = activity,
+                                                userId = authenticatedUserId, store = unlockStore,
+                                                currentMode = quickUnlockMode, currentDelayMs = quickUnlockDelayMs,
+                                                onDelayChanged = { quickUnlockDelayMs = it },
+                                                onChanged = { newMode ->
+                                                    quickUnlockMode = newMode
+                                                    if (newMode == SeraUnlockPolicy.OFF) {
+                                                        quickUnlockDelayMs = SeraUnlockPolicy.IMMEDIATE
+                                                        lastBackgroundElapsedMs = 0L
+                                                    }
+                                                    appLocked = false
+                                                },
+                                                onLockNow = { appLocked = true },
+                                                modifier = pageModifier, onBack = { navigateTo("Settings") }
+                                            )
                                         }
                                         "Search" -> SeraUniversalSearch(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Explore" -> SeraExplore(accessToken ?: "", authenticatedUserId, pageModifier)
@@ -928,11 +948,12 @@ private fun BoxScope.SeraChromeOverlays(
     ) {
         SeraFloatingDock(
             selected = selected,
-            sections = listOf("Home", "Network", "Explore", "Jobs", "Inbox"),
+            sections = listOf("Home", "Explore", "Jobs", "Notifications", "Inbox"),
             onNavigate = onNavigate,
             canCompose = canCompose,
             profileAvatarUrl = profileAvatarUrl,
-            inboxCount = inboxCount
+            inboxCount = inboxCount,
+            notificationCount = notificationCount
         )
     }
 }
