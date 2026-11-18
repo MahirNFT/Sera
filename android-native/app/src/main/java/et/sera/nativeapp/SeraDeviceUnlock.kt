@@ -372,8 +372,27 @@ internal fun SeraUnlockEntryLayout(
                     }
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
+                        Row(
+                            Modifier.widthIn(max = 300.dp).fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            HorizontalDivider(
+                                Modifier.weight(1f),
+                                color = seraUnlockMuted.copy(alpha = 0.28f)
+                            )
+                            Text(
+                                stringResource(R.string.sera_unlock_or),
+                                color = seraUnlockMuted,
+                                fontSize = 12.sp
+                            )
+                            HorizontalDivider(
+                                Modifier.weight(1f),
+                                color = seraUnlockMuted.copy(alpha = 0.28f)
+                            )
+                        }
                         TextButton(
                             onClick = onHelp,
                             modifier = Modifier.testTag("sera_unlock_help"),
@@ -384,12 +403,6 @@ internal fun SeraUnlockEntryLayout(
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                        Text(
-                            stringResource(R.string.sera_unlock_privacy_footer),
-                            color = seraUnlockMuted.copy(alpha = 0.82f),
-                            fontSize = 11.sp,
-                            textAlign = TextAlign.Center
-                        )
                     }
                 }
             }
