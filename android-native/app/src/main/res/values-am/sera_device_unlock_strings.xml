@@ -37,4 +37,5 @@
     <string name="sera_unlock_hero_device">በስልክዎ PIN፣ ንድፍ ወይም የይለፍ ቃል ያረጋግጡ</string>
     <string name="sera_unlock_signin_short">በመለያዎ ይግቡ</string>
     <string name="sera_unlock_privacy_footer">ደህንነት · ግላዊነት · የእርስዎ</string>
+    <string name="sera_unlock_or">ወይም</string>
 </resources>
