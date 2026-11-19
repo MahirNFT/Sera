@@ -1,6 +1,10 @@
 <resources>
     <string name="sv_voice_call">Bilbila sagalee</string>
     <string name="sv_incoming_call">Bilbila sagalee dhufu</string>
+    <string name="sv_incoming_video_call">Bilbila viidiyoo dhufu</string>
+    <string name="sv_tap_answer">Deebisuuf tuqi</string>
+    <string name="sv_adaptive_video">Madaqaa · Kan gorfamu</string>
+    <string name="sv_background_video_calls">Beeksisni bilbilaa yoo baname fi bilbilichi intarneetii qabaate, Seraan yeroo cufamee jiruttis bilbila beeksisuu danda’a. Bilbilichi interneetii hin qabne yoo ta’e, bilbilli darbe jedhamee mul’ata.</string>
     <string name="sv_preparing">Bilbila qopheessaa…</string>
     <string name="sv_finding">Walqunnamtii nageenya qabu barbaadaa…</string>
     <string name="sv_alternative">Walqunnamtii filannoo yaalaa…</string>

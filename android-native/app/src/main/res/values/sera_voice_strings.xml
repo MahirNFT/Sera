@@ -1,6 +1,10 @@
 <resources>
     <string name="sv_voice_call">Voice call</string>
     <string name="sv_incoming_call">Incoming voice call</string>
+    <string name="sv_incoming_video_call">Incoming video call</string>
+    <string name="sv_tap_answer">Tap to answer</string>
+    <string name="sv_adaptive_video">Adaptive · Recommended</string>
+    <string name="sv_background_video_calls">Sera can ring while closed when call notifications are enabled and the phone has internet. If the phone is offline, the call appears as missed.</string>
     <string name="sv_preparing">Preparing call…</string>
     <string name="sv_finding">Finding secure connection…</string>
     <string name="sv_alternative">Trying alternative secure connection…</string>

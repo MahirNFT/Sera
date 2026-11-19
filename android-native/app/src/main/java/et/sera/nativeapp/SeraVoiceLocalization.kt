@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 private fun voiceResource(value:String):Int?=when(value){
     "Voice call"->R.string.sv_voice_call
     "Incoming voice call"->R.string.sv_incoming_call
+    "Incoming video call"->R.string.sv_incoming_video_call
     "Preparing call…"->R.string.sv_preparing
     "Finding secure connection…"->R.string.sv_finding
     "Trying alternative secure connection…"->R.string.sv_alternative
@@ -54,6 +55,9 @@ private fun voiceResource(value:String):Int?=when(value){
     "Open call"->R.string.sv_open
     "Silence"->R.string.sv_silence_short
     "Open Sera to answer"->R.string.sv_open_answer
+    "Tap to answer"->R.string.sv_tap_answer
+    "Adaptive · Recommended"->R.string.sv_adaptive_video
+    "Sera can ring while closed when call notifications are enabled and the phone has internet. If the phone is offline, the call appears as missed."->R.string.sv_background_video_calls
     "Ongoing voice call"->R.string.sv_ongoing
     "Tap to return to your call"->R.string.sv_tap_return
     "Enable SERA notifications in Android settings before starting a call."->R.string.sv_notifications

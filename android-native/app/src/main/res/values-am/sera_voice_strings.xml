@@ -1,6 +1,10 @@
 <resources>
     <string name="sv_voice_call">የድምፅ ጥሪ</string>
     <string name="sv_incoming_call">የሚገባ የድምፅ ጥሪ</string>
+    <string name="sv_incoming_video_call">የሚገባ የቪዲዮ ጥሪ</string>
+    <string name="sv_tap_answer">ለመመለስ ይንኩ</string>
+    <string name="sv_adaptive_video">ተስማሚ · የሚመከር</string>
+    <string name="sv_background_video_calls">የጥሪ ማሳወቂያዎች ከበሩ እና ስልኩ ኢንተርኔት ካለው Sera ተዘግቶ ሳለም ሊደውል ይችላል። ስልኩ ከመስመር ውጭ ከሆነ ጥሪው እንደ ያመለጠ ይታያል።</string>
     <string name="sv_preparing">ጥሪ በማዘጋጀት ላይ…</string>
     <string name="sv_finding">ደህንነቱ የተጠበቀ ግንኙነት በመፈለግ ላይ…</string>
     <string name="sv_alternative">አማራጭ ግንኙነት በመሞከር ላይ…</string>

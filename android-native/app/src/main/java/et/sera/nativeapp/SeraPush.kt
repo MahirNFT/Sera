@@ -21,6 +21,8 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import org.json.JSONObject
 import kotlinx.coroutines.sync.withLock
 import java.net.HttpURLConnection
@@ -33,6 +35,8 @@ internal object SeraPush {
     private const val PREFS="sera_push"
     private val registrationGeneration=java.util.concurrent.atomic.AtomicInteger(0)
     private val registerMutex=kotlinx.coroutines.sync.Mutex()
+    private val incomingCalls=MutableSharedFlow<String>(extraBufferCapacity=8)
+    val incomingCallEvents=incomingCalls.asSharedFlow()
     private var lastRegistrationAt=0L
     private var lastRegistrationOwner=""
     fun initialize(context:Context):Boolean {
@@ -53,7 +57,7 @@ internal object SeraPush {
     fun channel(context:Context){
         val manager=context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL,"SERA notifications",NotificationManager.IMPORTANCE_HIGH).apply{description="Messages and professional activity";enableVibration(true);setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())})
-        manager.createNotificationChannel(NotificationChannel(CALL_CHANNEL,"SERA voice calls",NotificationManager.IMPORTANCE_HIGH).apply{description="Incoming voice calls";enableVibration(true);vibrationPattern=longArrayOf(0,350,250,350);lockscreenVisibility=android.app.Notification.VISIBILITY_PRIVATE;setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())})
+        manager.createNotificationChannel(NotificationChannel(CALL_CHANNEL,"SERA calls",NotificationManager.IMPORTANCE_HIGH).apply{description="Incoming voice and video calls";enableVibration(true);vibrationPattern=longArrayOf(0,350,250,350);lockscreenVisibility=android.app.Notification.VISIBILITY_PRIVATE;setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())})
         SeraNotificationSounds.createChannels(context)
     }
     private fun prefs(context:Context)=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
@@ -94,6 +98,13 @@ internal object SeraPush {
         prefs(context).edit().remove("token").apply()
     }
     fun owner(context:Context)=prefs(context).getString("owner",null)
+    fun publishIncomingCall(context:Context,data:Map<String,String>){
+        if(!BuildConfig.LIVE_CALLING_INCLUDED)return
+        val id=data["call_id"]?:return
+        val recipient=data["recipient_id"]?:return
+        if(!callUuid.matches(id)||!callUuid.matches(recipient)||owner(context)!=recipient)return
+        incomingCalls.tryEmit(id)
+    }
     fun active(context:Context)=owner(context)!=null
     private fun deviceRequest(access:String,token:String,userId:String,remove:Boolean):Boolean{
         var c:HttpURLConnection?=null
@@ -142,12 +153,13 @@ internal object SeraPush {
         val id=data["call_id"]?:return
         val recipient=data["recipient_id"]?:return
         if(!callUuid.matches(id)||prefs(context).getString("owner",null)!=recipient)return
-        if(callAlerts(context).getLong(id,0)>System.currentTimeMillis()||isCallSilenced(context,id))return
+        if(callAlerts(context).getLong(id,0)>System.currentTimeMillis()||isCallSilenced(context,id)||SeraMessageAlerts.isForeground())return
         if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
         val remaining=callRingWindowMillis(data["expires_at"],System.currentTimeMillis())
         if(remaining<=0)return
         channel(context)
-        val notification=buildCallNotification(context,id,recipient,remaining)
+        val mediaMode=if(data["media_mode"]=="video")"video" else "voice"
+        val notification=buildCallNotification(context,id,recipient,remaining,mediaMode=mediaMode)
         context.getSystemService(NotificationManager::class.java).notify("sera-call:"+id,1,notification)
     }
     @Synchronized fun enrichCall(context:Context,data:Map<String,String>,preview:SeraNotificationPreview,image:android.graphics.Bitmap?){
@@ -156,19 +168,20 @@ internal object SeraPush {
         val manager=context.getSystemService(NotificationManager::class.java)
         if(manager.activeNotifications.none{it.tag=="sera-call:"+id&&it.id==1})return
         val remaining=callRingWindowMillis(data["expires_at"],System.currentTimeMillis())
-        if(remaining>0)manager.notify("sera-call:"+id,1,buildCallNotification(context,id,recipient,remaining,preview,image))
+        if(remaining>0)manager.notify("sera-call:"+id,1,buildCallNotification(context,id,recipient,remaining,preview,image,if(data["media_mode"]=="video")"video" else "voice"))
     }
-    internal fun buildCallNotification(context:Context,id:String,recipient:String,remaining:Long,preview:SeraNotificationPreview?=null,image:android.graphics.Bitmap?=null):android.app.Notification{
+    internal fun buildCallNotification(context:Context,id:String,recipient:String,remaining:Long,preview:SeraNotificationPreview?=null,image:android.graphics.Bitmap?=null,mediaMode:String="voice"):android.app.Notification{
         require(callUuid.matches(id)&&callUuid.matches(recipient)&&remaining in 1..45000)
+        val incomingLabel=context.voiceText(if(mediaMode=="video")"Incoming video call" else "Incoming voice call")
         val intent=Intent(context,MainActivity::class.java).apply{action="et.sera.nativeapp.INCOMING_CALL";flags=Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP;putExtra("sera_kind","voice_call:"+id)}
         val pi=PendingIntent.getActivity(context,id.hashCode(),intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val silence=PendingIntent.getBroadcast(context,id.hashCode(),Intent(context,SeraCallSilenceReceiver::class.java).apply{action="et.sera.nativeapp.SILENCE_CALL";putExtra("call_id",id);putExtra("recipient_id",recipient)},PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val decline=PendingIntent.getBroadcast(context,id.hashCode(),Intent(context,SeraCallDeclineReceiver::class.java).apply{action="et.sera.nativeapp.DECLINE_CALL";putExtra("call_id",id);putExtra("recipient_id",recipient)},PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val answer=PendingIntent.getActivity(context,id.hashCode(),Intent(context,SeraAnswerActivity::class.java).setAction("sera.call.ANSWER").putExtra("call_id",id).putExtra("recipient_id",recipient),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val public=NotificationCompat.Builder(context,CALL_CHANNEL).setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle("Sera").setContentText(context.voiceText("Incoming voice call")).build()
+        val public=NotificationCompat.Builder(context,CALL_CHANNEL).setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle("Sera").setContentText(incomingLabel).build()
         val person=androidx.core.app.Person.Builder().setName(preview?.title?:"Sera").apply{if(preview?.senderId!=null){setKey(preview.senderId);setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(image?:SeraNotificationAvatars.initials(preview.title)))}}.build()
         return NotificationCompat.Builder(context,CALL_CHANNEL).setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle(preview?.title?:context.voiceText("Incoming voice call")).setContentText(context.voiceText("Open Sera to answer")).setCategory(NotificationCompat.CATEGORY_CALL)
+            .setContentTitle(preview?.title?:incomingLabel).setContentText("$incomingLabel · ${context.voiceText("Tap to answer")}").setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).setPriority(NotificationCompat.PRIORITY_HIGH)
             .setTimeoutAfter(remaining.coerceAtMost(45000)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(pi)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(person,decline,answer))
@@ -239,7 +252,7 @@ class SeraFirebaseService:FirebaseMessagingService(){
     override fun onMessageReceived(message:RemoteMessage){
         if(message.data["kind"] in listOf("space_message","missed_call")){SeraActivityPush.receive(this,message.data);return}
         if(message.data["kind"]=="voice_call_dismiss"){SeraPush.dismissCallAlert(this,message.data);return}
-        if(message.data["kind"]=="voice_call"){SeraPush.notifyCall(this,message.data);val owner=message.data["recipient_id"];val id=message.data["call_id"];if(owner!=null&&id!=null){val preview=SeraMessagePreview.incomingCall(this,owner,id);if(preview!=null){val image=preview.avatar?.let{url->preview.senderId?.let{SeraNotificationAvatars.load(this,owner,it,url)}};SeraPush.enrichCall(this,message.data,preview,image)}};return}
+        if(message.data["kind"]=="voice_call"){SeraPush.publishIncomingCall(this,message.data);SeraPush.notifyCall(this,message.data);if(!SeraMessageAlerts.isForeground()){val owner=message.data["recipient_id"];val id=message.data["call_id"];if(owner!=null&&id!=null){val preview=SeraMessagePreview.incomingCall(this,owner,id);if(preview!=null){val image=preview.avatar?.let{url->preview.senderId?.let{SeraNotificationAvatars.load(this,owner,it,url)}};SeraPush.enrichCall(this,message.data,preview,image)}}};return}
         if(message.data["kind"] in listOf("message","company_message") && message.data.containsKey("message_id")){val result=SeraMessagePreview.fetch(this,message.data);if(result.suppressed)return;val preview=result.preview;SeraMessageAlerts.receive(this,message.data,preview);if(preview?.senderId!=null&&preview.avatar!=null){val owner=message.data["recipient_id"];if(owner!=null){val image=SeraNotificationAvatars.load(this,owner,preview.senderId,preview.avatar);SeraMessageAlerts.enrichAvatar(this,message.data,preview,image)}};return}
         SeraPush.notify(this,message.data["kind"]?:"activity",message.data["title"]?:"Sera",message.data["body"]?:"You have a new update.")
     }
