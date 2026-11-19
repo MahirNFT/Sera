@@ -197,7 +197,7 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
             if(!fresh.optBoolean("enabled"))error("Secure calling access unavailable. Try again later.")
             if(cancelRequested){cleanup();return@launch};config=fresh
             if(accept){val s=row?:error("Call ended.");val answer=prepareWithFallback(fresh,s);if(cancelRequested){end("decline",target=s);return@launch};val next=parseCall(callRequest(token,"sera_call_transition",payload().put("p_id",s.id).put("p_action","accept").put("p_answer",answer)))?:error("Call ended.");if(!next.live)error("Call ended.");row=next;if(cancelRequested){end("end",target=next);return@launch};scope.launch(Dispatchers.IO){SeraPush.dispatch(token,"voice_call_dismiss",next.id)};if(started==0L){phase="Connecting…";if(recoverySince==0L)recoverySince=SystemClock.elapsedRealtime()}}
-            else{val offer=prepareWithFallback(fresh,null);if(cancelRequested){cleanup();return@launch};val request=payload().put("p_id",UUID.randomUUID().toString()).put("p_offer",offer);if(videoMode)request.put("p_quality",videoCap);val s=parseCall(callRequest(token,if(videoMode)"sera_call_start_video" else "sera_call_start",request))?:error("Call unavailable.");row=s;if(cancelRequested){end("end",target=s);return@launch};phase="Calling…";if(!videoMode)scope.launch(Dispatchers.IO){SeraPush.dispatch(token,"voice_call",s.id)}}
+            else{val offer=prepareWithFallback(fresh,null);if(cancelRequested){cleanup();return@launch};val request=payload().put("p_id",UUID.randomUUID().toString()).put("p_offer",offer);if(videoMode)request.put("p_quality",videoCap);val s=parseCall(callRequest(token,if(videoMode)"sera_call_start_video" else "sera_call_start",request))?:error("Call unavailable.");row=s;if(cancelRequested){end("end",target=s);return@launch};phase="Calling…";scope.launch(Dispatchers.IO){SeraPush.dispatch(token,"voice_call",s.id)}}
         }catch(e:kotlinx.coroutines.TimeoutCancellationException){if(accept)end(if(cancelRequested)"decline" else "fail",if(cancelRequested)"" else "Call preparation timed out.")else{val cancelled=cancelRequested;cleanup();if(!cancelled)error="Call preparation timed out."}}catch(e:CancellationException){if(cancelRequested){if(accept)end("decline",target=row)else{finishSummary("Call cancelled",row);cleanup()}}else{cleanup();throw e}}catch(e:LinkageError){android.util.Log.e("SeraRtc","Native call engine linkage failure",e);if(accept)end("fail","Voice engine could not start. Update Sera.")else{cleanup();error="Voice engine could not start. Update Sera."}}catch(e:Exception){android.util.Log.e("SeraRtc","Call preparation failed: "+e.javaClass.simpleName);if(accept)end("fail",e.message?:"Call unavailable.")else{val cancelled=cancelRequested;if(!cancelled)finishSummary(if(e is SeraRelayUnavailable)"Unable to connect" else "Call unavailable",row,e.message?:"Try again.");cleanup()}}finally{busy=false}}
     }
     var permissionAccept by remember{mutableStateOf(false)}
@@ -233,7 +233,7 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
         permissionAccept=accept
         if(android.os.Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){error="Enable SERA notifications in Android settings before starting a call.";return}
         if(accept&&row?.state!="ringing")return
-        if(!accept&&video&&(videoAccess?.optBoolean("enabled")!=true||videoAccess?.optBoolean("peer_ready")!=true)){error="Video unavailable. Check recipient availability or subscription.";return}
+        if(!accept&&video&&(videoAccess?.optBoolean("enabled")!=true)){error="Video unavailable. Check recipient availability or subscription.";return}
         if(!accept&&video&&requestedQuality!="standard"&&videoAccess?.optBoolean("premium")!=true){error="Subscription required";return}
         videoMode=if(accept)row?.mediaMode=="video" else video
         cameraWanted=videoMode&&withCamera
@@ -379,13 +379,16 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
     if(host==null)IconButton(onClick={if(active)minimized=false else request(false)},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.Call,voiceText(if(active)"Return to call" else "Voice call"),tint=if(MaterialTheme.colorScheme.surface.luminance()<.5f)Color(0xFFC4B5FD) else Color(0xFF4C1D95))}
     if(host==null&&videoAccess?.optBoolean("enabled")==true&&!active)IconButton(onClick={videoPicker=true},modifier=Modifier.size(44.dp)){Icon(Icons.Outlined.Videocam,voiceText("Video call"),tint=ink)}
     if(videoPicker&&!active){
-        val premium=videoAccess?.optBoolean("premium")==true;val ready=videoAccess?.optBoolean("peer_ready")==true
+        val premium=videoAccess?.optBoolean("premium")==true
         AlertDialog(onDismissRequest={videoPicker=false},title={Text(voiceText("Video quality"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(voiceText("Video adapts to your network. Voice always comes first."))
-            if(!ready)Text(voiceText("Recipient must open Sera to receive video calls."))
+            Text(voiceText("Sera can ring while closed when call notifications are enabled and the phone has internet. If the phone is offline, the call appears as missed."))
+            OutlinedButton(onClick={request(false,true,true,if(premium)"super_hd" else "standard")},modifier=Modifier.fillMaxWidth()){
+                Icon(Icons.Outlined.Videocam,null);Spacer(Modifier.width(8.dp));Text(voiceText("Adaptive · Recommended")+" · "+voiceText("Free"))
+            }
             listOf("standard" to "Standard · 480p","hd" to "HD · 720p","super_hd" to "Super HD · 1080p").forEach{(q,label)->
-                OutlinedButton(onClick={request(false,true,true,q)},enabled=ready&&(q=="standard"||premium),modifier=Modifier.fillMaxWidth()){
-                    Icon(if(q!="standard"&&!premium)Icons.Outlined.Lock else Icons.Outlined.Videocam,null);Spacer(Modifier.width(8.dp));Text(label+" · "+voiceText(if(q=="standard")"Free" else "Premium"))
+                OutlinedButton(onClick={request(false,true,true,q)},enabled=q=="standard"||premium,modifier=Modifier.fillMaxWidth()){
+                    Icon(if(q!="standard"&&!premium)Icons.Outlined.Lock else Icons.Outlined.Videocam,null);Spacer(Modifier.width(8.dp));Text(label+" · "+voiceText(if(q=="standard"||premium)"Free" else "Premium"))
                 }
             }
             if(!premium)Text(voiceText("HD and Super HD require an active subscription."))
