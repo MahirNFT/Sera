@@ -109,11 +109,13 @@ internal val LocalSeraGlobalCall=staticCompositionLocalOf<SeraGlobalCallState?>{
     LaunchedEffect(token,userId,lifecycle,state){
         if(token.isBlank()||userId.isBlank())return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
-            while(true){
-                if(!state.pinned){
+            kotlinx.coroutines.coroutineScope{
+                suspend fun discover(callId:String?=null){
+                    if(state.pinned)return
                     try{
                         val result=withContext(Dispatchers.IO){
-                            val raw=chatRpc(token,"sera_call_media_pending_incoming",JSONObject()).first
+                            val raw=if(callId==null)chatRpc(token,"sera_call_media_pending_incoming",JSONObject()).first
+                                else chatRpc(token,"sera_call_incoming",JSONObject().put("p_id",callId)).first
                             val j=raw?.takeUnless{it=="null"}?.let{JSONObject(it)}
                             if(j==null)null else {
                                 val id=j.optString("id");val conversation=j.optString("conversation_id");val caller=j.optString("caller")
@@ -128,9 +130,10 @@ internal val LocalSeraGlobalCall=staticCompositionLocalOf<SeraGlobalCallState?>{
                             }
                         }
                         if(result!=null)state.discover(result.first,result.second,result.third)
-                    }catch(e:CancellationException){throw e}catch(_:Exception){/* FCM and per-thread polling remain available. */}
+                    }catch(e:CancellationException){throw e}catch(_:Exception){/* Push events and fallback polling both use the same authorized RPC. */}
                 }
-                delay(8000)
+                launch{SeraPush.incomingCallEvents.collect{callId->discover(callId)}}
+                while(true){discover();delay(8000)}
             }
         }
     }
