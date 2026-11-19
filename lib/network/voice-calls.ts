@@ -71,6 +71,7 @@ export async function startVideoCall(conversation:string,id:string,offer:string,
  if(!validMessageId(id)||typeof offer!=="string"||offer.length>65536||!["standard","hd","super_hd"].includes(quality))throw Error("Invalid video call.");
  const {data,error}=await db.rpc("sera_call_start_video",{p_conversation:conversation,p_id:id,p_offer:offer,p_quality:quality});
  if(error||!data)throw Error("Video unavailable. Check recipient availability or subscription.");
+ after(async()=>{try{await sendIncomingCallPush(db,id);}catch{console.error("Video call push failed");}});
  return data;
 }
 export async function setVideoQuality(conversation:string,id:string,quality:VideoQuality):Promise<CallSession|null>{
