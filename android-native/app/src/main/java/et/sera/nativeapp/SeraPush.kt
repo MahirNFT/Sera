@@ -181,7 +181,7 @@ internal object SeraPush {
         val public=NotificationCompat.Builder(context,CALL_CHANNEL).setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle("Sera").setContentText(incomingLabel).build()
         val person=androidx.core.app.Person.Builder().setName(preview?.title?:"Sera").apply{if(preview?.senderId!=null){setKey(preview.senderId);setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(image?:SeraNotificationAvatars.initials(preview.title)))}}.build()
         return NotificationCompat.Builder(context,CALL_CHANNEL).setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle(preview?.title?:incomingLabel).setContentText("$incomingLabel · ${context.voiceText(\"Tap to answer\")}").setCategory(NotificationCompat.CATEGORY_CALL)
+            .setContentTitle(preview?.title?:incomingLabel).setContentText("$incomingLabel · ${context.voiceText("Tap to answer")}").setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).setPriority(NotificationCompat.PRIORITY_HIGH)
             .setTimeoutAfter(remaining.coerceAtMost(45000)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(pi)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(person,decline,answer))
