@@ -261,10 +261,12 @@ const voiceWords:Record<string,[string,string]>={
     "Bilbiluuf biraawzara keessatti hayyama maayikiroofonii kenni."
   ],
   "Video call": ["የቪዲዮ ጥሪ","Bilbila viidiyoo"],
+  "Adaptive · Recommended": ["ተስማሚ · የሚመከር","Madaqaa · Kan gorfamu"],
+  "Tap to answer": ["ለመመለስ ይንኩ","Deebisuuf tuqi"],
   "Incoming video call": ["ገቢ የቪዲዮ ጥሪ","Bilbila viidiyoo dhufaa"],
   "Video quality": ["የቪዲዮ ጥራት","Qulqullina viidiyoo"],
   "Video adapts to your network. Voice always comes first.": ["ቪዲዮው ከኔትወርክዎ ጋር ይስማማል። ድምፅ ቅድሚያ ይሰጠዋል።","Viidiyoon neetworkii keetitti madaqa. Sagaleen dursa qaba."],
-  "Recipient must open Sera Web to receive video calls.": ["የቪዲዮ ጥሪ ለመቀበል ተቀባዩ Sera Web መክፈት አለበት።","Fudhataan bilbila viidiyoo fudhachuuf Sera Web banuu qaba."],
+  "Sera can ring while closed when call notifications are enabled and the phone has internet. If the phone is offline, the call appears as missed.": ["የጥሪ ማሳወቂያዎች ከበሩ እና ስልኩ ኢንተርኔት ካለው Sera ተዘግቶ ሳለም ሊደውል ይችላል። ስልኩ ከመስመር ውጭ ከሆነ ጥሪው እንደ ያመለጠ ይታያል።","Beeksisni bilbilaa yoo baname fi bilbilichi intarneetii qabaate, Seraan yeroo cufamee jiruttis bilbila beeksisuu danda’a. Bilbilichi interneetii hin qabne yoo ta’e, bilbilli darbe jedhamee mul’ata."],
   "Free": ["ነፃ","Bilisa"],
   "Premium": ["ፕሪሚየም","Premium"],
   "HD and Super HD require an active subscription.": ["HD እና Super HD ንቁ ደንበኝነት ይፈልጋሉ።","HD fi Super HD miseensummaa kaffaltii hojiirra jiru barbaadu."],
