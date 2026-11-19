@@ -4,7 +4,7 @@ import {webPushConfig} from "@/lib/network/web-push-config";
 
 /** FCM HTTP v1 sender. Secrets are server-side only; never use NEXT_PUBLIC_ keys. */
 type ServiceAccount = { project_id: string; client_email: string; private_key: string };
-type PushPayload = { title: string; body: string; url: string; kind: string; callId?:string; recipientId?:string; expiresAt?:string; messageId?:string; conversationId?:string };
+type PushPayload = { title: string; body: string; url: string; kind: string; callId?:string; recipientId?:string; expiresAt?:string; mediaMode?:"voice"|"video"; messageId?:string; conversationId?:string };
 type PushResult = { delivered: number; invalidTokens: string[]; failed: number };
 const b64 = (value: string) => Buffer.from(value).toString("base64url");
 let cached: { token: string; expiresAt: number } | null = null;
@@ -72,9 +72,9 @@ export async function sendProfessionalPush(tokens: string[], payload: PushPayloa
           body: JSON.stringify({ message: {
             token: deviceToken,
             ...(nativeAndroid || ["message","space_message","missed_call"].includes(payload.kind)&&webPushConfig() ? {} : { notification: { title: payload.title.slice(0,100), body: payload.body.slice(0,200) } }),
-            data: { url: safeUrl, kind: payload.kind.slice(0, 50), title: payload.title.slice(0, 100), body: payload.body.slice(0, 200), ...(payload.recipientId?{recipient_id:payload.recipientId}:{}), ...(payload.messageId&&payload.conversationId?{message_id:payload.messageId,conversation_id:payload.conversationId}:{}), ...(payload.callId?{call_id:payload.callId,expires_at:payload.expiresAt??""}:{}) },
+            data: { url: safeUrl, kind: payload.kind.slice(0, 50), title: payload.title.slice(0, 100), body: payload.body.slice(0, 200), ...(payload.recipientId?{recipient_id:payload.recipientId}:{}), ...(payload.messageId&&payload.conversationId?{message_id:payload.messageId,conversation_id:payload.conversationId}:{}), ...(payload.callId?{call_id:payload.callId,expires_at:payload.expiresAt??""}:{}), ...(payload.mediaMode?{media_mode:payload.mediaMode}:{}) },
             android: { priority: "high", ...(ttl!==null?{ttl:`${Math.min(ttl,ttlCap)}s`}:{}) },
-            ...(ttl!==null||payload.messageId?{webpush:{...(ttl!==null?{headers:{TTL:String(Math.min(ttl,ttlCap))}}:{}),...(payload.messageId&&!(["message","space_message","missed_call"].includes(payload.kind)&&webPushConfig())?{notification:{tag:"sera-"+payload.kind+"-"+(payload.kind==="missed_call"?payload.messageId:payload.conversationId)}}:{})}}:{}),
+            ...(ttl!==null||payload.messageId||payload.kind==="voice_call"?{webpush:{...(ttl!==null?{headers:{TTL:String(Math.min(ttl,ttlCap))}}:{}),...(payload.kind==="voice_call"?{fcm_options:{link:"https://sera.hisabtech.com"+safeUrl}}:{}),...(payload.messageId&&!(["message","space_message","missed_call"].includes(payload.kind)&&webPushConfig())?{notification:{tag:"sera-"+payload.kind+"-"+(payload.kind==="missed_call"?payload.messageId:payload.conversationId)}}:{})}}:{}),
           } }),
           signal: AbortSignal.timeout(10000), cache: "no-store",
         },
