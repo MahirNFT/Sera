@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { enqueueAndDispatchMessage } from "@/lib/network/message-push-recovery";
 import { sendProfessionalPush } from "@/lib/network/firebase-push";
 
-type Notification = { title: string; body: string; url: string; kind: string; callId?:string; recipientId?:string; expiresAt?:string; messageId?:string; conversationId?:string };
+type Notification = { title: string; body: string; url: string; kind: string; callId?:string; recipientId?:string; expiresAt?:string; mediaMode?:"voice"|"video"; messageId?:string; conversationId?:string };
 /** Server-only delivery; the service role is never exposed to browsers or authenticated users. */
 export async function notifyProfessionalDevices(recipientId: string, notification: Notification) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
