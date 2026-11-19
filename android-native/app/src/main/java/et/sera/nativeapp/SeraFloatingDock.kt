@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,11 +58,22 @@ internal fun SeraFloatingDock(
     Column(
         Modifier.fillMaxWidth().testTag("sera_dock_root")
             .background(colors.surface.copy(alpha = .98f))
-            .testTag("sera_dock_surface")
     ) {
-        HorizontalDivider(color = colors.outlineVariant.copy(alpha = .68f), thickness = .7.dp)
+        Column(
+            Modifier.fillMaxWidth().height(58.dp)
+                .background(colors.surface.copy(alpha = .98f))
+                .drawBehind {
+                    drawLine(
+                        color = colors.outlineVariant.copy(alpha = .68f),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, 0f),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+                .testTag("sera_dock_surface")
+        ) {
         Row(
-            Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp),
+            Modifier.fillMaxSize().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -111,6 +123,7 @@ internal fun SeraFloatingDock(
                     }
                 }
             }
+        }
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
