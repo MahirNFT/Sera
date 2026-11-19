@@ -57,7 +57,7 @@ internal object SeraPush {
     fun channel(context:Context){
         val manager=context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL,"SERA notifications",NotificationManager.IMPORTANCE_HIGH).apply{description="Messages and professional activity";enableVibration(true);setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())})
-        manager.createNotificationChannel(NotificationChannel(CALL_CHANNEL,"SERA voice calls",NotificationManager.IMPORTANCE_HIGH).apply{description="Incoming voice calls";enableVibration(true);vibrationPattern=longArrayOf(0,350,250,350);lockscreenVisibility=android.app.Notification.VISIBILITY_PRIVATE;setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())})
+        manager.createNotificationChannel(NotificationChannel(CALL_CHANNEL,"SERA calls",NotificationManager.IMPORTANCE_HIGH).apply{description="Incoming voice and video calls";enableVibration(true);vibrationPattern=longArrayOf(0,350,250,350);lockscreenVisibility=android.app.Notification.VISIBILITY_PRIVATE;setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())})
         SeraNotificationSounds.createChannels(context)
     }
     private fun prefs(context:Context)=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
@@ -181,7 +181,7 @@ internal object SeraPush {
         val public=NotificationCompat.Builder(context,CALL_CHANNEL).setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle("Sera").setContentText(incomingLabel).build()
         val person=androidx.core.app.Person.Builder().setName(preview?.title?:"Sera").apply{if(preview?.senderId!=null){setKey(preview.senderId);setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(image?:SeraNotificationAvatars.initials(preview.title)))}}.build()
         return NotificationCompat.Builder(context,CALL_CHANNEL).setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle(preview?.title?:incomingLabel).setContentText(context.voiceText("Tap to answer")).setCategory(NotificationCompat.CATEGORY_CALL)
+            .setContentTitle(preview?.title?:incomingLabel).setContentText("$incomingLabel · ${context.voiceText(\"Tap to answer\")}").setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).setPriority(NotificationCompat.PRIORITY_HIGH)
             .setTimeoutAfter(remaining.coerceAtMost(45000)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(pi)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(person,decline,answer))
