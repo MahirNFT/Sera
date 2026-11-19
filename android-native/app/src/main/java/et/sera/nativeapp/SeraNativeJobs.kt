@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -84,6 +85,7 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
     val context = LocalContext.current
     val linkHandler=androidx.compose.ui.platform.LocalUriHandler.current
     var search by rememberSaveable(userId) { mutableStateOf("") }
+    var selectedWorkType by rememberSaveable(userId) { mutableStateOf("All") }
     val jobsListState=rememberLazyListState()
     var jobs by remember(userId,token) { mutableStateOf<List<NativeJob>>(emptyList()) }
     var cachedJobs by remember(userId,token){mutableStateOf(false)}
@@ -115,11 +117,19 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
         }
         error=result.second;loading=false
     }
-    val filtered = remember(jobs, search) {
-        jobs.filter {
+    val workTypeOptions = listOf("All", "Full-time", "Part-time", "Contract", "Internship", "Remote")
+    val filtered = remember(jobs, search, selectedWorkType) {
+        jobs.filter { job ->
             val query = search.trim()
-            query.isBlank() || listOf(it.title, it.company, it.location, it.workType)
+            val matchesQuery = query.isBlank() || listOf(job.title, job.company, job.location, job.workType)
                 .any { field -> field.contains(query, ignoreCase = true) }
+            val normalizedType = job.workType.replace("-", " ").replace("_", " ")
+            val matchesType = when (selectedWorkType) {
+                "All" -> true
+                "Remote" -> listOf(job.workType, job.location).any { it.contains("remote", ignoreCase = true) }
+                else -> normalizedType.contains(selectedWorkType.replace("-", " "), ignoreCase = true)
+            }
+            matchesQuery && matchesType
         }
     }
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -130,14 +140,14 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Opportunities", fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold, color = Color(0xFF183B40))
-                Text("Discover your next chapter.",
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFF657A7E))
+                Text("Jobs Marketplace", fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text("Find roles and connect with employers.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Button(onClick = { showCreate = true },
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087E83)),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Outlined.Add, contentDescription = null,
@@ -156,8 +166,14 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(12.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            workTypeOptions.forEach { type ->
+                FilterChip(selected = selectedWorkType == type, onClick = { selectedWorkType = type }, label = { Text(type) })
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("${filtered.size} opportunities", color = Color(0xFF087E83), fontWeight = FontWeight.SemiBold)
+            Text("${filtered.size} opportunities", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             TextButton(onClick = { reload++ }, enabled = !loading) { Text("Refresh") }
         }
         if(cachedJobs)Text("Saved opportunities · checking availability",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -179,17 +195,17 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
                 ElevatedCard(
                     onClick = { selected = job },
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = Color.White),
+                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth().animateContentSize()
                 ) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(job.title, color = Color(0xFF183B40), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(job.company.ifBlank { "Employer" }, color = Color(0xFF087E83), fontWeight = FontWeight.Medium)
+                        Text(job.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(job.company.ifBlank { "Employer" }, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                         Text(listOf(job.location, job.workType).filter { it.isNotBlank() }.joinToString("  ·  "),
-                            color = Color(0xFF64787B), fontSize = 12.sp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         if (job.description.isNotBlank())
-                            Text(job.description, maxLines = 3, overflow = TextOverflow.Ellipsis, color = Color(0xFF183B40))
-                        Text("View opportunity  →", color = Color(0xFF087E83), fontWeight = FontWeight.SemiBold)
+                            Text(job.description, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                        Text("View opportunity  →", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -214,8 +230,8 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
                 Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 30.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(job.title, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color(0xFF183B40))
-                Text(job.company, color = Color(0xFF087E83), fontWeight = FontWeight.SemiBold)
+                Text(job.title, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(job.company, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 Text(listOf(job.location, job.workType).filter { it.isNotBlank() }.joinToString(" · "))
                 HorizontalDivider()
                 Text("About the role", fontWeight = FontWeight.Bold)
@@ -224,7 +240,7 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
                     Text("Requirements", fontWeight = FontWeight.Bold)
                     Text(job.requirements, maxLines = 8)
                 }
-                Text("Listings are submitted by employers. Never pay to apply.", fontSize = 12.sp, color = Color.Gray)
+                Text("Listings are submitted by employers. Never pay to apply.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if(contactError.isNotBlank()) Text(contactError,color=MaterialTheme.colorScheme.error)
                 FilledTonalButton(onClick={contacting=true;contactError="";scope.launch{val (id,e)=withContext(Dispatchers.IO){startCompanyJobChat(token,job.id)};contacting=false;if(id!=null){selected=null;companyChat=id}else contactError=e}},enabled=!contacting && userId.isNotBlank()&&liveJobs,modifier=Modifier.fillMaxWidth().heightIn(min=50.dp),shape=RoundedCornerShape(16.dp)){Text(if(contacting)"Opening conversation…" else "Message company") }
                 Button(
@@ -233,7 +249,7 @@ fun SeraNativeJobs(token: String, userId: String, modifier: Modifier = Modifier)
                         selected=null;linkHandler.openUri("https://sera.hisabtech.com/jobs/" + Uri.encode(job.id))
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087E83))
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) { Text("View full listing on SERA") }
             }
         }

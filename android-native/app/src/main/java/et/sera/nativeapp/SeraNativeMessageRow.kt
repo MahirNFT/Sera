@@ -147,6 +147,7 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                         }
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         if(own&&time.isNotBlank())Text(time,color=muted,fontSize=10.sp,maxLines=1,modifier=Modifier.testTag("sera_message_time_"+message.id))
+                        if(!message.unsent&&!readOnly&&!selectionMode) IconButton(onClick={onMenu(false);optionsOpen=true},modifier=Modifier.size(30.dp).semantics{contentDescription="Message options"}){Icon(Icons.Outlined.MoreVert,null,Modifier.size(17.dp),tint=if(own)palette.outgoingMeta else muted)}
                         Box {
                             if(kotlin.math.abs(swipe)>4f)Box(Modifier.align(if(own)Alignment.CenterEnd else Alignment.CenterStart).size(36.dp),contentAlignment=Alignment.Center){Icon(Icons.Outlined.Reply,null,tint=accent.copy(alpha=(kotlin.math.abs(swipe)/swipeThreshold).coerceIn(.25f,1f)),modifier=Modifier.size(20.dp))}
                             SeraCompactMessageBubble(own=own,
@@ -175,7 +176,6 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                                 }
                                 Row(verticalAlignment=Alignment.CenterVertically){
                                     if((own&&!message.unsent&&!read)||(message.editedAt.isNotBlank()&&!message.unsent))Column{SeraCompactReceipt("",own&&!message.unsent,delivered,read,if(own&&!message.unsent)palette.outgoingMeta else muted,edited=message.editedAt.isNotBlank()&&!message.unsent)}
-                                    if(!message.unsent&&!readOnly&&!selectionMode)IconButton(onClick={onMenu(false);optionsOpen=true},modifier=Modifier.size(28.dp).semantics{contentDescription="Message options"}){Icon(Icons.Outlined.MoreVert,null,Modifier.size(15.dp),tint=if(own)palette.outgoingMeta else muted)}
                                 }
                         }
 

@@ -36,11 +36,11 @@ import androidx.compose.ui.unit.sp
 
 /** Shared signature geometry; footer destinations retain their exact existing shapes. */
 @Composable internal fun SeraDockGlyph(section:String,tint:Color,modifier:Modifier=Modifier){
-    val key=when(section){"Home"->"Home";"Network"->"PeopleOutline";"Explore"->"Explore";"Search"->"Search";"Jobs"->"WorkOutline";"Inbox"->"Inbox";else->"AccountCircle"}
+    val key=when(section){"Home"->"Home";"Search"->"Search";"Explore"->"Explore";"Notifications"->"NotificationsNone";"Inbox"->"Inbox";"Network"->"PeopleOutline";"Jobs"->"WorkOutline";else->"AccountCircle"}
     SeraSignatureGlyph(key,tint,modifier,size=23.dp)
 }
 
-/** Edge-docked, safe-area-aware glass surface; no extra bottom margin. */
+/** Full-width, pinned navigation dock inspired by Sera's approved social-feed reference. */
 @Composable
 internal fun SeraFloatingDock(
     selected: String,
@@ -48,72 +48,70 @@ internal fun SeraFloatingDock(
     onNavigate: (String) -> Unit,
     canCompose: Boolean = true,
     profileAvatarUrl: String? = null,
-    inboxCount: Int = 0
+    inboxCount: Int = 0,
+    notificationCount: Int = 0
 ) {
-    val colors=MaterialTheme.colorScheme
-    val dockActive=colors.primary
-    val dockIdle=colors.onSurfaceVariant
-    val haptics=androidx.compose.ui.platform.LocalHapticFeedback.current
-    Box(Modifier.fillMaxWidth().testTag("sera_dock_root").navigationBarsPadding().padding(horizontal=12.dp),contentAlignment=Alignment.BottomCenter){
-    Surface(
-        color = colors.surface.copy(alpha=.96f),
-        shape = RoundedCornerShape(32.dp),
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        shadowElevation = 1.dp,
-        tonalElevation = 0.dp,
-        modifier = Modifier.widthIn(max=420.dp).fillMaxWidth().testTag("sera_dock_surface")
+    val colors = MaterialTheme.colorScheme
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val purple = Color(0xFF7654D6)
+    Column(
+        Modifier.fillMaxWidth().testTag("sera_dock_root")
+            .background(colors.surface.copy(alpha = .98f))
+            .testTag("sera_dock_surface")
     ) {
+        HorizontalDivider(color = colors.outlineVariant.copy(alpha = .68f), thickness = .7.dp)
         Row(
-            Modifier.fillMaxWidth()
-                .height(58.dp).padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             sections.forEach { section ->
                 val active = selected == section
-                val exploreLabel = androidx.compose.ui.res.stringResource(R.string.explore_title)
+                val description = when (section) {
+                    "Explore" -> androidx.compose.ui.res.stringResource(R.string.explore_title)
+                    "Inbox" -> if (inboxCount > 0) "Messages, $inboxCount unread" else "Messages"
+                    "Notifications" -> if (notificationCount > 0) "Notifications, $notificationCount unread" else "Notifications"
+                    else -> section
+                }
+                val count = when (section) {
+                    "Inbox" -> inboxCount
+                    "Notifications" -> notificationCount
+                    else -> 0
+                }
                 val tint by animateColorAsState(
-                    targetValue = if (active) dockActive else dockIdle,
+                    targetValue = if (active) colors.primary else colors.onSurfaceVariant,
                     animationSpec = spring(),
                     label = "dock tint"
                 )
-                val scale by animateFloatAsState(if (active) 1.04f else 1f, spring(), label = "dock icon scale")
+                val scale by animateFloatAsState(if (active) 1.06f else 1f, spring(), label = "dock icon scale")
                 Column(
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .testTag("sera_dock_"+section)
-                        .semantics { this.selected=active;contentDescription=when(section){"Explore"->exploreLabel;"Search"->"Search";"Inbox"->if(inboxCount>0)"Messages, $inboxCount unread" else "Messages";else->section} }
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                        .clip(CircleShape)
+                        .testTag("sera_dock_" + section)
+                        .semantics { this.selected = active; contentDescription = description }
                         .clickable(
                             enabled = true,
                             role = Role.Tab,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(bounded = true)
-                        ) { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onNavigate(section) }
-                        .padding(vertical = 6.dp),
+                        ) {
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            onNavigate(section)
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    if (section == "Profile" && !profileAvatarUrl.isNullOrBlank()) {
-                        SeraMediaImage(
-                            url = profileAvatarUrl,
-                            description = "Your profile",
-                            widthPx = 96, heightPx = 96,
-                            modifier = Modifier.size(26.dp).clip(CircleShape)
-                        )
-                    } else if(section == "Inbox") {
-                        BadgedBox(badge={if(inboxCount>0)Badge(containerColor=dockActive,contentColor=colors.onPrimary){Text(if(inboxCount>99)"99+" else inboxCount.toString(),fontSize=10.sp,fontWeight=FontWeight.Bold)}}){
-                            SeraDockGlyph(section,tint,Modifier.graphicsLayer{scaleX=scale;scaleY=scale})
-                        }
-                    } else {
-                        SeraDockGlyph(section,tint,Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
+                    BadgedBox(badge = {
+                        if (count > 0) Badge(
+                            containerColor = purple,
+                            contentColor = Color.White
+                        ) { Text(if (count > 99) "99+" else count.toString(), fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                    }) {
+                        SeraDockGlyph(section, tint, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(24.dp))
                     }
-                    Spacer(Modifier.height(5.dp))
-                    Box(Modifier.size(width = if (active) 11.dp else 3.dp, height = 3.dp)
-                        .background(if (active) dockActive else Color.Transparent, CircleShape))
-                    
                 }
             }
         }
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
-}
 }

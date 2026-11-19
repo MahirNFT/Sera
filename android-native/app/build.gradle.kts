@@ -78,6 +78,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
+    implementation("androidx.biometric:biometric:1.1.0")
     if (!platformCallSmoke) {
         androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
         androidTestImplementation("androidx.compose.ui:ui-test-junit4")

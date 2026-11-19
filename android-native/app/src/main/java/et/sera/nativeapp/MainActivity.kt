@@ -132,6 +132,9 @@ internal fun SeraApp(
     pushKind:String?=null, onPushConsumed:()->Unit={}
 ) {
     val session = remember { SessionStore(context) }
+    val securityPreferences = remember(context) { context.getSharedPreferences("sera_security", Context.MODE_PRIVATE) }
+    var appLockEnabled by remember { mutableStateOf(securityPreferences.getBoolean("app_lock_enabled", false)) }
+    var appLocked by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -156,7 +159,7 @@ internal fun SeraApp(
         val refresh=withContext(Dispatchers.IO){session.readRefreshToken()}
         if(refresh!=null){
             val result=withContext(Dispatchers.IO){authenticate("refresh_token",refresh)}
-            if(result.first!=null){accessToken=result.first;result.third?.let{session.saveRefreshToken(it)}}
+            if(result.first!=null){accessToken=result.first;result.third?.let{session.saveRefreshToken(it)};if(securityPreferences.getBoolean("app_lock_enabled",false))appLocked=true}
             else if(result.second==SERA_EXPIRED_SESSION){session.clear()}
             else restoreError=result.second
         }
@@ -285,6 +288,9 @@ internal fun SeraApp(
         if (updateInitialized && activeDownloadId == null && now - lastUpdateCheckElapsed >= 30L * 60L * 1000L) startUpdateCheck()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { updateForeground = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (accessToken != null && securityPreferences.getBoolean("app_lock_enabled", false)) appLocked = true
+    }
     LaunchedEffect(updateForeground,updateInitialized) {
         if (!updateForeground || !updateInitialized) return@LaunchedEffect
         while (true) {
@@ -366,6 +372,7 @@ internal fun SeraApp(
         if (result.first != null) {
             val (token, refreshToken) = result.first!!
             session.saveRefreshToken(refreshToken)
+            appLocked = securityPreferences.getBoolean("app_lock_enabled", false)
             accessToken = token
         }
         // Failures are surfaced on the sign-in screen below.
@@ -490,7 +497,7 @@ internal fun SeraApp(
     SeraPresenceHeartbeat(accessToken.orEmpty(),authenticatedUserId,networkLink.available)
     var dataError by remember { mutableStateOf("") }
     var dataLoading by remember { mutableStateOf(false) }
-    fun signOutSera(){SeraNetworkMemory.clear();SeraAvatarMemory.clear();SeraAccountSnapshot.clear();feedOwner.signOut();runCatching{SeraMessageHistoryCache(context.applicationContext).clear(authenticatedUserId);SeraLocalCache.get(context).clear(authenticatedUserId)};accessToken?.let{token->val uid=authenticatedUserId;scope.launch{SeraPush.unregister(context,token,uid)}};SeraPush.clearLocal(context);session.clear();accessToken=null;authenticatedUserId="";showComposer=false;password="";message="";tab="Home";tabHistory.clear();identity="";profileAvatarUrl=null;profileHeadline="";profileVerified=false;dataError="";dataLoading=false;editProfileRequested=false}
+    fun signOutSera(){SeraNetworkMemory.clear();SeraAvatarMemory.clear();SeraAccountSnapshot.clear();feedOwner.signOut();runCatching{SeraMessageHistoryCache(context.applicationContext).clear(authenticatedUserId);SeraLocalCache.get(context).clear(authenticatedUserId)};accessToken?.let{token->val uid=authenticatedUserId;scope.launch{SeraPush.unregister(context,token,uid)}};SeraPush.clearLocal(context);session.clear();appLocked=false;accessToken=null;authenticatedUserId="";showComposer=false;password="";message="";tab="Home";tabHistory.clear();identity="";profileAvatarUrl=null;profileHeadline="";profileVerified=false;dataError="";dataLoading=false;editProfileRequested=false}
     LaunchedEffect(accessToken,authenticatedUserId){
         val token=accessToken?:return@LaunchedEffect
         if(authenticatedUserId.isNotBlank())return@LaunchedEffect
@@ -569,6 +576,7 @@ internal fun SeraApp(
                             val result = withContext(Dispatchers.IO) { signIn(email.trim(), password) }
                             if (result.first != null) result.third?.let { session.saveRefreshToken(it) }
                             authenticatedUserId = ""
+                            appLocked = result.first != null && securityPreferences.getBoolean("app_lock_enabled", false)
                             accessToken = result.first
                             message = result.second
                             busy = false
@@ -578,9 +586,12 @@ internal fun SeraApp(
                     onAuthenticated = { token, refreshToken ->
                         session.saveRefreshToken(refreshToken)
                         authenticatedUserId = ""
+                        appLocked = securityPreferences.getBoolean("app_lock_enabled", false)
                         accessToken = token
                     }
                 )
+            } else if (appLocked && accessToken != null) {
+                SeraNativeLockScreen(onUnlock={appLocked=false}, onSignOut={signOutSera()})
             } else {
                 BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     val expanded = maxWidth >= 700.dp
@@ -716,7 +727,7 @@ internal fun SeraApp(
                                         "Workspace" -> SeraNativeWorkspace(pageModifier,::navigateTo)
                                         "Settings" -> Column(pageModifier.fillMaxSize()){
                                             SeraCacheSettings(authenticatedUserId,onClear={feedSession?.invalidatePreview();refresh++})
-                                            SeraContentSettings(accessToken ?: "",Modifier.weight(1f)){navigateTo("Profile")}
+                                            SeraContentSettings(accessToken ?: "",Modifier.weight(1f),lockEnabled=appLockEnabled,onSecurityLockChanged={enabled->appLockEnabled=enabled;securityPreferences.edit().putBoolean("app_lock_enabled",enabled).apply();if(!enabled)appLocked=false}){navigateTo("Profile")}
                                         }
                                         "Search" -> SeraUniversalSearch(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Explore" -> SeraExplore(accessToken ?: "", authenticatedUserId, pageModifier)
@@ -836,11 +847,12 @@ private fun BoxScope.SeraChromeOverlays(
     ) {
         SeraFloatingDock(
             selected = selected,
-            sections = listOf("Home", "Network", "Explore", "Jobs", "Inbox"),
+            sections = listOf("Home", "Search", "Explore", "Notifications", "Inbox"),
             onNavigate = onNavigate,
             canCompose = canCompose,
             profileAvatarUrl = profileAvatarUrl,
-            inboxCount = inboxCount
+            inboxCount = inboxCount,
+            notificationCount = notificationCount
         )
     }
 }

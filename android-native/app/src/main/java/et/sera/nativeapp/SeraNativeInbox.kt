@@ -57,8 +57,7 @@ import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.ui.text.style.TextOverflow
 import java.util.UUID
 import android.media.MediaPlayer
-import android.media.ToneGenerator
-import android.media.AudioManager
+import android.media.AudioAttributes
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import kotlinx.coroutines.flow.collectLatest
@@ -553,7 +552,7 @@ private class InboxController(
         get() = thread.attachmentStudio
         set(value) { thread.attachmentStudio = value }
 
-    fun chime(){if(sound)runCatching{val tone=ToneGenerator(AudioManager.STREAM_NOTIFICATION,35);tone.startTone(ToneGenerator.TONE_PROP_BEEP,120);android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({tone.release()},180)}}
+    fun chime(){if(sound)runCatching{val player=MediaPlayer.create(context.applicationContext,R.raw.sera_message_send)?:return@runCatching;player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());player.setOnCompletionListener{it.release()};player.setOnErrorListener{mp,_,_->mp.release();true};player.setVolume(0.72f,0.72f);player.start()}}
     fun loadEarlier(){
         if(historyLimit>=1000||!connectionAvailable)return
         historyLimit=(historyLimit+100).coerceAtMost(1000)
