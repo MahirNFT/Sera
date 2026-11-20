@@ -9,7 +9,8 @@ ALTER TABLE public.sera_videos
   ADD COLUMN IF NOT EXISTS processed_at timestamptz,
   ADD COLUMN IF NOT EXISTS processing_started_at timestamptz,
   ADD COLUMN IF NOT EXISTS processing_attempts integer NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS processing_error text;
+  ADD COLUMN IF NOT EXISTS processing_error text,
+  ADD COLUMN IF NOT EXISTS original_deleted_at timestamptz;
 ALTER TABLE public.sera_videos DROP CONSTRAINT IF EXISTS sera_videos_processed_path_check;
 ALTER TABLE public.sera_videos ADD CONSTRAINT sera_videos_processed_path_check
   CHECK (processed_storage_path IS NULL OR
