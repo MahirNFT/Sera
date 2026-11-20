@@ -44,5 +44,14 @@ USING (
       AND (v.status = 'published' OR v.author_id = (SELECT auth.uid()))
   )
 );
+-- After publishing, other members should receive only the compressed rendition.
+-- Source uploads stay readable by their owner, but never by the broader feed.
+DROP POLICY IF EXISTS sera_video_media_read ON storage.objects;
+CREATE POLICY sera_video_media_read ON storage.objects FOR SELECT TO authenticated
+USING (
+  bucket_id = 'sera-video-media'
+  AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
+);
+
 -- Do not grant authenticated clients INSERT, UPDATE or DELETE in this bucket.
 -- Processing, signed approval, and deletion belong to privileged server processes.
