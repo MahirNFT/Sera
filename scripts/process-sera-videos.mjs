@@ -124,6 +124,13 @@ async function transcode(video) {
       { contentType: "video/mp4", cacheControl: "3600", upsert: true }
     );
     if (uploadError) throw new Error("Processed media upload failed.");
+    // Confirm that private storage actually contains the expected rendition.
+    // Never mark a clip review-ready from a local FFmpeg success alone.
+    const { data: storedRendition, error: storedError } =
+      await db.storage.from(OUTPUT).info(storagePath);
+    if (storedError || !storedRendition || Number(storedRendition.size) !== finalSize) {
+      throw new Error("Processed media could not be verified in private storage.");
+    }
 
     // Processing is NOT moderation. Only the next, separately authorized
     // moderation phase can change pending_review to published.
@@ -137,6 +144,7 @@ async function transcode(video) {
         processing_error: null
       })
       .eq("id", video.id).eq("status", "transcoding")
+      .eq("processing_attempts", Number(video.processing_attempts || 0) + 1)
       .select("id").maybeSingle();
     if (error || !data) throw new Error("Could not finalize processed media record.");
     return { id: video.id, savedBytes: blob.size - finalSize };
@@ -191,6 +199,8 @@ async function main() {
         processing_error: null
       })
       .eq("id", video.id).eq("status", "processing")
+      .eq("processing_attempts", Number(video.processing_attempts || 0))
+      .lt("processing_attempts", MAX_PROCESSING_ATTEMPTS)
       .select("id").maybeSingle();
     if (claimError) throw new Error("Unable to claim video processing job.");
     if (!claimed) continue; // another worker claimed it
@@ -201,7 +211,8 @@ async function main() {
       const message = error instanceof Error ? error.message : "Unknown processing error.";
       await db.from("sera_videos").update({
         status: "processing_failed", processing_error: message.slice(0, 240)
-      }).eq("id", video.id).eq("status", "transcoding");
+      }).eq("id", video.id).eq("status", "transcoding")
+        .eq("processing_attempts", Number(video.processing_attempts || 0) + 1);
       console.error("Video processing failed:", video.id, message);
       process.exitCode = 1;
     }
