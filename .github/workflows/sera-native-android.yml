@@ -9,6 +9,9 @@ on:
     branches: [main]
     paths:
       - 'android-native/**'
+      - 'app/videos/**'
+      - 'components/video/**'
+      - 'lib/video/**'
       - '.github/workflows/sera-native-android.yml'
   workflow_dispatch:
 jobs:
@@ -81,6 +84,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: SERA-Native-Phase1-debug-apk
+          name: SERA-Native-${{ github.event_name == 'pull_request' && 'PR-preview' || 'Phase1' }}-debug-apk
           path: android-native/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
