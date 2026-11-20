@@ -1,0 +1,142 @@
+/**
+ * Sera video processing worker (private backend only).
+ *
+ * Run on a worker host with ffmpeg + ffprobe installed, Node >= 20,
+ * SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY in server-only secrets.
+ * The web app must NOT set SERA_VIDEO_PROCESSING_READY=true until this worker
+ * has been deployed, migrations are applied, and end-to-end tests pass.
+ *
+ * This first pilot has a 40 MB MP4 input limit. Larger videos require a
+ * separate resumable upload design, not an increase in Next.js body limits.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const exec = promisify(execFile);
+const SOURCE = "sera-video-media";
+const OUTPUT = "sera-video-processed";
+const MAX_BYTES = 40_000_000;
+const MAX_SECONDS = 120;
+const url = process.env.SUPABASE_URL;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const maxBatch = Math.min(10, Math.max(1, Number(process.env.SERA_VIDEO_PROCESS_BATCH_SIZE || 2)));
+if (!url || !key) {
+  throw new Error("Missing server-only Supabase worker credentials.");
+}
+const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+async function runTool(executable, args) {
+  return exec(executable, args, { timeout: 120_000, maxBuffer: 128 * 1024 });
+}
+
+function validStoragePath(video) {
+  return (
+    typeof video.storage_path === "string" &&
+    video.storage_path === video.author_id + "/" + video.id + ".mp4" &&
+    /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.mp4$/i.test(video.storage_path)
+  );
+}
+
+async function transcode(video) {
+  const workspace = await mkdtemp(join(tmpdir(), "sera-video-"));
+  try {
+    if (!validStoragePath(video)) throw new Error("Invalid source path.");
+    const sourceFile = join(workspace, "source.mp4");
+    const encodedFile = join(workspace, "encoded.mp4");
+    const { data: blob, error: readError } = await db.storage.from(SOURCE).download(video.storage_path);
+    if (readError || !blob) throw new Error("Source video could not be retrieved.");
+    if (blob.size < 1 || blob.size > MAX_BYTES || blob.size !== Number(video.byte_size)) {
+      throw new Error("Source video size validation failed.");
+    }
+    await writeFile(sourceFile, new Uint8Array(await blob.arrayBuffer()));
+    const { stdout } = await runTool(process.env.FFPROBE_BIN || "ffprobe", [
+      "-v", "error", "-show_streams", "-show_format", "-of", "json", sourceFile
+    ]);
+    const info = JSON.parse(stdout);
+    const duration = Number(info?.format?.duration);
+    if (!Number.isFinite(duration) || duration < 0.1 || Math.ceil(duration) > MAX_SECONDS) {
+      throw new Error("Source video duration is not supported.");
+    }
+    if (!info?.streams?.some((s) => s.codec_type === "video")) {
+      throw new Error("File contains no decodable video stream.");
+    }
+
+    await runTool(process.env.FFMPEG_BIN || "ffmpeg", [
+      "-hide_banner", "-nostdin", "-loglevel", "error", "-y",
+      "-i", sourceFile, "-map", "0:v:0", "-map", "0:a:0?",
+      "-vf", "scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2",
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "29",
+      "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k",
+      "-movflags", "+faststart", "-max_muxing_queue_size", "1024", encodedFile
+    ]);
+    const result = await stat(encodedFile);
+    // Do not increase storage usage for an already optimized original.
+    const compressed = result.size > 0 && result.size < blob.size;
+    const finalFile = compressed ? encodedFile : sourceFile;
+    const finalSize = compressed ? result.size : blob.size;
+    const storagePath = video.author_id + "/" + video.id + "/" +
+      (compressed ? "720p.mp4" : "original.mp4");
+    const { error: uploadError } = await db.storage.from(OUTPUT).upload(
+      storagePath, await readFile(finalFile),
+      { contentType: "video/mp4", cacheControl: "3600", upsert: true }
+    );
+    if (uploadError) throw new Error("Processed media upload failed.");
+
+    // Processing is NOT moderation. Only the next, separately authorized
+    // moderation phase can change pending_review to published.
+    const { data, error } = await db.from("sera_videos")
+      .update({
+        status: "pending_review",
+        duration_seconds: Math.ceil(duration),
+        processed_storage_path: storagePath,
+        processed_byte_size: finalSize,
+        processed_at: new Date().toISOString(),
+        processing_error: null
+      })
+      .eq("id", video.id).eq("status", "transcoding")
+      .select("id").maybeSingle();
+    if (error || !data) throw new Error("Could not finalize processed media record.");
+    return { id: video.id, savedBytes: blob.size - finalSize };
+  } finally {
+    await rm(workspace, { force: true, recursive: true });
+  }
+}
+
+async function main() {
+  const { data: videos, error } = await db.from("sera_videos")
+    .select("id,author_id,storage_path,byte_size,processing_attempts")
+    .eq("status", "processing")
+    .order("created_at", { ascending: true })
+    .limit(maxBatch);
+  if (error) throw new Error("Cannot read video processing queue. Apply phase 1B migration first.");
+
+  for (const video of videos || []) {
+    const { data: claimed, error: claimError } = await db.from("sera_videos")
+      .update({
+        status: "transcoding",
+        processing_started_at: new Date().toISOString(),
+        processing_attempts: Number(video.processing_attempts || 0) + 1,
+        processing_error: null
+      })
+      .eq("id", video.id).eq("status", "processing")
+      .select("id").maybeSingle();
+    if (claimError) throw new Error("Unable to claim video processing job.");
+    if (!claimed) continue; // another worker claimed it
+    try {
+      const outcome = await transcode(video);
+      console.log("Processed video", outcome.id, "saved bytes:", outcome.savedBytes);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown processing error.";
+      await db.from("sera_videos").update({
+        status: "processing_failed", processing_error: message.slice(0, 240)
+      }).eq("id", video.id).eq("status", "transcoding");
+      console.error("Video processing failed:", video.id, message);
+      process.exitCode = 1;
+    }
+  }
+}
+await main();
