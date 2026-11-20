@@ -20,9 +20,9 @@ Failures during probing, encoding, or output upload move to `processing_failed`.
 ## Requirements before enabling uploads
 
 - Apply `20261120213000_sera_video_processing_lifecycle.sql` after the foundational migration in a **nonproduction test environment** first; verify constraints and RLS.
-- Run the worker on a **private backend** with Node 20+, `ffmpeg` and `ffprobe` installed, plus **server-side only** `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never send that key to a phone, browser, frontend build or `NEXT_PUBLIC_` variable.
-- Run `node scripts/process-sera-videos.mjs` on the worker host; schedule repeated invocation only after it is stable and observable. Set `SERA_VIDEO_PROCESS_BATCH_SIZE` conservatively for the host's memory and CPU.
-- Verify end-to-end successful processing, bad media rejection, interrupted uploads, worker restarts, ownership checks, bucket access, failures, and moderate/reject paths.
+- Run the worker on a **private backend** with Node 20+, `ffmpeg` and `ffprobe` installed, plus **server-side only** `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never send that key to a phone, browser, frontend build or `NEXT_PUBLIC_` variable. The optional `Dockerfile.video-worker` bundles FFmpeg and the isolated loop for deployment as a background worker (without an HTTP port).
+- For an isolated one-shot batch run `node scripts/process-sera-videos.mjs`. For a private continuously running service, run `node scripts/video-worker-loop.mjs` (or deploy `Dockerfile.video-worker`). Set `SERA_VIDEO_PROCESS_BATCH_SIZE` conservatively for CPU and memory; the loop uses `SERA_VIDEO_WORKER_INTERVAL_MS` (minimum 10 seconds, default 30 seconds). Stale claims can be recovered after 20 minutes with a maximum of three attempts.
+- Run `npm test` including `tests/video-compression.test.ts` for a real FFmpeg smoke test (requires ffmpeg/ffprobe binaries). Separately verify end-to-end successful processing, bad media rejection, interrupted uploads, worker restarts, ownership checks, bucket access, failures, and moderate/reject paths on staging.
 - Set **`SERA_VIDEO_PROCESSING_READY=true` on the web server only after** the worker is active and end-to-end integration tests pass. Until then the API returns 503 instead of accumulating unprocessed clips.
 
 ## Limits and next work
