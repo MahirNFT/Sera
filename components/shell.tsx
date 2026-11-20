@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home,
+  Clapperboard,
   Search,
   Compass,
   Bookmark,
@@ -58,6 +59,7 @@ export function Shell({
     [
       "/discover",
       "/feed",
+      "/videos",
       "/posts",
       "/members",
       "/dashboard",
@@ -179,7 +181,7 @@ export function Shell({
             <img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={28}/>
           </Link>
         ) : (
-          <Link href={authenticated ? "/feed" : "/"} className="sera-header-wordmark" aria-label="Sera home"><img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={28}/><span>Sera</span></Link>
+          <Link href={authenticated ? "/videos" : "/"} className="sera-header-wordmark" aria-label="Sera home"><img className="sera-signature-brand-symbol" src="/sera-signature-symbol.svg" alt="" width={24} height={28}/><span>Sera</span></Link>
         )}
         {authEntryPage ? (
           <span className="sera-auth-header-balance" aria-hidden="true" />
@@ -322,7 +324,7 @@ export function Shell({
           {children}
         </main>
       )}
-      {verified&&privateWorkspace&&!pathname.startsWith("/network/messages")&&!pathname.startsWith("/messages")&&<nav className="sera-mobile-dock" aria-label="Main navigation">{[{href:"/feed",label:"Home",Icon:Home},{href:"/connections",label:"Network",Icon:UsersRound},{href:"/discover",label:"Discover",Icon:Compass},{href:"/jobs",label:"Jobs",Icon:BriefcaseBusiness},{href:"/network/messages",label:"Messages",Icon:MessagesSquare}].map(({href,label,Icon})=><Link key={href} href={href} aria-label={label} aria-current={navIsActive(pathname,href)?"page":undefined}><Icon size={23} strokeWidth={1.8}/></Link>)}</nav>}
+      {verified&&privateWorkspace&&!pathname.startsWith("/network/messages")&&!pathname.startsWith("/messages")&&<nav className="sera-mobile-dock" aria-label="Main navigation">{[{href:"/videos",label:"Home",Icon:Clapperboard},{href:"/discover",label:"Explore",Icon:Compass},{href:"/videos/create",label:"Create",Icon:Plus},{href:"/jobs",label:"Jobs",Icon:BriefcaseBusiness},{href:profileHref,label:"Profile",Icon:UserRound}].map(({href,label,Icon})=><Link key={href} href={href} aria-label={label} aria-current={navIsActive(pathname,href)?"page":undefined}><Icon size={23} strokeWidth={1.8}/></Link>)}</nav>}
       {!privateWorkspace && !publicMarketingHome && <SiteFooter />}
       <div className="toast" role="status" aria-live="polite">
         {notice && (

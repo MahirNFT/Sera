@@ -10,7 +10,7 @@ create table if not exists public.sera_videos (
   status text not null default 'reserved' check (status in ('reserved','pending_review','published','rejected')),
   created_at timestamptz not null default now(),
   published_at timestamptz,
-  check (storage_path ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.mp4$'),
+  check (storage_path ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp4$'),
   check (split_part(storage_path,'/',1)=author_id::text),
   check (status <> 'published' or published_at is not null)
 );

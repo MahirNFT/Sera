@@ -21,7 +21,7 @@ export function VideoFeed({ videos }: { videos: VideoFeedItem[]; userId: string 
         const index = Number((entry.target as HTMLElement).dataset.index);
         if (entry.intersectionRatio > (best?.ratio ?? 0.65)) best = { index, ratio: entry.intersectionRatio };
       }
-      if (best) setActive(best.index);
+      if (best) { setActive(best.index); setPaused(false); }
     }, { threshold: [0, 0.25, 0.65, 0.9] });
     refs.current.forEach(el => observer.observe(el));
     return () => observer.disconnect();
