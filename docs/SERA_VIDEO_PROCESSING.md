@@ -1,0 +1,35 @@
+# Sera Video — Phase 1B: compression before review
+
+**Status:** development branch / draft PR #73. **Not a production release.**
+
+## What is implemented in this branch
+
+1. Client uploads a short MP4 into the private `sera-video-media` bucket, not PostgreSQL.
+2. API verifies stored byte size, then moves the record from `reserved` to `processing`. A server-side readiness flag prevents accepting uploads before the processor is deployed.
+3. Private Node/FFmpeg worker claims the job, probes/decodes the source, checks the actual duration, and transcodes to H.264/AAC with an upper bound of 720×1280.
+4. If compression produced a smaller file, the worker stores it in private `sera-video-processed`. If the original is already smaller, it uses the verified original instead of making the file bigger.
+5. The processed path, byte size and processing timestamp are recorded; the status becomes `pending_review`. This **does not approve or publish** the video.
+6. The web feed reads **only** `published` rows, signing URLs for processed media exclusively.
+
+## State machine
+
+`reserved → processing → transcoding → pending_review → published`
+
+Failures during probing, encoding, or output upload move to `processing_failed`. Publication requires a **future trusted moderation flow**. Database constraints reject `published` videos without processed output.
+
+## Requirements before enabling uploads
+
+- Apply `20261120213000_sera_video_processing_lifecycle.sql` after the foundational migration in a **nonproduction test environment** first; verify constraints and RLS.
+- Run the worker on a **private backend** with Node 20+, `ffmpeg` and `ffprobe` installed, plus **server-side only** `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never send that key to a phone, browser, frontend build or `NEXT_PUBLIC_` variable.
+- Run `node scripts/process-sera-videos.mjs` on the worker host; schedule repeated invocation only after it is stable and observable. Set `SERA_VIDEO_PROCESS_BATCH_SIZE` conservatively for the host's memory and CPU.
+- Verify end-to-end successful processing, bad media rejection, interrupted uploads, worker restarts, ownership checks, bucket access, failures, and moderate/reject paths.
+- Set **`SERA_VIDEO_PROCESSING_READY=true` on the web server only after** the worker is active and end-to-end integration tests pass. Until then the API returns 503 instead of accumulating unprocessed clips.
+
+## Limits and next work
+
+- Pilot accepts **MP4, at most 40 MB and 120 seconds**. Large uploads over 40 MB are **not supported yet**. Safe large-file uploads will require resumable/chunked transfer, separate storage limits, robust cleanup, quotas, and cost safeguards.
+- Current output is a single browser-playable compressed MP4, **not yet adaptive HLS**. A dedicated video provider or more sophisticated transcoding pipeline should generate adaptive renditions and CDN-delivered playlists before broader rollout.
+- Add a retry/recovery path for crashed workers, private orphan media cleanup, stable queue scheduling, moderation UI and audit logs, media abuse scanning, and a release rollback plan.
+- The original file is retained during pilot debugging; implement safe source retention/deletion before opening the feature broadly. This avoids silent data loss but is **not yet storage-optimal**.
+
+**Scope:** Sera messages, calls, jobs, professional accounts, established branding and existing feed remain unchanged.
