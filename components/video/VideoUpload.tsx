@@ -13,10 +13,59 @@ export function VideoUpload() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [trackedVideoId, setTrackedVideoId] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  useEffect(() => {
+    if (!trackedVideoId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let attempts = 0;
+    const poll = async () => {
+      if (cancelled) return;
+      attempts += 1;
+      try {
+        const response = await fetch("/api/videos/status?id=" + encodeURIComponent(trackedVideoId), {
+          cache: "no-store",
+        });
+        if (!cancelled && response.ok) {
+          const data = await response.json() as {
+            status?: string; originalBytes?: number | null; processedBytes?: number | null;
+          };
+          if (data.status === "transcoding") setStatus("Compressing your video securely…");
+          if (data.status === "processing") setStatus("Your video is queued for compression.");
+          if (data.status === "processing_failed") {
+            setStatus("Video processing could not complete. Your upload is still private.");
+            return;
+          }
+          if (data.status === "pending_review" || data.status === "published") {
+            const savedPercent = data.originalBytes && data.processedBytes != null
+              ? Math.max(0, Math.round((1 - data.processedBytes / data.originalBytes) * 100))
+              : 0;
+            const compressionSummary = savedPercent > 0
+              ? " Compressed " + savedPercent + "% smaller."
+              : " Video format prepared.";
+            setStatus(data.status === "published"
+              ? "Your video has been published." + compressionSummary
+              : "Video processing complete." + compressionSummary + " Awaiting moderation review.");
+            return;
+          }
+        }
+      } catch {
+        // A transient status request failure must not cancel server-side compression.
+      }
+      if (cancelled) return;
+      if (attempts >= 40) {
+        setStatus("Your video remains private while processing continues. Please check again later.");
+        return;
+      }
+      timer = setTimeout(() => { void poll(); }, 6000);
+    };
+    timer = setTimeout(() => { void poll(); }, 1500);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [trackedVideoId]);
   const pick = (candidate?: File) => {
-    setSuccess(false); setStatus(""); setDuration(0); setFile(null); setPreview("");
+    setTrackedVideoId(null); setSuccess(false); setStatus(""); setDuration(0); setFile(null); setPreview("");
     if (!candidate) return;
     if (candidate.type !== VIDEO_MIME || candidate.size < 1 || candidate.size > VIDEO_MAX_BYTES) {
       setStatus("Please select an MP4 video up to 40 MB."); return;
@@ -47,6 +96,7 @@ export function VideoUpload() {
       if (!finish.ok) throw new Error(submitted.error || "Video submission failed.");
       setSuccess(true); setFile(null); setPreview(""); setCaption(""); if (input.current) input.current.value = "";
       setStatus("Upload received. Sera will compress it first, then submit it for moderation. It stays private until approved.");
+      setTrackedVideoId(claim.id);
     } catch (error) { setStatus(error instanceof Error ? error.message : "Video upload failed. Please retry."); }
     finally { setBusy(false); }
   }
