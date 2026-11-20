@@ -1,4 +1,5 @@
 export const VIDEO_BUCKET = "sera-video-media";
+export const VIDEO_PROCESSED_BUCKET = "sera-video-processed";
 export const VIDEO_MAX_BYTES = 40_000_000;
 export const VIDEO_MAX_SECONDS = 120;
 export const VIDEO_MIME = "video/mp4";
