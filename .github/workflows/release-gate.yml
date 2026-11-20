@@ -33,6 +33,7 @@ jobs:
         run: |
           node --check scripts/process-sera-videos.mjs
           node --check scripts/video-worker-loop.mjs
+          node --check scripts/prune-sera-video-sources.mjs
       - name: TypeScript
         run: npm run typecheck
       - name: Lint
