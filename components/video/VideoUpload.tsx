@@ -14,19 +14,15 @@ export function VideoUpload() {
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!file) { setPreview(""); setDuration(0); return; }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const pick = (candidate?: File) => {
-    setSuccess(false); setStatus(""); setDuration(0); setFile(null);
+    setSuccess(false); setStatus(""); setDuration(0); setFile(null); setPreview("");
     if (!candidate) return;
     if (candidate.type !== VIDEO_MIME || candidate.size < 1 || candidate.size > VIDEO_MAX_BYTES) {
       setStatus("Please select an MP4 video up to 40 MB."); return;
     }
     setFile(candidate);
+    setPreview(URL.createObjectURL(candidate));
   };
   async function upload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,14 +45,14 @@ export function VideoUpload() {
       const finish = await fetch("/api/videos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "finish", id: claim.id, path: claim.path, mime: file.type, size: file.size, duration, caption }) });
       const submitted = await finish.json() as { error?: string };
       if (!finish.ok) throw new Error(submitted.error || "Video submission failed.");
-      setSuccess(true); setFile(null); setCaption(""); if (input.current) input.current.value = "";
+      setSuccess(true); setFile(null); setPreview(""); setCaption(""); if (input.current) input.current.value = "";
       setStatus("Submitted! Your video is private until it passes review.");
     } catch (error) { setStatus(error instanceof Error ? error.message : "Video upload failed. Please retry."); }
     finally { setBusy(false); }
   }
   return <div className="sera-video-upload-page">
     <Link className="sera-video-upload-back" href="/videos"><ArrowLeft size={17}/> Back to videos</Link>
-    <div className="sera-video-upload-title"><span className="sera-video-eyebrow">SERA CREATOR STUDIO · EARLY ACCESS</span><h1>Every story starts here<span>.</span></h1><p>Show the community what you're building, learning or creating.</p></div>
+    <div className="sera-video-upload-title"><span className="sera-video-eyebrow">SERA CREATOR STUDIO · EARLY ACCESS</span><h1>Every story starts here<span>.</span></h1><p>Show the community what you are building, learning or creating.</p></div>
     <form className="sera-video-upload-form" onSubmit={e=>void upload(e)}>
       <div className="sera-video-upload-preview">
         {preview ? <video controls playsInline muted src={preview} onLoadedMetadata={e=>{const n=Math.ceil(e.currentTarget.duration);setDuration(Number.isFinite(n)?n:0);if(!Number.isFinite(n)||n>VIDEO_MAX_SECONDS)setStatus("Please choose a video no longer than 2 minutes.");}} /> : <div className="sera-video-upload-placeholder"><Clapperboard size={40}/><strong>Your next Sera video</strong><span>Portrait video recommended · MP4 · Up to 2 min</span></div>}
