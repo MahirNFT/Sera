@@ -80,6 +80,29 @@ async function transcode(video) {
     if (result.size < 1 || result.size > MAX_BYTES) {
       throw new Error("Compressed rendition is empty or exceeds the pilot size cap.");
     }
+    // Never trust a successful FFmpeg exit alone. Probe the actual rendition
+    // before accepting it as a playable, bounded H.264/AAC MP4.
+    const { stdout: renditionProbe } = await runTool(process.env.FFPROBE_BIN || "ffprobe", [
+      "-v", "error", "-show_streams", "-show_format", "-of", "json", encodedFile
+    ]);
+    const rendition = JSON.parse(renditionProbe);
+    const encodedDuration = Number(rendition?.format?.duration);
+    const encodedVideo = rendition?.streams?.find((s) => s.codec_type === "video");
+    const encodedAudio = rendition?.streams?.filter((s) => s.codec_type === "audio") || [];
+    if (
+      !Number.isFinite(encodedDuration) || encodedDuration <= 0 ||
+      encodedDuration > MAX_SECONDS + 1 ||
+      Math.abs(encodedDuration - duration) > 2 ||
+      encodedVideo?.codec_name !== "h264" ||
+      encodedVideo?.pix_fmt !== "yuv420p" ||
+      !Number.isInteger(encodedVideo.width) || encodedVideo.width < 2 ||
+      encodedVideo.width > 720 ||
+      !Number.isInteger(encodedVideo.height) || encodedVideo.height < 2 ||
+      encodedVideo.height > 1280 ||
+      encodedAudio.some((s) => s.codec_name !== "aac")
+    ) {
+      throw new Error("Compressed video failed playback and media validation.");
+    }
     const videoStream = info.streams.find((s) => s.codec_type === "video");
     const audioStreams = info.streams.filter((s) => s.codec_type === "audio");
     // Reuse the original only when its codecs, dimensions and pixel format
