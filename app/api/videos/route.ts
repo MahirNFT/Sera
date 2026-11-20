@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return fail("Invalid request.", 400);
   } catch { return fail("Invalid JSON.", 400); }
   if (payload.action === "reserve") {
+    if (process.env.SERA_VIDEO_PROCESSING_READY !== "true") return fail("Video processing is not yet available. Please try again when the pilot opens.", 503);
     if (!validVideoInput(payload.size, payload.mime)) return fail("Select an MP4 video no larger than 40 MB.", 400);
     const since = new Date(Date.now() - 86_400_000).toISOString();
     const quota = await db.from("sera_videos").select("id", { count: "exact", head: true })
@@ -49,13 +50,16 @@ export async function POST(request: Request) {
       return fail("Invalid video details.", 400);
     const stored = await db.storage.from(VIDEO_BUCKET).info(path);
     if (stored.error || !stored.data) return fail("Video upload has not finished.", 409);
+    // Never trust the size reported by the browser. The future processor also
+    // verifies the actual media bytes and duration using a decoder/ffprobe.
+    if (stored.data.size !== size) return fail("Uploaded file size does not match. Please retry.", 409);
     const row = await db.from("sera_videos")
-      .update({ caption: caption.trim(), duration_seconds: duration, status: "pending_review" })
+      .update({ caption: caption.trim(), duration_seconds: duration, status: "processing" })
       .eq("id", id).eq("author_id", user.id).eq("storage_path", path)
       .eq("mime_type", VIDEO_MIME).eq("byte_size", size).eq("status", "reserved")
       .select("id").maybeSingle();
-    if (row.error || !row.data) return fail("Video could not be submitted. Please retry.", 409);
-    return NextResponse.json({ id: row.data.id, status: "pending_review" }, { headers });
+    if (row.error || !row.data) return fail("Video could not be queued for processing. Please retry.", 409);
+    return NextResponse.json({ id: row.data.id, status: "processing" }, { headers });
   }
   return fail("Unknown video action.", 400);
 }
