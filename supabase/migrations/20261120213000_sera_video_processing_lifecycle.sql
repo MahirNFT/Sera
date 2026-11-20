@@ -1,0 +1,48 @@
+-- Phase 1B: private video processing lifecycle. This intentionally does not publish videos.
+-- Run after 20261120210000_sera_video_first_foundation.sql.
+ALTER TABLE public.sera_videos DROP CONSTRAINT IF EXISTS sera_videos_status_check;
+ALTER TABLE public.sera_videos ADD CONSTRAINT sera_videos_status_check
+  CHECK (status IN ('reserved','processing','transcoding','processing_failed','pending_review','published','rejected'));
+ALTER TABLE public.sera_videos
+  ADD COLUMN IF NOT EXISTS processed_storage_path text,
+  ADD COLUMN IF NOT EXISTS processed_byte_size bigint,
+  ADD COLUMN IF NOT EXISTS processed_at timestamptz,
+  ADD COLUMN IF NOT EXISTS processing_started_at timestamptz,
+  ADD COLUMN IF NOT EXISTS processing_attempts integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS processing_error text;
+ALTER TABLE public.sera_videos DROP CONSTRAINT IF EXISTS sera_videos_processed_path_check;
+ALTER TABLE public.sera_videos ADD CONSTRAINT sera_videos_processed_path_check
+  CHECK (processed_storage_path IS NULL OR
+    (processed_storage_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/(720p|480p|original)\.mp4$'
+      AND split_part(processed_storage_path,'/',1) = author_id::text
+      AND split_part(processed_storage_path,'/',2) = id::text));
+ALTER TABLE public.sera_videos DROP CONSTRAINT IF EXISTS sera_videos_processed_bytes_check;
+ALTER TABLE public.sera_videos ADD CONSTRAINT sera_videos_processed_bytes_check
+  CHECK (processed_byte_size IS NULL OR processed_byte_size BETWEEN 1 AND 40000000);
+ALTER TABLE public.sera_videos DROP CONSTRAINT IF EXISTS sera_videos_published_processed_check;
+ALTER TABLE public.sera_videos ADD CONSTRAINT sera_videos_published_processed_check
+  CHECK (status <> 'published' OR
+    (processed_storage_path IS NOT NULL AND processed_byte_size IS NOT NULL AND processed_at IS NOT NULL));
+CREATE INDEX IF NOT EXISTS sera_videos_processing_queue
+  ON public.sera_videos (created_at, id) WHERE status = 'processing';
+-- Members can only advance their own reserved record into processing. All later
+-- transitions are server-side, using a separately secured worker.
+DROP POLICY IF EXISTS sera_videos_finish ON public.sera_videos;
+CREATE POLICY sera_videos_finish ON public.sera_videos FOR UPDATE TO authenticated
+  USING (author_id = (SELECT auth.uid()) AND status = 'reserved' AND (SELECT private.account_verified()))
+  WITH CHECK (author_id = (SELECT auth.uid()) AND status = 'processing' AND (SELECT private.account_verified()));
+INSERT INTO storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+VALUES ('sera-video-processed','sera-video-processed',false,40000000,ARRAY['video/mp4'])
+ON CONFLICT (id) DO UPDATE SET public = false,
+  file_size_limit = 40000000, allowed_mime_types = ARRAY['video/mp4'];
+DROP POLICY IF EXISTS sera_video_processed_read ON storage.objects;
+CREATE POLICY sera_video_processed_read ON storage.objects FOR SELECT TO authenticated
+USING (
+  bucket_id = 'sera-video-processed' AND EXISTS (
+    SELECT 1 FROM public.sera_videos v
+    WHERE v.processed_storage_path = name
+      AND (v.status = 'published' OR v.author_id = (SELECT auth.uid()))
+  )
+);
+-- Do not grant authenticated clients INSERT, UPDATE or DELETE in this bucket.
+-- Processing, signed approval, and deletion belong to privileged server processes.
