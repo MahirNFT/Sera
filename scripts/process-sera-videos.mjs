@@ -77,12 +77,25 @@ async function transcode(video) {
       "-movflags", "+faststart", "-max_muxing_queue_size", "1024", encodedFile
     ]);
     const result = await stat(encodedFile);
-    // Do not increase storage usage for an already optimized original.
-    const compressed = result.size > 0 && result.size < blob.size;
-    const finalFile = compressed ? encodedFile : sourceFile;
-    const finalSize = compressed ? result.size : blob.size;
+    if (result.size < 1 || result.size > MAX_BYTES) {
+      throw new Error("Compressed rendition is empty or exceeds the pilot size cap.");
+    }
+    const videoStream = info.streams.find((s) => s.codec_type === "video");
+    const audioStreams = info.streams.filter((s) => s.codec_type === "audio");
+    // Reuse the original only when its codecs, dimensions and pixel format
+    // are already browser-safe. A small HEVC/HDR file must not bypass
+    // transcoding merely because it is smaller than the H.264 rendition.
+    const originalWebSafe =
+      videoStream?.codec_name === "h264" &&
+      videoStream?.pix_fmt === "yuv420p" &&
+      Number(videoStream.width) <= 720 &&
+      Number(videoStream.height) <= 1280 &&
+      audioStreams.every((s) => s.codec_name === "aac");
+    const useCompressed = result.size < blob.size || !originalWebSafe;
+    const finalFile = useCompressed ? encodedFile : sourceFile;
+    const finalSize = useCompressed ? result.size : blob.size;
     const storagePath = video.author_id + "/" + video.id + "/" +
-      (compressed ? "720p.mp4" : "original.mp4");
+      (useCompressed ? "720p.mp4" : "original.mp4");
     const { error: uploadError } = await db.storage.from(OUTPUT).upload(
       storagePath, await readFile(finalFile),
       { contentType: "video/mp4", cacheControl: "3600", upsert: true }
