@@ -29,6 +29,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version
           ffprobe -version
+      - name: Validate private video worker syntax
+        run: |
+          node --check scripts/process-sera-videos.mjs
+          node --check scripts/video-worker-loop.mjs
       - name: TypeScript
         run: npm run typecheck
       - name: Lint
