@@ -3,7 +3,7 @@ import { requiredProfile } from "@/lib/auth/profile";
 import { memberCards } from "@/lib/activity/members";
 import { serverClient } from "@/lib/supabase/server";
 import { VideoFeed, type VideoFeedItem } from "@/components/video/VideoFeed";
-import { VIDEO_BUCKET } from "@/lib/video/validation";
+import { VIDEO_PROCESSED_BUCKET } from "@/lib/video/validation";
 import "./video.css";
 
 export const metadata = { title: "Sera Video", robots: { index: false, follow: false } };
@@ -14,8 +14,8 @@ export default async function Videos({ searchParams }: { searchParams: Promise<{
   const { user } = await requiredProfile("/videos");
   const db = await serverClient();
   let query = db.from("sera_videos")
-    .select("id,author_id,caption,storage_path,published_at")
-    .eq("status", "published");
+    .select("id,author_id,caption,processed_storage_path,published_at")
+    .eq("status", "published").not("processed_storage_path", "is", null);
   if (selectedClip) query = query.eq("id", selectedClip);
   const result = await query
     .order("published_at", { ascending: false })
@@ -23,7 +23,8 @@ export default async function Videos({ searchParams }: { searchParams: Promise<{
   const authors = result.data ? await memberCards(result.data.map(v => v.author_id)) : new Map();
   const items: VideoFeedItem[] = [];
   for (const video of result.data || []) {
-    const signed = await db.storage.from(VIDEO_BUCKET).createSignedUrl(video.storage_path, 1800);
+    if (!video.processed_storage_path) continue;
+    const signed = await db.storage.from(VIDEO_PROCESSED_BUCKET).createSignedUrl(video.processed_storage_path, 1800);
     if (signed.error || !signed.data?.signedUrl) continue;
     const author = authors.get(video.author_id);
     items.push({
