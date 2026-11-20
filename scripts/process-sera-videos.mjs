@@ -23,7 +23,10 @@ const MAX_BYTES = 40_000_000;
 const MAX_SECONDS = 120;
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const maxBatch = Math.min(10, Math.max(1, Number(process.env.SERA_VIDEO_PROCESS_BATCH_SIZE || 2)));
+const requestedBatch = Number(process.env.SERA_VIDEO_PROCESS_BATCH_SIZE || 2);
+const maxBatch = Number.isSafeInteger(requestedBatch) ? Math.min(10, Math.max(1, requestedBatch)) : 2;
+const MAX_PROCESSING_ATTEMPTS = 3;
+const STALE_JOB_MINUTES = 20;
 if (!url || !key) {
   throw new Error("Missing server-only Supabase worker credentials.");
 }
@@ -106,7 +109,36 @@ async function transcode(video) {
   }
 }
 
+async function recoverStaleJobs() {
+  // FFmpeg times out after 120 seconds. Twenty minutes gives slow hosts
+  // headroom, then lets a later scheduled worker recover orphaned claims.
+  const staleBefore = new Date(Date.now() - STALE_JOB_MINUTES * 60_000).toISOString();
+  const { data: stale, error } = await db.from("sera_videos")
+    .select("id,processing_attempts")
+    .eq("status", "transcoding")
+    .lt("processing_started_at", staleBefore)
+    .limit(10);
+  if (error) throw new Error("Cannot inspect expired video processing claims.");
+  for (const video of stale || []) {
+    const attempts = Number(video.processing_attempts || 0);
+    const nextStatus = attempts >= MAX_PROCESSING_ATTEMPTS ? "processing_failed" : "processing";
+    const { error: recoveryError } = await db.from("sera_videos")
+      .update({
+        status: nextStatus,
+        processing_error: attempts >= MAX_PROCESSING_ATTEMPTS
+          ? "Processing interrupted repeatedly; please contact support."
+          : "Previous processing worker stopped; retry queued."
+      })
+      .eq("id", video.id)
+      .eq("status", "transcoding")
+      .eq("processing_attempts", attempts)
+      .lt("processing_started_at", staleBefore);
+    if (recoveryError) throw new Error("Cannot recover expired video processing claim.");
+  }
+}
+
 async function main() {
+  await recoverStaleJobs();
   const { data: videos, error } = await db.from("sera_videos")
     .select("id,author_id,storage_path,byte_size,processing_attempts")
     .eq("status", "processing")
