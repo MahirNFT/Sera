@@ -8,8 +8,13 @@ import { join } from "node:path";
 const installed = (command: string) =>
   spawnSync(command, ["-version"], { encoding: "utf8", timeout: 5000 }).status === 0;
 
+const ffmpegReady = installed("ffmpeg") && installed("ffprobe");
+if (process.env.SERA_REQUIRE_FFMPEG_TEST === "true") {
+  assert.ok(ffmpegReady, "Release verification requires installed ffmpeg and ffprobe binaries");
+}
+
 test("FFmpeg produces a smaller, valid H.264/AAC rendition", {
-  skip: !installed("ffmpeg") || !installed("ffprobe") ? "FFmpeg binaries unavailable on this runner" : false,
+  skip: !ffmpegReady ? "FFmpeg binaries unavailable on this runner" : false,
   timeout: 120_000,
 }, () => {
   const temp = mkdtempSync(join(tmpdir(), "sera-compression-test-"));
