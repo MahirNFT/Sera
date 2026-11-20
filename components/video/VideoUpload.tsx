@@ -41,12 +41,12 @@ export function VideoUpload() {
       const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
       const result = await db.storage.from(VIDEO_BUCKET).uploadToSignedUrl(claim.path, claim.token, file, { contentType: VIDEO_MIME });
       if (result.error) throw new Error("Upload interrupted. Please choose the video again.");
-      setStatus("Submitting your video for review…");
+      setStatus("Queuing your video for compression…");
       const finish = await fetch("/api/videos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "finish", id: claim.id, path: claim.path, mime: file.type, size: file.size, duration, caption }) });
       const submitted = await finish.json() as { error?: string };
       if (!finish.ok) throw new Error(submitted.error || "Video submission failed.");
       setSuccess(true); setFile(null); setPreview(""); setCaption(""); if (input.current) input.current.value = "";
-      setStatus("Submitted! Your video is private until it passes review.");
+      setStatus("Upload received. Sera will compress it first, then submit it for moderation. It stays private until approved.");
     } catch (error) { setStatus(error instanceof Error ? error.message : "Video upload failed. Please retry."); }
     finally { setBusy(false); }
   }
@@ -61,8 +61,8 @@ export function VideoUpload() {
         <label className="sera-video-file-label"><UploadCloud size={20}/><span>{file ? "Replace video" : "Choose video"}</span><input ref={input} type="file" accept=".mp4,video/mp4" disabled={busy} onChange={e=>pick(e.target.files?.[0])}/></label>
         <small>Maximum 40 MB per video. Wi-Fi recommended for large uploads. Resumable uploads are not yet available.</small>
         <label className="sera-video-caption-label">Caption<textarea value={caption} maxLength={VIDEO_CAPTION_MAX} onChange={e=>setCaption(e.target.value)} placeholder="Tell your story, share an idea or showcase your skills…" rows={5} disabled={busy}/><small>{caption.length} / {VIDEO_CAPTION_MAX}</small></label>
-        <div className="sera-video-review-note"><ShieldCheck size={21}/><div><strong>Safe, private by default</strong><p>Uploads are queued for review. They are not public until approved. Professional profiles, messages and jobs stay unchanged.</p></div></div>
-        <button className="sera-video-upload-submit" type="submit" disabled={!file||busy||duration<1||duration>VIDEO_MAX_SECONDS}>{busy?"Submitting…":"Submit video for review"}</button>
+        <div className="sera-video-review-note"><ShieldCheck size={21}/><div><strong>Safe, private by default</strong><p>Videos are compressed in private storage before moderation review. They never become public automatically. Profiles, messages and jobs remain unchanged.</p></div></div>
+        <button className="sera-video-upload-submit" type="submit" disabled={!file||busy||duration<1||duration>VIDEO_MAX_SECONDS}>{busy?"Uploading…":"Upload video securely"}</button>
         <p role="status" aria-live="polite" className={success?"sera-video-success":"sera-video-form-status"}>{status}</p>
         {success&&<Link href="/videos">Return to Sera Video</Link>}
       </div>
