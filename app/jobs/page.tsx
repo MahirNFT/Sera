@@ -3,7 +3,7 @@ import { PageIntro } from "@/components/page-intro";
 import { BriefcaseBusiness, Plus } from "lucide-react";
 import { pageMetadata } from "@/lib/seo";
 import { serverClient } from "@/lib/supabase/server";
-import { workTypes } from "@/lib/recruitment/validation";
+import { parseJobSearchParams, jobPageRange, jobWorkTypes } from "@/lib/recruitment/job-search";
 import { type LiveJob } from "@/lib/recruitment/data";
 import { LiveJobCard, MarketNav, Empty } from "@/components/recruitment/ui";
 export const metadata = pageMetadata(
@@ -15,23 +15,17 @@ export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<{
-    q?: string;
-    location?: string;
-    company?: string;
-    type?: string;
-    sort?: string;
-    page?: string;
+    q?: string | string[];
+    location?: string | string[];
+    company?: string | string[];
+    type?: string | string[];
+    sort?: string | string[];
+    page?: string | string[];
   }>;
 }) {
   const p = await searchParams;
-  const q = (p.q || "").trim().slice(0, 100),
-    location = (p.location || "").trim().slice(0, 100),
-    company = (p.company || "").trim().slice(0, 100),
-    sort = p.sort === "oldest" ? "oldest" : "newest",
-    type = workTypes.includes(p.type as (typeof workTypes)[number])
-      ? p.type
-      : "";
-  const page = Math.min(1000, Math.max(1, Number.parseInt(p.page || "1") || 1));
+  const { q, location, company, sort, type, page } = parseJobSearchParams(p);
+  const { from, to } = jobPageRange(page);
   const c = await serverClient();
   let query = c
     .from("jobs")
@@ -39,7 +33,7 @@ export default async function Page({
     .eq("status", "open")
     .order("created_at", { ascending: sort === "oldest" })
     .order("id", { ascending: true })
-    .range((page - 1) * 20, page * 20 + 19);
+    .range(from, to);
   if (q) query = query.ilike("title", "%" + q.replace(/[%_\\]/g, "") + "%");
   if (location)
     query = query.ilike(
@@ -55,7 +49,7 @@ export default async function Page({
   const { data, error, count } = await query;
   const jobs = (data || []) as LiveJob[];
   const total = count ?? 0;
-  const hasNext = page * 20 < total;
+  const hasNext = to + 1 < total;
   const next = new URLSearchParams({
     q,
     location,
@@ -105,7 +99,7 @@ export default async function Page({
           Work type
           <select name="type" defaultValue={type}>
             <option value="">All types</option>
-            {workTypes.map((t) => (
+            {jobWorkTypes.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
@@ -119,6 +113,9 @@ export default async function Page({
         </label>
         <button className="button">Search</button>
       </form>
+      {(q || location || company || type || sort === "oldest") && (
+        <Link href="/jobs" className="inline-link">Clear search filters</Link>
+      )}
       <p className="live-disclosure">
         Listings are provided by their posters. Sera has not independently
         verified employers. Never pay to apply or send sensitive documents
@@ -142,15 +139,19 @@ export default async function Page({
           ))}
         </div>
       ) : (
-        <Empty title="No open jobs found">
+        <Empty title={page > 1 ? "No jobs on this page" : "No open jobs found"}>
           <p>
             {q || location || company || type
               ? "Try a different search."
               : "Employers can publish the first opportunity here."}
           </p>
-          <Link href="/employer/post" className="inline-link">
-            Post a job →
-          </Link>
+          {page > 1 ? (
+            <Link href={"/jobs?" + new URLSearchParams({ q, location, company, type, sort, page: "1" })} className="inline-link">
+              Back to first page →
+            </Link>
+          ) : (
+            <Link href="/employer/post" className="inline-link">Post a job →</Link>
+          )}
         </Empty>
       )}
       <nav className="live-pagination">
