@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { parseJobSearchParams, jobPageRange } from "../lib/recruitment/job-search";
 import {
   readJob,
   readApplication,
@@ -46,4 +47,23 @@ test("application sharing and message validation reject invalid ids and overlong
   assert.equal(readMessage(f), null);
   f.set("body", "Thanks for your application.");
   assert.ok(readMessage(f));
+});
+
+test("jobs search normalizes repeated, invalid and out-of-range URL parameters", () => {
+  assert.deepEqual(parseJobSearchParams({ q: ["developer", "engineer"], type: "not-a-type", sort: "random", page: "1abc" }), {
+    q: "", location: "", company: "", type: "", sort: "newest", page: 1
+  });
+  assert.deepEqual(parseJobSearchParams({ q: "  Developer  ", location: " Addis Ababa ", company: " Sera ", type: "Contract", sort: "oldest", page: "2000" }), {
+    q: "Developer", location: "Addis Ababa", company: "Sera", type: "Contract", sort: "oldest", page: 1000
+  });
+  assert.equal(parseJobSearchParams({ page: "-1" }).page, 1);
+  assert.equal(parseJobSearchParams({ page: "0" }).page, 1);
+  assert.equal(parseJobSearchParams({ q: "a".repeat(120) }).q.length, 100);
+});
+
+test("jobs pagination uses inclusive 20-row ranges without overlap", () => {
+  assert.deepEqual(jobPageRange(1), { from: 0, to: 19 });
+  assert.deepEqual(jobPageRange(2), { from: 20, to: 39 });
+  assert.deepEqual(jobPageRange(1000), { from: 19980, to: 19999 });
+  assert.deepEqual(jobPageRange(NaN), { from: 0, to: 19 });
 });
