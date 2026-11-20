@@ -33,9 +33,11 @@ begin
   begin
     insert into public.sera_videos (
       id,author_id,storage_path,byte_size,status,published_at
-    ) select gen_random_uuid(), creator,
-      creator::text||'/'||gen_random_uuid()::text||'.mp4',
-      5000,'published',now() from video_privacy_fixture;
+    ) select invalid_id, creator,
+      creator::text||'/'||invalid_id::text||'.mp4',
+      5000,'published',now()
+      from video_privacy_fixture
+      cross join lateral (select gen_random_uuid() as invalid_id) generated;
     raise exception 'Published video without a processed rendition';
   exception when check_violation then null;
   end;
