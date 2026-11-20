@@ -1,0 +1,106 @@
+-- Sera Video: real PostgreSQL RLS and publication-constraint regression suite.
+-- Runs in an isolated PGlite database and always rolls back its fixtures.
+begin;
+create temporary table video_privacy_fixture (
+  creator uuid not null,
+  viewer uuid not null,
+  draft_id uuid not null,
+  published_id uuid not null
+);
+insert into video_privacy_fixture values (
+  gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid()
+);
+grant select on video_privacy_fixture to authenticated;
+insert into auth.users(id,email_confirmed_at)
+  select creator,now() from video_privacy_fixture
+  union all select viewer,now() from video_privacy_fixture;
+
+insert into public.sera_videos (id,author_id,storage_path,byte_size,status)
+select draft_id,creator,creator::text||'/'||draft_id::text||'.mp4',5000,'reserved'
+from video_privacy_fixture;
+insert into public.sera_videos (
+  id,author_id,storage_path,byte_size,status,published_at,
+  processed_storage_path,processed_byte_size,processed_at
+)
+select published_id,creator,creator::text||'/'||published_id::text||'.mp4',
+  5000,'published',now(),
+  creator::text||'/'||published_id::text||'/720p.mp4',3000,now()
+from video_privacy_fixture;
+
+-- Published rows must never be created without a processed rendition.
+do $guard$
+begin
+  begin
+    insert into public.sera_videos (
+      id,author_id,storage_path,byte_size,status,published_at
+    ) select gen_random_uuid(), creator,
+      creator::text||'/'||gen_random_uuid()::text||'.mp4',
+      5000,'published',now() from video_privacy_fixture;
+    raise exception 'Published video without a processed rendition';
+  exception when check_violation then null;
+  end;
+end
+$guard$;
+
+insert into storage.objects (bucket_id,name)
+  select 'sera-video-media',storage_path from public.sera_videos
+  where id in (select draft_id from video_privacy_fixture union all select published_id from video_privacy_fixture);
+insert into storage.objects (bucket_id,name)
+  select 'sera-video-processed',processed_storage_path from public.sera_videos
+  where id=(select published_id from video_privacy_fixture);
+
+-- The creator can access original uploads and their own records.
+select set_config('request.jwt.claims',
+  json_build_object('sub',creator,'role','authenticated')::text,true)
+  from video_privacy_fixture;
+set local role authenticated;
+do $creator$
+begin
+  if (select count(*) from public.sera_videos where id in
+      (select draft_id from video_privacy_fixture union all select published_id from video_privacy_fixture))<>2
+  then raise exception 'Creator cannot read their own video records'; end if;
+  if (select count(*) from storage.objects where bucket_id='sera-video-media'
+      and name in (select storage_path from public.sera_videos
+        where id in (select draft_id from video_privacy_fixture union all select published_id from video_privacy_fixture)))<>2
+  then raise exception 'Creator cannot read their original video uploads'; end if;
+end $creator$;
+reset role;
+
+-- Other members see only published rows and their processed media.
+select set_config('request.jwt.claims',
+  json_build_object('sub',viewer,'role','authenticated')::text,true)
+  from video_privacy_fixture;
+set local role authenticated;
+do $viewer$
+begin
+  if exists(select 1 from public.sera_videos where id=(select draft_id from video_privacy_fixture))
+  then raise exception 'Unreviewed video is visible to another member'; end if;
+  if not exists(select 1 from public.sera_videos where id=(select published_id from video_privacy_fixture))
+  then raise exception 'Published video is hidden from another member'; end if;
+  if exists(select 1 from storage.objects where bucket_id='sera-video-media')
+  then raise exception 'Original video is visible to another member'; end if;
+  if not exists(select 1 from storage.objects where bucket_id='sera-video-processed'
+      and name=(select processed_storage_path from public.sera_videos
+        where id=(select published_id from video_privacy_fixture)))
+  then raise exception 'Published compressed video is inaccessible'; end if;
+  begin
+    update public.sera_videos set status='published'
+      where id=(select draft_id from video_privacy_fixture);
+    if found then raise exception 'Viewer changed somebody else''s video'; end if;
+  exception when insufficient_privilege then null;
+  end;
+end $viewer$;
+reset role;
+
+select set_config('request.jwt.claims',
+  json_build_object('role','anon')::text,true);
+set local role anon;
+do $anonymous$
+begin
+  if exists(select 1 from storage.objects
+    where bucket_id in ('sera-video-media','sera-video-processed'))
+  then raise exception 'Anonymous user can read private video storage'; end if;
+end $anonymous$;
+reset role;
+rollback;
+select 'PASS: video originals remain owner-only, reviewed renditions are readable, and publishing requires processing' as result;
