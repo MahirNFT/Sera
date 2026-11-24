@@ -1,7 +1,7 @@
 name: Verify Sera frontend
 on:
   push:
-    branches: [main]
+    branches: [main, sera-titanium-brand]
   pull_request:
 permissions:
   contents: read
@@ -15,6 +15,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run brand:email
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

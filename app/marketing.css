@@ -1,7 +1,7 @@
 /* Sera Signature marketing experience: clear, responsive, and brand-led. */
 body:has(.sera-marketing-page) {
   padding-bottom: 0;
-  background: #f3f6f5;
+  background: #F2F4F7;
 }
 
 html:has(.sera-marketing-page) {
@@ -109,7 +109,7 @@ html[data-sera-theme="dark"] .sera-auth-brand-mark {
 }
 
 html[data-sera-theme="dark"] .sera-guest-header-links .sera-guest-signup {
-  color: #073b3b;
+  color: #101216;
 }
 
 .sera-public-drawer-actions {
@@ -137,7 +137,7 @@ html[data-sera-theme="dark"] .sera-guest-header-links .sera-guest-signup {
 }
 
 html[data-sera-theme="dark"] .sera-public-drawer-actions .sera-public-drawer-signup {
-  color: #073b3b;
+  color: #101216;
 }
 
 @media (max-width: 600px) {
@@ -155,16 +155,16 @@ html[data-sera-theme="dark"] .sera-public-drawer-actions .sera-public-drawer-sig
 }
 
 .sera-marketing-page {
-  --sm-bg: #f3f6f5;
+  --sm-bg: #F2F4F7;
   --sm-surface: #ffffff;
-  --sm-soft: #eaf2f0;
+  --sm-soft: #E4E9F1;
   --sm-ink: #111827;
-  --sm-muted: #52666c;
-  --sm-line: #d8e2df;
-  --sm-teal: #0d7c86;
-  --sm-teal-deep: #075e66;
-  --sm-purple: #7c3aed;
-  --sm-purple-soft: #f3ecff;
+  --sm-muted: #505B6D;
+  --sm-line: #D5DAE3;
+  --sm-teal: #414B60;
+  --sm-teal-deep: #343E51;
+  --sm-purple: #52627C;
+  --sm-purple-soft: #E8EDF5;
   width: 100%;
   min-height: 100svh;
   overflow: hidden;
@@ -174,20 +174,20 @@ html[data-sera-theme="dark"] .sera-public-drawer-actions .sera-public-drawer-sig
 }
 
 html[data-sera-theme="dark"] .sera-marketing-page {
-  --sm-bg: #0d171a;
-  --sm-surface: #152326;
-  --sm-soft: #1d3033;
-  --sm-ink: #f0f7f6;
-  --sm-muted: #b1c2c3;
-  --sm-line: #2b4143;
-  --sm-teal: #43d5cc;
-  --sm-teal-deep: #43d5cc;
-  --sm-purple: #c4b5fd;
-  --sm-purple-soft: #35254c;
+  --sm-bg: #101216;
+  --sm-surface: #20242C;
+  --sm-soft: #272C35;
+  --sm-ink: #F2F4F7;
+  --sm-muted: #B8C5DC;
+  --sm-line: #414B60;
+  --sm-teal: #B8C5DC;
+  --sm-teal-deep: #B8C5DC;
+  --sm-purple: #C7D2E5;
+  --sm-purple-soft: #303746;
 }
 
 html[data-sera-theme="dark"] body:has(.sera-marketing-page) {
-  background: #0d171a;
+  background: #101216;
 }
 
 .sera-marketing-page :is(h1, h2, h3, p) {
@@ -394,7 +394,7 @@ html[data-sera-theme="dark"] .sm-brand-dark {
 }
 
 html[data-sera-theme="dark"] .sm-button {
-  color: #073b3b !important;
+  color: #101216 !important;
 }
 
 .sm-button:hover {
@@ -742,27 +742,27 @@ html[data-sera-theme="dark"] .sm-button {
 .sm-journey {
   padding: clamp(32px, 5.5vw, 66px);
   border-radius: 26px;
-  background: #15383b;
-  color: #f0f7f6;
+  background: #20242C;
+  color: #F2F4F7;
 }
 
 html[data-sera-theme="dark"] .sm-journey {
-  background: #1a3437;
+  background: #272C35;
 }
 
 .sm-journey .sm-section-eyebrow {
-  color: #77dfd8;
+  color: #B8C5DC;
 }
 
 .sm-journey h2 {
   max-width: 610px;
-  color: #f0f7f6;
+  color: #F2F4F7;
 }
 
 .sm-journey-heading > p:last-child {
   max-width: 520px;
   margin-top: 15px !important;
-  color: #c3d5d4;
+  color: #D5DAE3;
 }
 
 .sm-steps {
@@ -781,7 +781,7 @@ html[data-sera-theme="dark"] .sm-journey {
 }
 
 .sm-step-number {
-  color: #a9eee8;
+  color: #D5DEED;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -798,7 +798,7 @@ html[data-sera-theme="dark"] .sm-journey {
 
 .sm-steps p {
   margin-top: 7px !important;
-  color: #c3d5d4;
+  color: #D5DAE3;
   font-size: 12px;
   line-height: 1.7;
 }
@@ -1269,7 +1269,7 @@ html[data-sera-theme="dark"] .sm-journey {
 }
 
 html[data-sera-theme="dark"] .sm-sign-in {
-  color: #073b3b;
+  color: #101216;
 }
 
 .sm-sign-in:hover {

@@ -30,9 +30,9 @@ import kotlin.math.sin
 // Official Sera Signature Direction 03 artwork, normalized to the 108-unit splash canvas.
 private const val SIGNATURE_S = "M72.5 8C55.5 10 33.5 17.5 20 27.5C8 36.5 11 47 24.5 52.5C31.5 55.5 40 57 49 58.5C54.5 54.5 57 50 53 45.5C50.5 42.5 45 40 38 37.5C45 33 54.5 30.5 63 27C72 23 77 15 78 9C78 7.5 75.5 7.5 72.5 8Z M49.5 41.5C63.5 43.5 77.5 50.5 81.5 59.5C86.5 71.5 73.5 82 55.5 90.5C44 96 29 99.5 15.5 102C13 102.5 12.5 100.5 14 96.5C18 84.5 27 76.5 38.5 71C49.5 66 60.5 61 61 54.5C62 50 58 45.5 49.5 41.5Z"
 private const val SIGNATURE_ACCENT = "M86.5 8L93.5 8Q96 8 96 10.5L96 17.5Q96 20 93.5 20L86.5 20Q84 20 84 17.5L84 10.5Q84 8 86.5 8Z"
-private val signatureTeal = Color(0xFF0D7C86)
-private val signaturePurple = Color(0xFF7C3AED)
-private val signatureBackdrop = Color(0xFFF3F7F7)
+private val signatureTitanium = Color(0xFF414B60)
+private val signatureSilverSlate = Color(0xFF8292AD)
+private val signatureBackdrop = Color(0xFFF2F4F7)
 
 private fun smoothSegment(position: Float, start: Float, end: Float): Float {
     val t = ((position - start) / (end - start)).coerceIn(0f, 1f)
@@ -130,10 +130,10 @@ internal fun SeraSignatureIntro(
                             )
                         )
                     }
-                    drawPath(upperPath, color = signatureTeal.copy(alpha = visibility * (1f-expansion)))
-                    drawPath(lowerPath, color = signaturePurple.copy(alpha = visibility * (1f-expansion)))
+                    drawPath(upperPath, color = signatureTitanium.copy(alpha = visibility * (1f-expansion)))
+                    drawPath(lowerPath, color = signatureSilverSlate.copy(alpha = visibility * (1f-expansion)))
                     if (expansion < 0.76f) {
-                        drawPath(accentPath, color = signaturePurple.copy(alpha = 1f - expansion / 0.76f))
+                        drawPath(accentPath, color = signatureSilverSlate.copy(alpha = 1f - expansion / 0.76f))
                     }
                 }
             }
