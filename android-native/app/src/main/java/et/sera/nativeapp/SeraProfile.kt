@@ -1,6 +1,11 @@
 package et.sera.nativeapp
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -32,6 +37,7 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     val profileTeal = scheme.primary
     val profileMuted = scheme.onSurfaceVariant
     val profileLine = scheme.outlineVariant
+    var portfolioExpanded by remember { mutableStateOf(false) }
     var photoSheet by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(editRequested){if(editRequested){editing=true;onEditConsumed()}}
@@ -62,19 +68,21 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
         confirmButton = { TextButton(onClick = { photoSheet = false }) { Text("Close") } }
     )
     val verified by produceState(false,token,userId,reload){value=canEdit&&withContext(Dispatchers.IO){userId in identityBadges(token,listOf(userId))}}
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Surface(shape = RoundedCornerShape(24.dp), color = scheme.surface, border = BorderStroke(1.dp, profileLine)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Surface(color = scheme.surface) {
             Column(Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth().height(132.dp)) {
-                    Box(Modifier.fillMaxWidth().height(96.dp).background(
-                        Brush.linearGradient(listOf(scheme.primaryContainer, scheme.surfaceVariant, scheme.secondaryContainer))))
-                    Box(Modifier.align(Alignment.BottomStart).padding(start = 18.dp).size(76.dp)
+                Box(Modifier.fillMaxWidth().height(208.dp)) {
+                    Canvas(Modifier.fillMaxWidth().height(166.dp).background(Brush.linearGradient(listOf(Color(0xFF272C35), Color(0xFF8998AF))))) {
+                        drawPath(Path().apply { moveTo(0f,size.height); lineTo(size.width*.36f,0f); lineTo(size.width*.46f,0f); lineTo(size.width*.12f,size.height); close() }, Color.White.copy(alpha=.045f))
+                        drawPath(Path().apply { moveTo(size.width*.45f,0f); lineTo(size.width*.65f,0f); lineTo(size.width*.94f,size.height); lineTo(size.width*.76f,size.height); close() }, Color.White.copy(alpha=.08f))
+                    }
+                    Box(Modifier.align(Alignment.BottomStart).padding(start = 18.dp).size(88.dp)
                         .clip(CircleShape).background(scheme.surface).padding(4.dp)
                         .clip(CircleShape).background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
                         if (!avatarUrl.isNullOrBlank()) SeraMediaImage(url = avatarUrl, description = "Profile photo", widthPx = 256, heightPx = 256, modifier = Modifier.fillMaxSize())
                         else Text(name.take(1).uppercase(), color = scheme.onPrimaryContainer, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     }
-                    if (canEdit) IconButton(onClick = { photoSheet = true }, modifier = Modifier.align(Alignment.BottomStart).offset(x = 57.dp, y = 4.dp).size(48.dp)) {
+                    if (canEdit) IconButton(onClick = { photoSheet = true }, modifier = Modifier.align(Alignment.BottomStart).offset(x = 69.dp, y = 4.dp).size(48.dp)) {
                         Surface(shape = CircleShape, color = scheme.primary, border = BorderStroke(2.dp, scheme.surface), modifier = Modifier.size(30.dp)) {
                             Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.PhotoCamera, contentDescription = "Change profile photo", tint = scheme.onPrimary, modifier = Modifier.size(16.dp)) }
                         }
@@ -87,19 +95,22 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
                 Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){Text(name,fontSize=25.sp,lineHeight=30.sp,fontWeight=FontWeight.Bold,color=profileInk,modifier=Modifier.weight(1f,fill=false));if(verified)SeraIdentityBadge()}
                     Text(details?.headline?.takeIf { it.isNotBlank() } ?: "Your professional profile", color = profileMuted, fontSize = 14.sp)
-                    details?.location?.takeIf { it.isNotBlank() }?.let { Text(it, color = profileMuted, fontSize = 13.sp) }
-                    if (email.isNotBlank()) Text(email, color = profileMuted, fontSize = 12.sp)
+                    details?.location?.takeIf { it.isNotBlank() }?.let { Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) { Icon(Icons.Outlined.LocationOn,null,Modifier.size(16.dp),tint=profileMuted); Text(it,color=profileMuted,fontSize=13.sp) } }
+                    if (canEdit) FilledTonalButton(onClick = {
+                        val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, listOfNotNull(name, details?.headline, details?.location).filter { it.isNotBlank() }.joinToString("\n"))
+                        }
+                        context.startActivity(android.content.Intent.createChooser(share, "Share profile"))
+                    }, modifier=Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Share,null,Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Share") }
                 }
             }
         }
-        if (canEdit) Surface(shape = RoundedCornerShape(22.dp), color = scheme.surface, border = BorderStroke(1.dp, profileLine)) {
-            Box(Modifier.fillMaxWidth().padding(16.dp)) { SeraNativeAccountFiles(token, userId, onUploaded = { reload++; onRetry() }) }
-        }
-        Surface(shape = RoundedCornerShape(22.dp), color = scheme.surface, border = BorderStroke(1.dp, profileLine)) {
+        HorizontalDivider(color=profileLine)
+        Surface(color = scheme.surface) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if(savedDetails)Text("Saved profile · checking for updates",style=MaterialTheme.typography.bodySmall,color=profileMuted)
-                Text("Professional identity", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = profileInk)
-                Text("About", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = profileTeal)
+                Text("About", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = profileInk)
                 Text(details?.summary?.takeIf { it.isNotBlank() } ?: "Introduce yourself and share what you bring to your work.", color = profileMuted, fontSize = 14.sp, lineHeight = 21.sp)
                 HorizontalDivider(color = profileLine)
                 Text("Skills", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = profileTeal)
@@ -107,10 +118,15 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
                 if (canEdit) TextButton(onClick = { editing = true }, contentPadding = PaddingValues(0.dp)) { Text("Update professional details", color = profileTeal) }
             }
         }
-        if(canEdit) SeraProfilePosts(token,userId)
+        if(canEdit) {
+            HorizontalDivider(color=profileLine)
+            TextButton(onClick={portfolioExpanded=!portfolioExpanded},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text("Professional portfolio",Modifier.weight(1f));Icon(Icons.Outlined.ChevronRight,null)}
+            if(portfolioExpanded) SeraPortfolioSettings(token,userId)
+            HorizontalDivider(color=profileLine)
+            SeraProfilePosts(token,userId)
+        }
         if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=scheme.surface,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraPresenceSettings(token,userId)}}
         if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=scheme.surface,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraUsernameSettings(token,userId)}}
-        if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=scheme.surface,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraPortfolioSettings(token,userId)}}
         if (loading) SeraLoadingCards(count = 1)
         if (error.isNotBlank()) { Text(error, color = MaterialTheme.colorScheme.error); TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) } }
         Surface(shape = RoundedCornerShape(22.dp), color = scheme.surface, border = BorderStroke(1.dp, profileLine)) {
