@@ -21,6 +21,8 @@ import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -144,8 +146,16 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                 top = 73.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(if(savedOnly)10.dp else 0.dp)
         ) {
-            item(key="feed-mode") { if(savedOnly)Text(stringResource(R.string.saved_posts),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=12.dp)) else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=!personalized,onClick={personalized=false;onPersonalized(false)},label={Text(stringResource(R.string.latest))},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=MaterialTheme.colorScheme.primaryContainer,selectedLabelColor=MaterialTheme.colorScheme.onPrimaryContainer));FilterChip(selected=personalized,onClick={personalized=true;onPersonalized(true)},label={Text(stringResource(R.string.for_you))},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=MaterialTheme.colorScheme.primaryContainer,selectedLabelColor=MaterialTheme.colorScheme.onPrimaryContainer))} }
-            if(!savedOnly) item(key="home-compose") { Box(Modifier.padding(top=6.dp,bottom=10.dp)){SeraHomeComposeCard(composerName,composerAvatar,canCompose,onCompose)} }
+            item(key="feed-mode") {
+                if(savedOnly)Text(stringResource(R.string.saved_posts),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=12.dp))
+                else SeraEditorialFeedTabs(personalized){value->personalized=value;onPersonalized(value)}
+            }
+            if(!savedOnly) item(key="home-compose") {
+                Column(Modifier.padding(top=4.dp,bottom=4.dp)){
+                    SeraHomeComposeCard(composerName,composerAvatar,canCompose,onCompose)
+                    SeraFeedDivider()
+                }
+            }
             // The app chrome already owns the brand/title. Keep the feed editorial.
 
             items(posts.size, key = { index -> posts[index].id }) { index ->
@@ -162,9 +172,9 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                         Column(Modifier.padding(horizontal = if(savedOnly)12.dp else 2.dp).testTag("sera_feed_post_"+post.id),
                             verticalArrangement = Arrangement.spacedBy(0.dp)) {
                             if(!savedOnly && index>0) SeraFeedDivider()
-                            Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=8.dp).testTag("sera_feed_author"),verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(top=13.dp,bottom=9.dp).testTag("sera_feed_author"),verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Box(
-                                    Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                                    Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (post.avatarUrl != null) {
@@ -172,7 +182,7 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                                             url = post.avatarUrl,
                                             description = stringResource(R.string.profile_photo),
                                             widthPx = 128, heightPx = 128,
-                                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                            modifier = Modifier.fillMaxSize().clip(CircleShape),accessToken=token
                                         )
                                     } else {
                                         Text(post.author.take(1).uppercase(), color = feedTeal, fontWeight = FontWeight.Bold, fontSize = 19.sp)
@@ -180,17 +190,17 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                                 }
                                 Column(Modifier.weight(1f).padding(top=2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                    Text(post.author,color=feedInk,fontWeight=FontWeight.SemiBold,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,lineHeight=18.sp,modifier=Modifier.weight(1f,fill=false))
+                                    Text(post.author,color=feedInk,fontWeight=FontWeight.SemiBold,fontSize=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis,lineHeight=20.sp,modifier=Modifier.weight(1f,fill=false))
                                     if(post.identityVerified)SeraIdentityBadge()
                                     }
-                                    if(post.headline.isNotBlank()) Text(post.headline,color=feedMuted,fontSize=11.sp,lineHeight=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                    if(post.headline.isNotBlank()) Text(post.headline,color=feedMuted,fontSize=12.sp,lineHeight=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                     if(post.pinnedAt!=null && currentUserId==post.authorId) {
-                                         Text("📌 Pinned to profile",color=feedTeal,fontSize=11.sp,fontWeight=FontWeight.SemiBold)
+                                         Text("Pinned to profile",color=feedMuted,fontSize=11.sp,fontWeight=FontWeight.SemiBold)
                                      }
                                      val details = (if(post.repostOf!=null)"Reposted · " else "")+postTimeLabel(post.publishedAt)
                                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                         if(post.authorId in activeAuthors) { SeraOnlineDot() }
-                                        Text(details+(if(post.editedAt!=null)" · Edited" else ""), color = feedMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(details+(if(post.editedAt!=null)" · Edited" else ""), color = feedMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                                 SeraPostOptions(token,post,currentUserId.isNotBlank()&&post.authorId==currentUserId){ cachedPreview=emptyList();session?.invalidatePreview();feed.refresh() }
@@ -200,16 +210,16 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                             val postBody: @Composable () -> Unit = {
                                 SeraFeedCopy(title,body,expandedPosts[post.id]==true,{expandedPosts[post.id]=it},postId=post.id)
                                 post.imageUrl?.let { url ->
-                                    val imageModifier=Modifier.fillMaxWidth().padding(top=8.dp).heightIn(min=160.dp,max=340.dp).clip(RoundedCornerShape(14.dp)).clickable{expandedImage=url}
+                                    val imageModifier=Modifier.fillMaxWidth().padding(top=8.dp).heightIn(min=220.dp,max=440.dp).clip(RoundedCornerShape(10.dp)).clickable{expandedImage=url}
                                     if(post.audience=="public"&&post.repostOf==null&&post.imagePreviewUrl!=null&&currentUserId.isNotBlank())
                                         SeraCachedPublicThumbnail(currentUserId,token,post.id,post.imagePreviewUrl,post.editedAt.orEmpty(),url,imageModifier)
-                                    else SeraMediaImage(url=url,description=stringResource(R.string.post_image),widthPx=1080,heightPx=720,accessToken=token,previewUrl=post.imagePreviewUrl,modifier=imageModifier)
+                                    else SeraMediaImage(url=url,description=stringResource(R.string.post_image),widthPx=1080,heightPx=1080,accessToken=token,previewUrl=post.imagePreviewUrl,modifier=imageModifier)
                                 }
                             }
                             if(post.repostOf!=null){
                                 if(post.repostNote.isNotBlank()) Text(post.repostNote,color=feedInk,fontSize=14.sp,lineHeight=20.sp,modifier=Modifier.padding(bottom=8.dp))
-                                Surface(color=MaterialTheme.colorScheme.surface.copy(alpha=.65f),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(.7.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.65f)),modifier=Modifier.fillMaxWidth().testTag("sera_feed_repost")){
-                                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                Surface(color=Color.Transparent,shape=RoundedCornerShape(8.dp),border=androidx.compose.foundation.BorderStroke(.5.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.65f)),modifier=Modifier.fillMaxWidth().testTag("sera_feed_repost")){
+                                    Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled=post.originalBody!=null){nativePostId=post.repostOf},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                             SeraAccountAvatar(post.repostAuthor?:"Original post",post.originalAvatar,32)
                                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
@@ -223,7 +233,7 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
                                 }
                             }else postBody()
                             Row(
-                                Modifier.fillMaxWidth().padding(top=3.dp,bottom=5.dp).testTag("sera_feed_actions"),
+                                Modifier.fillMaxWidth().padding(top=5.dp,bottom=7.dp).testTag("sera_feed_actions"),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -407,35 +417,54 @@ private fun postTimeLabel(value: String): String = runCatching {
     Row(modifier.heightIn(min=48.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled=enabled,onClick=onClick).semantics{contentDescription=label+if(count>0)", $count" else "";selected=active},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
         val scale by animateFloatAsState(if(active&&kind==SeraReactionKind.LIKE)1.06f else 1f,label="Reaction scale")
         SeraReactionGlyph(kind,active,Modifier.size(21.dp).graphicsLayer{scaleX=scale;scaleY=scale},tint=if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-        if(count>0){Spacer(Modifier.width(3.dp));Text(if(count>=1000)"${count/1000}k" else count.toString(),fontSize=11.sp,color=if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)}
+        if(count>0){Spacer(Modifier.width(3.dp));Text(seraEditorialCount(count),fontSize=12.sp,color=if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)}
+    }
+}
+
+/** Compact editorial tabs; switching modes keeps the existing feed session and data. */
+@Composable internal fun SeraEditorialFeedTabs(personalized:Boolean,onSelected:(Boolean)->Unit){
+    val colors=MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().selectableGroup().testTag("sera_editorial_tabs")){
+        listOf(false to stringResource(R.string.latest),true to stringResource(R.string.for_you)).forEach{(value,label)->
+            val active=personalized==value
+            Column(Modifier.weight(1f).heightIn(min=48.dp).selectable(selected=active,role=Role.Tab,onClick={onSelected(value)}).testTag(if(value)"sera_editorial_for_you" else "sera_editorial_latest"),horizontalAlignment=Alignment.CenterHorizontally){
+                Box(Modifier.weight(1f,fill=false).height(46.dp),contentAlignment=Alignment.Center){
+                    Text(label,fontSize=14.sp,fontWeight=if(active)FontWeight.SemiBold else FontWeight.Medium,color=if(active)colors.onSurface else colors.onSurfaceVariant)
+                }
+                Box(Modifier.width(40.dp).height(2.dp).background(if(active)colors.primary else Color.Transparent))
+            }
+        }
     }
 }
 
 @Composable
-private fun SeraHomeComposeCard(name:String,avatar:String?,enabled:Boolean,onCompose:(String?)->Unit){
+internal fun SeraHomeComposeCard(name:String,avatar:String?,enabled:Boolean,onCompose:(String?)->Unit){
     val colors=MaterialTheme.colorScheme
-    Surface(shape=RoundedCornerShape(20.dp),color=colors.surface,border=androidx.compose.foundation.BorderStroke(1.dp,colors.outlineVariant),modifier=Modifier.fillMaxWidth()){
-        Column(Modifier.padding(horizontal=12.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled=enabled){onCompose(null)}.padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                SeraAccountAvatar(name.ifBlank{"Sera member"},avatar,38)
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    Text(stringResource(R.string.share_something),fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=colors.onSurface)
-                    Text(stringResource(R.string.ideas_projects),fontSize=12.sp,color=colors.onSurfaceVariant)
-                }
-                Surface(shape=RoundedCornerShape(12.dp),color=colors.primaryContainer){Box(Modifier.size(44.dp),contentAlignment=Alignment.Center){Icon(Icons.Outlined.EditNote,"Create post",tint=colors.onPrimaryContainer)}}
-            }
-            HorizontalDivider(thickness=.5.dp,color=colors.outlineVariant.copy(alpha=.6f))
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                listOf(Triple("Photo","photos",Icons.Outlined.Image),Triple("Project","project",Icons.Outlined.WorkOutline),Triple("Thought","quote",Icons.Outlined.FormatQuote)).forEach{(label,kind,icon)->
-                    TextButton(onClick={onCompose(kind)},enabled=enabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=3.dp,vertical=8.dp)){
-                        Icon(icon,null,Modifier.size(19.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(label,fontSize=12.sp,maxLines=1)
-                    }
+    Column(Modifier.fillMaxWidth().testTag("sera_editorial_composer").padding(vertical=6.dp)){
+        Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled=enabled,role=Role.Button){onCompose(null)}.testTag("sera_editorial_write"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            SeraAccountAvatar(name.ifBlank{"Sera member"},avatar,38)
+            Text(stringResource(R.string.share_something),modifier=Modifier.weight(1f),fontSize=15.sp,fontWeight=FontWeight.Medium,color=colors.onSurfaceVariant)
+            Box(Modifier.size(44.dp),contentAlignment=Alignment.Center){Icon(Icons.Outlined.EditNote,null,tint=colors.primary,modifier=Modifier.size(22.dp))}
+        }
+        Row(Modifier.fillMaxWidth().padding(start=42.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)){
+            listOf(Triple("Photo","photos",Icons.Outlined.Image),Triple("Project","project",Icons.Outlined.WorkOutline),Triple("Thought","quote",Icons.Outlined.FormatQuote)).forEach{(label,kind,icon)->
+                TextButton(onClick={onCompose(kind)},enabled=enabled,modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("sera_editorial_"+kind),contentPadding=PaddingValues(horizontal=2.dp,vertical=6.dp)){
+                    Icon(icon,null,Modifier.size(18.dp),tint=colors.onSurfaceVariant)
+                    Spacer(Modifier.width(4.dp))
+                    Text(label,fontSize=11.sp,maxLines=1,color=colors.onSurfaceVariant)
                 }
             }
         }
     }
+}
+
+/** Compact visible counts without truncating 1,900 likes to 1k. Full counts stay in semantics. */
+internal fun seraEditorialCount(count:Int):String {
+    if(count<1000)return count.coerceAtLeast(0).toString()
+    val divisor=if(count>=1_000_000)1_000_000.0 else 1000.0
+    val suffix=if(count>=1_000_000)"M" else "k"
+    val tenths=(count/divisor*10).toLong()
+    return if(tenths%10==0L)"${tenths/10}$suffix" else "${tenths/10}.${tenths%10}$suffix"
 }
 
 /** Keep each post on one quiet editorial baseline. */
@@ -459,10 +488,10 @@ internal fun seraFeedCopyParts(title:String,body:String):Pair<String,String>{
     val textTag=if(postId==null)Modifier else Modifier.testTag("sera_feed_text_"+postId).semantics{testTagsAsResourceId=true}
     val (heading,copy)=remember(title,body){seraFeedCopyParts(title,body)}
     var overflowed by remember(title,body){mutableStateOf(false)}
-    Column(Modifier.fillMaxWidth().testTag("sera_feed_copy"),verticalArrangement=Arrangement.spacedBy(3.dp)){
-        if(heading.isNotBlank())Text(heading,modifier=textTag,color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=20.sp,maxLines=if(copy.isBlank()&&!expanded)5 else Int.MAX_VALUE,overflow=TextOverflow.Ellipsis,onTextLayout={if(copy.isBlank()&&!expanded)overflowed=it.hasVisualOverflow})
-        if(copy.isNotBlank())Text(copy,modifier=if(heading.isBlank())textTag else Modifier,color=MaterialTheme.colorScheme.onSurface,fontSize=14.sp,lineHeight=20.sp,maxLines=if(expanded)Int.MAX_VALUE else 5,overflow=TextOverflow.Ellipsis,onTextLayout={if(!expanded)overflowed=it.hasVisualOverflow})
-        if(overflowed||expanded)Box(Modifier.heightIn(min=36.dp).clip(RoundedCornerShape(8.dp)).clickable(role=Role.Button){onExpanded(!expanded)}.padding(end=16.dp).testTag("sera_feed_expand"),contentAlignment=Alignment.CenterStart){Text(if(expanded)"Show less" else "Read more",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold,fontSize=12.sp)}
+    Column(Modifier.fillMaxWidth().testTag("sera_feed_copy"),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        if(heading.isNotBlank())Text(heading,modifier=textTag,color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.SemiBold,fontSize=16.sp,lineHeight=23.sp,maxLines=if(copy.isBlank()&&!expanded)5 else Int.MAX_VALUE,overflow=TextOverflow.Ellipsis,onTextLayout={if(copy.isBlank()&&!expanded)overflowed=it.hasVisualOverflow})
+        if(copy.isNotBlank())Text(copy,modifier=if(heading.isBlank())textTag else Modifier,color=MaterialTheme.colorScheme.onSurface,fontSize=15.sp,lineHeight=23.sp,maxLines=if(expanded)Int.MAX_VALUE else 5,overflow=TextOverflow.Ellipsis,onTextLayout={if(!expanded)overflowed=it.hasVisualOverflow})
+        if(overflowed||expanded)Box(Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(8.dp)).clickable(role=Role.Button){onExpanded(!expanded)}.padding(end=16.dp).testTag("sera_feed_expand"),contentAlignment=Alignment.CenterStart){Text(if(expanded)"Show less" else "Read more",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold,fontSize=12.sp)}
     }
 }
 

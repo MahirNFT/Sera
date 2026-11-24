@@ -13,13 +13,13 @@ import androidx.compose.ui.unit.sp
 @Composable internal fun SeraCachedPostCard(post:SeraFeedPreview,owner:String=""){
  var expanded by remember(post.id){mutableStateOf(false)}
  val colors=MaterialTheme.colorScheme
- Column(Modifier.fillMaxWidth().padding(vertical=10.dp,horizontal=2.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+ Column(Modifier.fillMaxWidth().padding(vertical=13.dp,horizontal=2.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-   Box(Modifier.size(40.dp).clip(CircleShape).background(colors.primaryContainer),contentAlignment=Alignment.Center){Text(post.author.take(1).uppercase(),color=colors.primary,fontWeight=FontWeight.Bold,fontSize=19.sp)}
+   Box(Modifier.size(42.dp).clip(CircleShape).background(colors.surfaceVariant),contentAlignment=Alignment.Center){Text(post.author.take(1).uppercase(),color=colors.primary,fontWeight=FontWeight.Bold,fontSize=19.sp)}
    Column(Modifier.weight(1f)){
-    Text(post.author,fontWeight=FontWeight.SemiBold,fontSize=14.sp,maxLines=1)
-    if(post.headline.isNotBlank())Text(post.headline,color=colors.onSurfaceVariant,fontSize=11.sp,maxLines=1)
-    Text(post.publishedAt.take(10),color=colors.onSurfaceVariant,fontSize=11.sp)
+    Text(post.author,fontWeight=FontWeight.SemiBold,fontSize=15.sp,maxLines=1)
+    if(post.headline.isNotBlank())Text(post.headline,color=colors.onSurfaceVariant,fontSize=12.sp,maxLines=1)
+    Text(post.publishedAt.take(10),color=colors.onSurfaceVariant,fontSize=12.sp)
    }
   }
   SeraFeedCopy(post.title,post.body,expanded,{expanded=it})

@@ -165,6 +165,36 @@ class SeraFeedLayoutTest {
             assertEquals(true,invalidated.get())
         }finally{feed.close()}
     }
+    @Test fun editorialTabsPreserveLatestThenForYouAndSelection(){
+        compose.setContent{MaterialTheme{
+            var selected by remember{mutableStateOf(false)}
+            SeraEditorialFeedTabs(selected){selected=it}
+        }}
+        compose.onNodeWithTag("sera_editorial_latest").assertIsSelected()
+        compose.onNodeWithTag("sera_editorial_for_you").performClick().assertIsSelected()
+        compose.onNodeWithTag("sera_editorial_latest").performClick().assertIsSelected()
+    }
+
+    @Test fun editorialComposerKeepsAllCreationActions(){
+        var kind:String?="unset"
+        compose.setContent{MaterialTheme{SeraHomeComposeCard("Member",null,true){kind=it}}}
+        compose.onNodeWithTag("sera_editorial_write").performClick()
+        compose.runOnIdle{assertEquals(null,kind)}
+        compose.onNodeWithTag("sera_editorial_photos").performClick()
+        compose.runOnIdle{assertEquals("photos",kind)}
+        compose.onNodeWithTag("sera_editorial_project").performClick()
+        compose.runOnIdle{assertEquals("project",kind)}
+        compose.onNodeWithTag("sera_editorial_quote").performClick()
+        compose.runOnIdle{assertEquals("quote",kind)}
+    }
+
+    @Test fun editorialCountPreservesMeaningfulPrecision(){
+        assertEquals("999",seraEditorialCount(999))
+        assertEquals("1.9k",seraEditorialCount(1900))
+        assertEquals("2k",seraEditorialCount(2000))
+        assertEquals("1.2M",seraEditorialCount(1200000))
+    }
+
     @Test fun shortPostDoesNotShowReadMore(){
         compose.setContent{MaterialTheme{SeraFeedCopy("","A short update.",false,{})}}
         compose.onNodeWithTag("sera_feed_expand").assertDoesNotExist()

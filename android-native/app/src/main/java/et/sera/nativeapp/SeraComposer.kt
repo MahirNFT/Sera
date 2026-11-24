@@ -121,14 +121,14 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
     val hasContent = body.isNotBlank()||title.isNotBlank()||quoteSource.isNotBlank()||category.isNotBlank()||location.isNotBlank()||skills.isNotBlank()||projectUrl.isNotBlank()
     val fields=org.json.JSONObject().put("kind",kind).put("title",title).put("quote_source",quoteSource).put("category",category).put("location",location).put("skills",skills).put("project_url",projectUrl)
     fun persistDraft():Boolean=runCatching{drafts?.saveAll(userId,body,audience,fields);drafts!=null}.getOrDefault(false)
-    val accent = Color(0xFF087E83)
-    val ink = MaterialTheme.colorScheme.onSurface
-    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val paper = if(light) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.surface
-    val soft = if(light) Color(0xFFF3F8FA) else MaterialTheme.colorScheme.surfaceVariant
-    val line = if(light) Color(0xFFDCE8ED) else MaterialTheme.colorScheme.outlineVariant
-    val muted = if(light) Color(0xFF64748B) else MaterialTheme.colorScheme.onSurfaceVariant
-    val actionInk = if(light) Color(0xFF087E83) else Color(0xFF72DADB)
+    val colors=MaterialTheme.colorScheme
+    val accent=colors.primary
+    val ink=colors.onSurface
+    val paper=colors.surface
+    val soft=colors.surfaceVariant
+    val line=colors.outlineVariant
+    val muted=colors.onSurfaceVariant
+    val actionInk=colors.primary
     val canPublish = !publishing && (kind!="photos"||selectedImages.isNotEmpty()) &&
         (selectedImages.isNotEmpty()||body.trim().isNotEmpty()) && (kind!="quote"||body.length in 3..600)
     fun close() {
@@ -171,13 +171,13 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Create a post", style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold, color = ink, fontSize=if(keyboardOpen)19.sp else 24.sp)
+                        fontWeight = FontWeight.Bold, color = ink, fontSize=if(keyboardOpen)18.sp else 21.sp)
                 }
                 if(keyboardOpen)Text("${body.length} / ${if(kind=="quote")600 else 10000}",style=MaterialTheme.typography.labelSmall,color=muted,maxLines=1)
                 IconButton(onClick = { requestClose() },modifier=Modifier.background(soft,CircleShape)) { Icon(Icons.Outlined.Close, "Close composer", tint = actionInk) }
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(keyboardOpen)8.dp else 12.dp)){
-                SeraAccountAvatar(identity,avatar,if(keyboardOpen)32 else 48)
+                SeraAccountAvatar(identity,avatar,if(keyboardOpen)32 else 40)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(if(keyboardOpen)0.dp else 4.dp)){
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         Text(identity.ifBlank{"Your profile"},fontWeight=FontWeight.Bold,color=ink,fontSize=if(keyboardOpen)14.sp else 17.sp,modifier=Modifier.weight(1f,fill=false),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -200,14 +200,14 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                     if (it.text.length <= if(kind=="quote")600 else 10000) { editor = it; saved = false }
                 },
                 enabled=!publishing,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp)
-                    .background(soft,RoundedCornerShape(20.dp)).border(1.dp,line,RoundedCornerShape(20.dp)),
-                textStyle=TextStyle(color=ink,fontSize=19.sp,lineHeight=27.sp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = if(keyboardOpen)96.dp else 156.dp)
+                    .background(paper,RoundedCornerShape(12.dp)),
+                textStyle=TextStyle(color=ink,fontSize=17.sp,lineHeight=25.sp),
                 cursorBrush=SolidColor(accent),
-                decorationBox={inner->Box(Modifier.fillMaxWidth().padding(16.dp)){if(body.isEmpty())Text(stringResource(R.string.composer_placeholder),color=muted,fontSize=18.sp);inner()}},
+                decorationBox={inner->Box(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=12.dp)){if(body.isEmpty())Text(stringResource(R.string.composer_placeholder),color=muted,fontSize=17.sp);inner()}},
                 singleLine=false,
                 keyboardOptions = seraMultilineKeyboard,
-                minLines = 8,
+                minLines = if(keyboardOpen)3 else 5,
                 maxLines=20
             )
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -244,7 +244,7 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                                 kind=key
                                 if(key=="photos"&&selectedImages.isEmpty())imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             },label={Text(label,fontSize=13.sp,fontWeight=FontWeight.Medium)},shape=RoundedCornerShape(50),
-                                colors=FilterChipDefaults.filterChipColors(containerColor=paper,labelColor=ink,selectedContainerColor=if(light)Color(0xFFE0F6F5) else soft,selectedLabelColor=actionInk))
+                                colors=FilterChipDefaults.filterChipColors(containerColor=paper,labelColor=ink,selectedContainerColor=colors.primaryContainer,selectedLabelColor=colors.onPrimaryContainer))
                         }
                     }
                 }
@@ -281,9 +281,9 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                     else publishMessage = result.second
                 }
             }, enabled = canPublish,
-                modifier = Modifier.weight(1.35f).heightIn(min = if(keyboardOpen)48.dp else 50.dp).then(if(canPublish)Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF08AAA9),Color(0xFF00666D))),RoundedCornerShape(24.dp)) else Modifier),
+                modifier = Modifier.weight(1.35f).heightIn(min = if(keyboardOpen)48.dp else 50.dp),
                 shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent,contentColor=Color.White,disabledContainerColor=soft,disabledContentColor=muted)) {
+                colors = ButtonDefaults.buttonColors(containerColor=colors.primary,contentColor=colors.onPrimary,disabledContainerColor=soft,disabledContentColor=muted)) {
                 Icon(Icons.Outlined.Send, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (publishing) "Publishing…" else "Post", fontWeight = FontWeight.Bold)
             }
             }

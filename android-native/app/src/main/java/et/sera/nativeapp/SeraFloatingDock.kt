@@ -57,14 +57,15 @@ internal fun SeraFloatingDock(
     val purple = colors.tertiary
     Column(
         Modifier.fillMaxWidth().testTag("sera_dock_root")
-            .background(colors.surface.copy(alpha = .96f))
+            .background(colors.surface.copy(alpha = .90f))
     ) {
         Column(
             Modifier.fillMaxWidth().height(58.dp)
-                .background(colors.surface.copy(alpha = .96f))
+                .clip(RoundedCornerShape(topStart=18.dp,topEnd=18.dp))
+                .background(colors.surface.copy(alpha = .94f))
                 .drawBehind {
                     drawLine(
-                        color = colors.outlineVariant.copy(alpha = .68f),
+                        color = colors.outlineVariant.copy(alpha = .40f),
                         start = Offset(0f, 0f),
                         end = Offset(size.width, 0f),
                         strokeWidth = 1.dp.toPx()
