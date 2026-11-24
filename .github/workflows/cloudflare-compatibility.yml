@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [sera-cloudflare-native-staging]
+concurrency:
+  group: sera-cloudflare-staging-deployment
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
