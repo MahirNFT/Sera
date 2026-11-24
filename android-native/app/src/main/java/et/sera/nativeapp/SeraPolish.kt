@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /** Lightweight skeleton placeholders. Avoids shimmer gradients and excess GPU work. */
@@ -39,16 +38,16 @@ internal fun SeraLoadingCards(count: Int = 3, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Spacer(Modifier.size(42.dp).alpha(opacity.value).background(Color(0xFFD6E8E7), CircleShape))
+                    Spacer(Modifier.size(42.dp).alpha(opacity.value).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Spacer(Modifier.fillMaxWidth(0.62f).height(13.dp).alpha(opacity.value)
-                            .background(Color(0xFFD6E8E7), RoundedCornerShape(6.dp)))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(6.dp)))
                         Spacer(Modifier.fillMaxWidth(0.42f).height(10.dp).alpha(opacity.value)
-                            .background(Color(0xFFE1ECEB), RoundedCornerShape(6.dp)))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(6.dp)))
                     }
                 }
                 Spacer(Modifier.fillMaxWidth(0.88f).height(12.dp).alpha(opacity.value)
-                    .background(Color(0xFFE1ECEB), RoundedCornerShape(6.dp)))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(6.dp)))
             }
         }
     }
@@ -68,13 +67,17 @@ internal val SeraTypography = Typography(
     titleMedium = TextStyle(fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 23.sp),
     bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
+        fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 25.sp),
     bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 21.sp),
+        fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 22.sp),
     bodySmall = TextStyle(fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 18.sp),
     labelLarge = TextStyle(fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    titleSmall = TextStyle(fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp),
     labelMedium = TextStyle(fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp)
 )
