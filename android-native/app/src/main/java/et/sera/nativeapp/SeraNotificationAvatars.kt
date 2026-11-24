@@ -9,14 +9,17 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 internal object SeraNotificationAvatars{
-    private val client=OkHttpClient.Builder().callTimeout(1500,TimeUnit.MILLISECONDS).followRedirects(false).followSslRedirects(false).build()
-    private val cache=android.util.LruCache<String,Bitmap>(32)
+    private val client=OkHttpClient.Builder().callTimeout(4500,TimeUnit.MILLISECONDS).followRedirects(false).followSslRedirects(false).build()
+    private data class Entry(val url:String,val bitmap:Bitmap,val at:Long)
+    private val cache=android.util.LruCache<String,Entry>(32)
     private var generation=0L
     @Synchronized fun clear(){generation++;cache.evictAll()}
-    @Synchronized fun cached(owner:String,sender:String)=cache.get("$owner:$sender")
+    @Synchronized fun cached(owner:String,sender:String)=cache.get("$owner:$sender")?.takeIf{android.os.SystemClock.elapsedRealtime()-it.at in 0L..60000L}?.bitmap
     fun initials(name:String):Bitmap{
         val image=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(image);canvas.drawColor(Color.rgb(8,126,131))
@@ -31,20 +34,26 @@ internal object SeraNotificationAvatars{
         val uri=runCatching{java.net.URI(url)}.getOrNull()?:return null
         val allowed=runCatching{java.net.URI(BuildConfig.SUPABASE_URL).host}.getOrNull()
         if(uri.scheme!="https"||uri.host!=allowed||!uri.path.startsWith("/storage/v1/object/sign/sera-account-private/"))return null
-        cached(owner,sender)?.let{return it}
-        val image=runCatching{
-            client.newCall(Request.Builder().url(url).build()).execute().use{response->
+        synchronized(this){cache.get("$owner:$sender")?.takeIf{it.url==url && android.os.SystemClock.elapsedRealtime()-it.at in 0L..60000L}?.bitmap}?.let{return it}
+        val direct=Request.Builder().url(url).build()
+        val gateway=Request.Builder().url("https://sera-media-gateway.eddieaman475.workers.dev/v1/avatar").post(org.json.JSONObject().put("url",url).toString().toRequestBody("application/json".toMediaType())).build()
+        val image=download(gateway) ?: download(direct) ?: return null
+        synchronized(this){if(generation!=stamp||SeraPush.owner(context)!=owner)return null;cache.put("$owner:$sender",Entry(url,image,android.os.SystemClock.elapsedRealtime()))}
+        return image
+    }
+    private fun download(request:Request):Bitmap? { return runCatching{
+            client.newCall(request).execute().use{response->
                 if(!response.isSuccessful)return null
                 val body=response.body?:return null
-                val bytes=body.byteStream().use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val count=input.read(buffer);if(count<0)break;if(out.size()+count>524288)return null;out.write(buffer,0,count)};out.toByteArray()}
+                val bytes=body.byteStream().use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val count=input.read(buffer);if(count<0)break;if(out.size()+count>2097152)return null;out.write(buffer,0,count)};out.toByteArray()}
                 val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
                 if(bounds.outWidth<=0||bounds.outHeight<=0||bounds.outWidth>8192||bounds.outHeight>8192)return null
                 var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>256)sample*=2
                 val decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})?:return null
-                Bitmap.createScaledBitmap(decoded,128,128,true)
+                val side=minOf(decoded.width,decoded.height)
+                val cropped=Bitmap.createBitmap(decoded,(decoded.width-side)/2,(decoded.height-side)/2,side,side)
+                Bitmap.createScaledBitmap(cropped,128,128,true)
             }
-        }.getOrNull()?:return null
-        synchronized(this){if(generation!=stamp||SeraPush.owner(context)!=owner)return null;cache.put("$owner:$sender",image)}
-        return image
+        }.getOrNull()
     }
 }
