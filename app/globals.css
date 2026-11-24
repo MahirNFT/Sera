@@ -7485,3 +7485,20 @@ html[data-sera-theme="dark"] .sera-aura-overlay{--aura-bg:#102428;--aura-surface
 @keyframes sera-anchor-reveal{from{opacity:0;transform:translateY(-5px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.sera-post-popover,.sera-comment-popover{animation:none}}
 @media(prefers-color-scheme:dark){.sera-post-popover,.sera-comment-popover{background:#17292c;color:#edf8f6;border-color:#3c5657}.sera-comment-popover button:hover,.sera-comment-popover button:focus-visible{background:#284345}.sera-comment-more{color:#c3dfdc}}
+
+/* Fluid Experience 4.0 — foundational interaction and readable typography. */
+:root {
+  --sera-fluid-fast: 140ms;
+  --sera-fluid-standard: 200ms;
+  --sera-fluid-ease: cubic-bezier(.2,.75,.25,1);
+}
+body { font-kerning: normal; }
+:lang(am) :is(h1,h2,h3), :is(h1,h2,h3):lang(am) { letter-spacing: normal; line-height: 1.45; }
+:where(button,a,input,select,textarea) { transition-timing-function: var(--sera-fluid-ease); }
+@media (hover: none) and (pointer: coarse) {
+  :where(button,a) { -webkit-tap-highlight-color: rgba(13,124,134,.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
