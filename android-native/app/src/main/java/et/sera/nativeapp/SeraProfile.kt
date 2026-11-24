@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,13 +23,14 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val profileInk = Color(0xFF173A3F)
-private val profileTeal = Color(0xFF087E83)
-private val profileMuted = Color(0xFF607478)
-private val profileLine = Color(0xFFDCEAE8)
 
 @Composable
 fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -> Unit, onSignOut: () -> Unit, token: String = "", userId: String = "", avatarUrl: String? = null, editRequested:Boolean=false,onEditConsumed:()->Unit={}) {
+    val scheme = MaterialTheme.colorScheme
+    val profileInk = scheme.onSurface
+    val profileTeal = scheme.primary
+    val profileMuted = scheme.onSurfaceVariant
+    val profileLine = scheme.outlineVariant
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(editRequested){if(editRequested){editing=true;onEditConsumed()}}
     var changingPassword by remember { mutableStateOf(false) }
@@ -55,18 +55,18 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     val canEdit = token.isNotBlank() && userId.isNotBlank()
     val verified by produceState(false,token,userId,reload){value=canEdit&&withContext(Dispatchers.IO){userId in identityBadges(token,listOf(userId))}}
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Surface(shape = RoundedCornerShape(24.dp), color = Color.White, border = BorderStroke(1.dp, profileLine)) {
+        Surface(shape = RoundedCornerShape(24.dp), color = scheme.surface, border = BorderStroke(1.dp, profileLine)) {
             Column(Modifier.fillMaxWidth()) {
                 Box(Modifier.fillMaxWidth().height(132.dp)) {
                     Box(Modifier.fillMaxWidth().height(96.dp).background(
-                        Brush.linearGradient(listOf(Color(0xFF102F36), Color(0xFF087E83), Color(0xFF43B5A8)))))
+                        Brush.linearGradient(listOf(scheme.primaryContainer, scheme.surfaceVariant, scheme.secondaryContainer))))
                     Box(Modifier.align(Alignment.BottomStart).padding(start = 18.dp).size(76.dp)
-                        .clip(CircleShape).background(Color.White).padding(4.dp)
-                        .clip(CircleShape).background(Color(0xFFE0F4F1)), contentAlignment = Alignment.Center) {
+                        .clip(CircleShape).background(scheme.surface).padding(4.dp)
+                        .clip(CircleShape).background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
                         if (!avatarUrl.isNullOrBlank()) SeraMediaImage(url = avatarUrl, description = "Profile photo", widthPx = 256, heightPx = 256, modifier = Modifier.fillMaxSize())
-                        else Text(name.take(1).uppercase(), color = profileTeal, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                        else Text(name.take(1).uppercase(), color = scheme.onPrimaryContainer, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     }
-                    if (canEdit) FilledTonalButton(onClick = { editing = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp), colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFFE1F3F0), contentColor = profileTeal)) {
+                    if (canEdit) FilledTonalButton(onClick = { editing = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp), colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.secondaryContainer, contentColor = profileTeal)) {
                         Icon(Icons.Outlined.EditNote, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp)); Text("Edit profile")
                     }
@@ -79,10 +79,10 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
                 }
             }
         }
-        if (canEdit) Surface(shape = RoundedCornerShape(22.dp), color = Color.White, border = BorderStroke(1.dp, profileLine)) {
+        if (canEdit) Surface(shape = RoundedCornerShape(22.dp), color = scheme.surface, border = BorderStroke(1.dp, profileLine)) {
             Box(Modifier.fillMaxWidth().padding(16.dp)) { SeraNativeAccountFiles(token, userId, onUploaded = { reload++; onRetry() }) }
         }
-        Surface(shape = RoundedCornerShape(22.dp), color = Color.White, border = BorderStroke(1.dp, profileLine)) {
+        Surface(shape = RoundedCornerShape(22.dp), color = scheme.surface, border = BorderStroke(1.dp, profileLine)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if(savedDetails)Text("Saved profile · checking for updates",style=MaterialTheme.typography.bodySmall,color=profileMuted)
                 Text("Professional identity", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = profileInk)
@@ -95,12 +95,12 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
             }
         }
         if(canEdit) SeraProfilePosts(token,userId)
-        if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=Color.White,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraPresenceSettings(token,userId)}}
-        if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=Color.White,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraUsernameSettings(token,userId)}}
-        if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=Color.White,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraPortfolioSettings(token,userId)}}
+        if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=scheme.surface,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraPresenceSettings(token,userId)}}
+        if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=scheme.surface,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraUsernameSettings(token,userId)}}
+        if(canEdit) Surface(shape=RoundedCornerShape(22.dp),color=scheme.surface,border=BorderStroke(1.dp,profileLine)){Box(Modifier.fillMaxWidth().padding(18.dp)){SeraPortfolioSettings(token,userId)}}
         if (loading) SeraLoadingCards(count = 1)
         if (error.isNotBlank()) { Text(error, color = MaterialTheme.colorScheme.error); TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) } }
-        Surface(shape = RoundedCornerShape(22.dp), color = Color.White, border = BorderStroke(1.dp, profileLine)) {
+        Surface(shape = RoundedCornerShape(22.dp), color = scheme.surface, border = BorderStroke(1.dp, profileLine)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
                 if (token.isNotBlank()) TextButton(onClick = { changingPassword = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Icon(Icons.Outlined.Lock, null, Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Change password", Modifier.weight(1f), color = profileInk); Icon(Icons.Outlined.ChevronRight, null)
