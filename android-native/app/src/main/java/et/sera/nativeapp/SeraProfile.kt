@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -31,6 +32,7 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     val profileTeal = scheme.primary
     val profileMuted = scheme.onSurfaceVariant
     val profileLine = scheme.outlineVariant
+    var photoSheet by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(editRequested){if(editRequested){editing=true;onEditConsumed()}}
     var changingPassword by remember { mutableStateOf(false) }
@@ -53,6 +55,12 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     val name = details?.fullName?.takeIf { it.isNotBlank() } ?: identity.lineSequence().firstOrNull().orEmpty().ifBlank { "SERA member" }
     val email = identity.lineSequence().drop(1).firstOrNull().orEmpty()
     val canEdit = token.isNotBlank() && userId.isNotBlank()
+    if (photoSheet && canEdit) AlertDialog(
+        onDismissRequest = { photoSheet = false },
+        title = { Text("Profile photo") },
+        text = { SeraNativeAccountFiles(token, userId, onUploaded = { photoSheet = false; reload++; onRetry() }) },
+        confirmButton = { TextButton(onClick = { photoSheet = false }) { Text("Close") } }
+    )
     val verified by produceState(false,token,userId,reload){value=canEdit&&withContext(Dispatchers.IO){userId in identityBadges(token,listOf(userId))}}
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Surface(shape = RoundedCornerShape(24.dp), color = scheme.surface, border = BorderStroke(1.dp, profileLine)) {
@@ -65,6 +73,11 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
                         .clip(CircleShape).background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
                         if (!avatarUrl.isNullOrBlank()) SeraMediaImage(url = avatarUrl, description = "Profile photo", widthPx = 256, heightPx = 256, modifier = Modifier.fillMaxSize())
                         else Text(name.take(1).uppercase(), color = scheme.onPrimaryContainer, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (canEdit) IconButton(onClick = { photoSheet = true }, modifier = Modifier.align(Alignment.BottomStart).offset(x = 57.dp, y = 4.dp).size(48.dp)) {
+                        Surface(shape = CircleShape, color = scheme.primary, border = BorderStroke(2.dp, scheme.surface), modifier = Modifier.size(30.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.PhotoCamera, contentDescription = "Change profile photo", tint = scheme.onPrimary, modifier = Modifier.size(16.dp)) }
+                        }
                     }
                     if (canEdit) FilledTonalButton(onClick = { editing = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp), colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.secondaryContainer, contentColor = profileTeal)) {
                         Icon(Icons.Outlined.EditNote, null, Modifier.size(18.dp))
