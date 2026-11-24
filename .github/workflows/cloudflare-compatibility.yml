@@ -1,0 +1,22 @@
+name: Cloudflare compatibility
+on:
+  workflow_dispatch:
+  push:
+    branches: [sera-cloudflare-native-staging]
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Inspect adapter package
+        run: npm view vinext version engines --json
+      - name: Evaluate Cloudflare compatibility
+        run: npx --yes vinext check
