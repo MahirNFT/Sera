@@ -24,7 +24,12 @@ internal fun SeraProfilePosts(token:String,userId:String) {
     var loading by remember(token,userId) { mutableStateOf(true) }
     var error by remember(token,userId) { mutableStateOf("") }
     var revision by remember(token,userId) { mutableIntStateOf(0) }
-    var mediaOnly by remember(token,userId){mutableStateOf(false)}
+    var tab by remember(token,userId){mutableIntStateOf(0)}
+    val mediaOnly=tab==1
+    var total by remember(token,userId){mutableStateOf<Int?>(null)}
+    LaunchedEffect(token,userId,revision){
+        total=withContext(Dispatchers.IO){profilePublishedCount(token,userId)}
+    }
     var photo by remember(token,userId){mutableStateOf<String?>(null)}
     var detail by remember(token,userId){mutableStateOf<String?>(null)}
     var page by remember(token,userId){mutableIntStateOf(0)}
@@ -47,8 +52,8 @@ internal fun SeraProfilePosts(token:String,userId:String) {
             if(!loading && error.isBlank()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceEvenly) {
                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text(posts.size.toString(), fontWeight=FontWeight.Bold)
-                        Text("Loaded posts", style=MaterialTheme.typography.labelSmall)
+                        Text((total?:posts.size).toString(), fontWeight=FontWeight.Bold)
+                        Text(if(total==null)"Loaded posts" else "Published posts", style=MaterialTheme.typography.labelSmall)
                     }
                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
                         Text(posts.sumOf { it.likes.toLong() }.toString(), fontWeight=FontWeight.Bold)
@@ -59,12 +64,14 @@ internal fun SeraProfilePosts(token:String,userId:String) {
                         Text("Comments", style=MaterialTheme.typography.labelSmall)
                     }
                 }
-                Text("Statistics for loaded posts", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Likes and comments for loaded posts", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                FilterChip(selected=!mediaOnly,onClick={mediaOnly=false},label={Text("Posts")})
-                FilterChip(selected=mediaOnly,onClick={mediaOnly=true},label={Text("Media")})
+                FilterChip(selected=tab==0,onClick={tab=0},label={Text("Posts")})
+                FilterChip(selected=tab==1,onClick={tab=1},label={Text("Media")})
+                FilterChip(selected=tab==2,onClick={tab=2},label={Text("Videos")})
             }
+            if(tab==2){SeraProfileVideos(token,userId)} else {
             if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(error.isNotBlank()) {
                 Text(error,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
@@ -92,8 +99,17 @@ internal fun SeraProfilePosts(token:String,userId:String) {
                 }
             }
             if(hasMore&&!loading&&error.isBlank())TextButton(onClick={page++}){Text("Load more")}
+            }
         }
     }
     photo?.let{SeraMediaLightbox(it,"Post image",token){photo=null}}
     detail?.let{SeraNativePostDetail(token,it){detail=null;page=0;revision++}}
 }
+
+private fun profilePublishedCount(token:String,userId:String):Int?=runCatching{
+    require(Regex("^[0-9a-fA-F-]{36}$").matches(userId))
+    val request=okhttp3.Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/posts?select=id&status=eq.published&author_id=eq.$userId")
+        .header("apikey",BuildConfig.SUPABASE_ANON_KEY).header("Authorization","Bearer $token")
+        .header("Prefer","count=exact").header("Range-Unit","items").header("Range","0-0").head().build()
+    SeraHttp.client.newCall(request).execute().use{response->if(response.isSuccessful)response.header("Content-Range")?.substringAfterLast('/')?.toIntOrNull() else null}
+}.getOrNull()
