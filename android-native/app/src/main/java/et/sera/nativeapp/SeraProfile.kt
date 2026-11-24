@@ -64,7 +64,7 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     if (photoSheet && canEdit) AlertDialog(
         onDismissRequest = { photoSheet = false },
         title = { Text("Profile photo") },
-        text = { SeraNativeAccountFiles(token, userId, onUploaded = { photoSheet = false; reload++; onRetry() }) },
+        text = { SeraNativeAccountFiles(token, userId, onUploaded = { photoSheet = false; reload++; onRetry() }, photoOnly = true) },
         confirmButton = { TextButton(onClick = { photoSheet = false }) { Text("Close") } }
     )
     val verified by produceState(false,token,userId,reload){value=canEdit&&withContext(Dispatchers.IO){userId in identityBadges(token,listOf(userId))}}
