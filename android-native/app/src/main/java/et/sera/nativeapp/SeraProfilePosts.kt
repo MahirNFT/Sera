@@ -1,13 +1,12 @@
 package et.sera.nativeapp
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -29,15 +28,13 @@ internal fun SeraProfilePosts(token:String,userId:String) {
         loading=false
         if(response.first!=null){posts=response.first!!;error=""} else error=response.second
     }
-    Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surface,
-        border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),modifier=Modifier.fillMaxWidth()) {
+    Surface(color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Posts",fontSize=18.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
-                    Text("Pinned posts appear first on your profile",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Activity",fontSize=18.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
                 }
-                TextButton(onClick={revision++},enabled=!loading){Text("Refresh")}
+                IconButton(onClick={revision++},enabled=!loading){Icon(Icons.Outlined.Refresh,contentDescription="Refresh profile activity")}
             }
             if(!loading && error.isBlank()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceEvenly) {
@@ -67,7 +64,7 @@ internal fun SeraProfilePosts(token:String,userId:String) {
                 Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            if(post.pinnedAt!=null) Text("📌 Pinned",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary,fontSize=12.sp)
+                            if(post.pinnedAt!=null) Text("Pinned",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary,fontSize=12.sp)
                             Text(if(post.repostOf!=null)"Repost" else "Post",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp)
                         }
                         SeraPostOptions(token,post,owner=true){revision++}
