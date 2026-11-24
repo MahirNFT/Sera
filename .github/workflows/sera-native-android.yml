@@ -1,7 +1,7 @@
 name: SERA Native Android
 on:
   push:
-    branches: [main]
+    branches: [main, sera-fluid-experience-4]
     paths:
       - 'android-native/**'
       - '.github/workflows/sera-native-android.yml'
@@ -48,7 +48,7 @@ jobs:
           if (( heap < 2 )); then echo '::error::Insufficient build memory'; exit 1; fi
           sed -i "s/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx${heap}g -Dfile.encoding=UTF-8/" android-native/gradle.properties
           echo "CI build memory: ${total_gib} GiB host, ${heap} GiB Gradle heap"
-      - name: Validate seven-language Android resources
+      - name: Validate Android language resources
         run: python3 android-native/scripts/check_locales.py
       - name: Verify original SERA signature logo is identical in all native assets
         run: python3 android-native/scripts/check_signature_mark.py
