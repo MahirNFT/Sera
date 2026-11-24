@@ -164,11 +164,12 @@ private fun parseClock(s:String):Int?=if(s.matches(Regex("([01][0-9]|2[0-3]):[0-
  }
 }
 
-@Composable internal fun SeraConversationControlMenu(token:String,conversation:NativeConversation,onChanged:()->Unit){
+@Composable internal fun SeraConversationControlMenu(token:String,conversation:NativeConversation,onChanged:()->Unit,onCall:(()->Unit)?=null){
  val scope=rememberCoroutineScope();var open by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
  fun change(action:String,value:Boolean,minutes:Int=0){open=false;busy=true;scope.launch{val r=withContext(Dispatchers.IO){chatRpc(token,"sera_set_conversation_preference",JSONObject().put("p_conversation",conversation.id).put("p_action",action).put("p_value",value).put("p_mute_minutes",minutes))};busy=false;if(r.first!=null)onChanged()else error=r.second}}
- Box{IconButton(enabled=!busy,onClick={open=true},modifier=Modifier.size(40.dp)){Icon(Icons.Outlined.MoreVert,"Conversation controls")}
+ Box{IconButton(enabled=!busy,onClick={open=true},modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.MoreVert,"Conversation controls")}
  DropdownMenu(expanded=open,onDismissRequest={open=false}){
+ if(onCall!=null)DropdownMenuItem(text={Text("Voice call")},onClick={open=false;onCall()})
  DropdownMenuItem(text={Text(if(conversation.pinned)"Unpin" else "Pin")},onClick={change("pin",!conversation.pinned)})
  DropdownMenuItem(text={Text(if(conversation.archived)"Restore to inbox" else "Archive")},onClick={change("archive",!conversation.archived)})
  DropdownMenuItem(text={Text(if(conversation.markedUnread)"Clear follow-up" else "Mark unread for follow-up")},onClick={change("unread",!conversation.markedUnread)})
