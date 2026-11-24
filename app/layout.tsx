@@ -47,7 +47,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [{media:"(prefers-color-scheme: light)",color:"#F3F6F5"},{media:"(prefers-color-scheme: dark)",color:"#0D171A"}],
+  themeColor: [{media:"(prefers-color-scheme: light)",color:"#F2F4F7"},{media:"(prefers-color-scheme: dark)",color:"#101216"}],
 };
 export default async function RootLayout({
   children,
@@ -83,7 +83,7 @@ export default async function RootLayout({
         <Provider initialLocale={language}>
           <SeraVoiceProvider key={user?.email_confirmed_at?user.id:"guest"} userId={user?.email_confirmed_at?user.id:""}>
           <Shell
-            profileName={member?.name||ownProfile?.data?.full_name||"SERA member"}
+            profileName={member?.name||ownProfile?.data?.full_name||"Sera member"}
             profileId={user?.email_confirmed_at?user.id:""}
             profileHeadline={ownProfile?.data?.headline||""}
             identityVerified={member?.identityVerified===true}
