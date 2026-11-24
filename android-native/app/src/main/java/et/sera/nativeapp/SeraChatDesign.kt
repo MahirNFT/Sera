@@ -21,19 +21,16 @@ internal data class SeraChatPalette(
     val outgoingLink:Color,val outgoingQuote:Color,val read:Color,
     val button:Color,val onButton:Color,val outgoingBorder:Color,val header:Color
 )
-internal fun seraChatPalette(dark:Boolean)=if(dark) SeraChatPalette(
-    canvas=Color(0xFF142125),surface=Color(0xFF152326),incoming=Color(0xFF293B40),outgoing=Color(0xFF244641),
-    ink=Color(0xFFE8F1EF),muted=Color(0xFFA9BDBB),accent=Color(0xFF8AD7CA),border=Color(0xFF364B4E),
-    quote=Color(0xFF1B2B2E),selection=Color(0xFF244B48),onOutgoing=Color(0xFFF1F8F6),outgoingMeta=Color(0xFFC1D8D2),
-    outgoingLink=Color(0xFFA4F0DC),outgoingQuote=Color(0xFF123F3E),read=Color(0xFF99ECD6),
-    button=Color(0xFF43D5CC),onButton=Color(0xFF103633),outgoingBorder=Color(0xFF355B56),header=Color(0xFF0D191D)
-) else SeraChatPalette(
-    canvas=Color(0xFFF5F9F8),surface=Color.White,incoming=Color.White,outgoing=Color(0xFFE3F1EE),
-    ink=Color(0xFF20363A),muted=Color(0xFF5B7073),accent=Color(0xFF086E70),border=Color(0xFFDCE7E3),
-    quote=Color(0xFFEDF3F1),selection=Color(0xFFD4EAE4),onOutgoing=Color(0xFF183F3A),outgoingMeta=Color(0xFF496A63),
-    outgoingLink=Color(0xFF095E59),outgoingQuote=Color(0xFFCCE6E1),read=Color(0xFF096A5B),
-    button=Color(0xFF0D7C86),onButton=Color.White,outgoingBorder=Color(0xFFD3E7E2),header=Color(0xFFE0EEEB)
-)
+internal fun seraChatPalette(dark:Boolean):SeraChatPalette {
+    val s=seraColorScheme(dark)
+    return SeraChatPalette(
+        canvas=s.background,surface=s.surface,incoming=s.surface,outgoing=s.primaryContainer,
+        ink=s.onSurface,muted=s.onSurfaceVariant,accent=s.primary,border=s.outlineVariant,
+        quote=s.surfaceContainer,selection=s.secondaryContainer,onOutgoing=s.onPrimaryContainer,
+        outgoingMeta=s.onSurfaceVariant,outgoingLink=s.onPrimaryContainer,outgoingQuote=s.surfaceContainerHigh,
+        read=s.tertiary,button=s.primary,onButton=s.onPrimary,outgoingBorder=s.outlineVariant,header=s.background
+    )
+}
 // Follow the active scoped theme, including dark previews and conversation dialogs.
 @Composable internal fun seraChatColors()=seraChatPalette(MaterialTheme.colorScheme.surface.luminance()<.5f)
 internal fun seraChatTypography(base:Typography)=base.copy(
@@ -52,7 +49,7 @@ internal fun seraChatBubbleShape(own:Boolean)=if(own)
     RoundedCornerShape(topStart=22.dp,topEnd=22.dp,bottomStart=22.dp,bottomEnd=9.dp)
     else RoundedCornerShape(topStart=22.dp,topEnd=22.dp,bottomStart=9.dp,bottomEnd=22.dp)
 internal fun seraChatScheme(base:ColorScheme,p:SeraChatPalette,dark:Boolean)=base.copy(
-    primary=p.accent,onPrimary=if(dark)Color(0xFF10383B)else Color.White,
+    primary=p.accent,onPrimary=p.onButton,
     primaryContainer=p.selection,onPrimaryContainer=p.ink,
     surface=p.surface,onSurface=p.ink,surfaceVariant=p.quote,onSurfaceVariant=p.muted,
     background=p.canvas,onBackground=p.ink,outline=p.border,outlineVariant=p.border
