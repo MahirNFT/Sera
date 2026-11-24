@@ -29,3 +29,16 @@ jobs:
           CI: 'true'
       - name: Compile experimental application
         run: npx --no-install vite build
+
+      - name: Inspect generated deployment manifest
+        run: |
+          test -d .cloudflare/output/v1
+          find .cloudflare/output/v1 -maxdepth 4 -type f -name '*.json' -print
+      - name: Preserve compiled Cloudflare output
+        uses: actions/upload-artifact@v4
+        with:
+          name: sera-cloudflare-staging-build
+          path: .cloudflare/output/v1/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
