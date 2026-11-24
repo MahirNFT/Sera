@@ -136,14 +136,14 @@ import java.net.URL
                     Card(onClick = {onSelect(conversation)},
                         shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().pointerInput(conversation.id){var dx=0f;detectHorizontalDragGestures(onDragStart={dx=0f},onHorizontalDrag={change,amount->change.consume();dx+=amount},onDragEnd={if(kotlin.math.abs(dx)>52.dp.toPx())revealed=if(revealed==conversation.id)null else conversation.id},onDragCancel={dx=0f})},
                         colors = CardDefaults.cardColors(containerColor = if(conversation.unread>0) inboxSoft else chatSurface)) {
-                        Row(Modifier.padding(horizontal=12.dp,vertical=12.dp), verticalAlignment = Alignment.CenterVertically,
+                        Row(Modifier.padding(horizontal=12.dp,vertical=8.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(48.dp).clip(CircleShape).background(inboxSoft),
                                 contentAlignment = Alignment.Center) {
                                 Text(conversation.peerName.take(1).uppercase(), color = inboxTeal, fontWeight = FontWeight.Bold)
                                 conversation.photo?.let{SeraMediaImage(it,"Profile photo",128,128,Modifier.fillMaxSize(),accessToken=token)}
                             }
-                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                                 Text((if(conversation.pinned)"⌖ " else "")+conversation.peerName, fontWeight = if(conversation.unread>0) FontWeight.Bold else FontWeight.SemiBold, color = inboxInk,fontSize=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 activity[conversation.peerId]?.let{status->
                                     val active=status=="Active now"
@@ -154,15 +154,12 @@ import java.net.URL
                                 }
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                     Text(conversation.preview.ifBlank{"Start a conversation"},Modifier.weight(1f),fontSize=13.sp,color=muted,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                    if(conversation.unread>0||conversation.markedUnread)Box(Modifier.size(20.dp).clip(CircleShape).background(Color(0xFF7C3AED)),contentAlignment=Alignment.Center){Text(if(conversation.unread>99)"99+" else if(conversation.unread>0)conversation.unread.toString() else "•",fontSize=10.sp,color=Color.White,fontWeight=FontWeight.Bold)}
+                                    if(conversation.unread>0||conversation.markedUnread)Box(Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary),contentAlignment=Alignment.Center){Text(if(conversation.unread>99)"99+" else if(conversation.unread>0)conversation.unread.toString() else "•",fontSize=10.sp,color=MaterialTheme.colorScheme.onTertiary,fontWeight=FontWeight.Bold)}
                                 }
                             }
-                            if(userId.isNotBlank())SeraConversationControlMenu(token,conversation,onControlChanged)
-                            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
-                                IconButton(onClick={confirmCall=conversation},modifier=Modifier.size(48.dp).testTag("sera_inbox_call_${conversation.id}")){
-                                    Icon(Icons.Outlined.Call,stringResource(R.string.sera_inbox_call_person,conversation.peerName),tint=if(androidx.compose.foundation.isSystemInDarkTheme())Color(0xFFC4B5FD) else Color(0xFF4C1D95),modifier=Modifier.size(24.dp))
-                                }
-                            }
+                            if(userId.isNotBlank())SeraConversationControlMenu(token,conversation,onControlChanged,onCall={confirmCall=conversation})
+                            else IconButton(onClick={confirmCall=conversation},modifier=Modifier.size(48.dp).testTag("sera_inbox_call_${conversation.id}")){Icon(Icons.Outlined.Call,stringResource(R.string.sera_inbox_call_person,conversation.peerName),tint=accent)}
+
                         }
                     }
                     androidx.compose.animation.AnimatedVisibility(visible=revealed==conversation.id&&userId.isNotBlank()){
@@ -191,7 +188,7 @@ import java.net.URL
     return androidx.compose.ui.res.pluralStringResource(id,n,n)
 }
 @Composable private fun SeraInboxCallConfirmation(conversation:NativeConversation,token:String,onDismiss:()->Unit,onConfirm:()->Unit){
-    val purple=if(androidx.compose.foundation.isSystemInDarkTheme())Color(0xFFC4B5FD) else Color(0xFF4C1D95)
+    val purple=MaterialTheme.colorScheme.primary
     var confirmed by remember(conversation.id){mutableStateOf(false)}
     AlertDialog(onDismissRequest=onDismiss,shape=RoundedCornerShape(26.dp),containerColor=MaterialTheme.colorScheme.surface,
         icon={Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer),contentAlignment=Alignment.Center){
