@@ -16,24 +16,24 @@
   --sera-text-md: 14px;
   --sera-text-lg: 18px;
   --sera-surface: #ffffff;
-  --sera-surface-soft: #f1f7fa;
-  --sera-border: #dce8ef;
-  --sera-text: #172d3b;
-  --sera-text-secondary: #536c7b;
-  --sera-accent: #0D7C86;
-  --sera-accent-hover: #0A5E66;
-  --sera-focus: #0D7C86;
+  --sera-surface-soft: #E4E9F1;
+  --sera-border: #D5DAE3;
+  --sera-text: #20242C;
+  --sera-text-secondary: #505B6D;
+  --sera-accent: #414B60;
+  --sera-accent-hover: #343E51;
+  --sera-focus: #414B60;
   --sera-shadow: 0 8px 28px rgba(21, 61, 79, .07);
 }
 html[data-sera-theme="dark"] {
-  --sera-surface: #162833;
-  --sera-surface-soft: #203742;
-  --sera-border: #35515e;
-  --sera-text: #e9f4f8;
-  --sera-text-secondary: #bdd1dc;
-  --sera-accent: #43D5CC;
-  --sera-accent-hover: #91E8DF;
-  --sera-focus: #91E8DF;
+  --sera-surface: #20242C;
+  --sera-surface-soft: #272C35;
+  --sera-border: #414B60;
+  --sera-text: #F2F4F7;
+  --sera-text-secondary: #B8C5DC;
+  --sera-accent: #B8C5DC;
+  --sera-accent-hover: #D5DEED;
+  --sera-focus: #D5DEED;
   --sera-shadow: 0 8px 28px rgba(0, 0, 0, .24);
 }
 :where(.social-page,.network-page,.sera-member-page) :where(button,input,select,textarea) {
@@ -119,9 +119,9 @@ html[data-sera-theme="dark"] {
   overflow: hidden;
   flex-shrink: 0;
   border-radius: 50%;
-  background: var(--sera-surface-soft, #e9f7fc);
-  color: var(--sera-accent, #0D7C86);
-  border: 1px solid var(--sera-border, #dce8ef);
+  background: var(--sera-surface-soft, #E4E9F1);
+  color: var(--sera-accent, #414B60);
+  border: 1px solid var(--sera-border, #D5DAE3);
   font-weight: 750;
   font-size: clamp(11px, 1.2vw, 15px);
   line-height: 1;
