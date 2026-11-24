@@ -2,6 +2,9 @@ import {serverClient} from "@/lib/supabase/server";
 import {uuid} from "@/lib/social/validation";
 import {createClient} from "@supabase/supabase-js";
 import sharp from "sharp";
+import {readPrivateVariant,writePrivateVariant} from "@/lib/social/private-r2-media";
+import {createHash} from "node:crypto";
+import {after} from "next/server";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const sizes=new Set([480,800,1200]);
@@ -23,9 +26,18 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
  // Resized variants are never public or shared-cached; original access checks still apply.
  if(sizes.has(w)){
    try{
-     const image=await sharp(new Uint8Array(await data.arrayBuffer()),{limitInputPixels:16000000,animated:false})
+     const width=w as 480|800|1200;
+     const original=new Uint8Array(await data.arrayBuffer());
+     const versionedPath=row.path+":"+createHash("sha256").update(original).digest("hex");
+     const cached=await readPrivateVariant(versionedPath,width);
+     if(cached)return new Response(new Uint8Array(cached),{headers:{...privateHeaders,"Content-Type":"image/webp"}});
+     const image=await sharp(original,{limitInputPixels:16000000,animated:false})
        .rotate().resize({width:w,height:w,fit:"inside",withoutEnlargement:true}).webp({quality:w===480?75:82}).toBuffer();
-     if(image.byteLength<data.size)return new Response(new Uint8Array(image),{headers:{...privateHeaders,"Content-Type":"image/webp"}});
+     if(image.byteLength<data.size){
+       const variant=new Uint8Array(image);
+       after(async()=>{await writePrivateVariant(versionedPath,width,variant);});
+       return new Response(variant,{headers:{...privateHeaders,"Content-Type":"image/webp"}});
+     }
    }catch{/* Keep the original available if a preview cannot be produced. */}
  }
  return new Response(data,{headers:{...privateHeaders,"Content-Type":data.type||"image/webp"}});
