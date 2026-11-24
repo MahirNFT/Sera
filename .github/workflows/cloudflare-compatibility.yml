@@ -34,11 +34,7 @@ jobs:
         run: |
           test -d .cloudflare/output/v1
           find .cloudflare/output/v1 -maxdepth 4 -type f -name '*.json' -print
-      - name: Preserve compiled Cloudflare output
-        uses: actions/upload-artifact@v4
-        with:
-          name: sera-cloudflare-staging-build
-          path: .cloudflare/output/v1/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 3
+      - name: Inspect direct deployment tooling
+        run: |
+          npx --yes vinext@1.4.6 deploy --help
+          node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));console.log(JSON.stringify({name:c.name,main:c.main,compatibility_flags:c.compatibility_flags,assets:c.assets},null,2))'
