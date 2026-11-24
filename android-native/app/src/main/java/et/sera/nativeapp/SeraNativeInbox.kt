@@ -238,7 +238,7 @@ private fun markNativeMessagesRead(token: String, conversationId: String, userId
 fun SeraNativeInbox(token: String, userId: String, modifier: Modifier = Modifier, openCompany: Boolean=false, onCompanyConsumed:()->Unit={}, initialThread:String?=null, initialPeer:String="", initialName:String="", onThreadExit:(()->Unit)?=null, onThreadVisibility:(Boolean)->Unit={}, onInboxExit:(()->Unit)?=null,overlayOnPage:Boolean=false) {
     val dark=androidx.compose.foundation.isSystemInDarkTheme()
     val palette=seraChatPalette(dark)
-    val scheme=seraChatScheme(if(dark)darkColorScheme()else lightColorScheme(),palette,dark)
+    val scheme=seraChatScheme(seraColorScheme(dark),palette,dark)
     MaterialTheme(colorScheme=scheme,typography=seraChatTypography(MaterialTheme.typography),shapes=MaterialTheme.shapes){
         SeraMessagingWrapper(modifier,palette,overlayOnPage,onInboxExit) {
             SeraNativeInboxContent(token,userId,Modifier.fillMaxSize(),openCompany,onCompanyConsumed,initialThread,initialPeer,initialName,onThreadExit,onThreadVisibility,onInboxExit)
@@ -290,7 +290,7 @@ internal fun SeraMessagingWrapper(modifier:Modifier,palette:SeraChatPalette,over
         ){
             Column(Modifier.fillMaxSize().then(if(keyboardVisible)Modifier else Modifier.navigationBarsPadding())){
                 if(!keyboardVisible)Box(
-                    Modifier.fillMaxWidth().height(28.dp).background(palette.header)
+                    Modifier.fillMaxWidth().height(24.dp).background(palette.header)
                         .semantics{contentDescription="Resize messages";stateDescription=when{restingFraction<.8f->"Compact";restingFraction<.95f->"Default";else->"Expanded"}}
                         .draggable(
                             state=dragState,orientation=Orientation.Vertical,
@@ -300,7 +300,7 @@ internal fun SeraMessagingWrapper(modifier:Modifier,palette:SeraChatPalette,over
                         .clickable{restingFraction=if(restingFraction>=.95f).90f else 1f},
                     contentAlignment=Alignment.Center
                 ){
-                    Box(Modifier.size(width=38.dp,height=5.dp).clip(CircleShape).background(palette.muted.copy(alpha=.55f)))
+                    Box(Modifier.size(width=32.dp,height=4.dp).clip(CircleShape).background(palette.muted.copy(alpha=.55f)))
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()){content()}
             }
