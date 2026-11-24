@@ -1,7 +1,7 @@
 name: SERA Native Android
 on:
   push:
-    branches: [main, sera-fluid-experience-4]
+    branches: [main, sera-fluid-experience-4, sera-titanium-brand]
     paths:
       - 'android-native/**'
       - '.github/workflows/sera-native-android.yml'
@@ -50,7 +50,7 @@ jobs:
           echo "CI build memory: ${total_gib} GiB host, ${heap} GiB Gradle heap"
       - name: Validate Android language resources
         run: python3 android-native/scripts/check_locales.py
-      - name: Verify original SERA signature logo is identical in all native assets
+      - name: Verify approved Sera signature geometry and Titanium colors
         run: python3 android-native/scripts/check_signature_mark.py
       - name: Compile native debug APK
         working-directory: android-native
