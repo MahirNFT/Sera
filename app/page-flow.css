@@ -1,15 +1,15 @@
 /* One visual rhythm for every SERA route. The shell owns header and dock space;
    pages own their content, so nested sections never reserve it a second time. */
 :root {
-  --sera-bg: #f5fafb;
+  --sera-bg: #F2F4F7;
   --sera-surface: #fff;
-  --sera-surface-soft: #edf6f7;
-  --sera-border: #dce9ec;
-  --sera-text: #153943;
-  --sera-text-secondary: #58727c;
-  --sera-accent: #0D7C86;
-  --sera-accent-hover: #0A5E66;
-  --sera-focus: #008b99;
+  --sera-surface-soft: #E4E9F1;
+  --sera-border: #D5DAE3;
+  --sera-text: #20242C;
+  --sera-text-secondary: #505B6D;
+  --sera-accent: #414B60;
+  --sera-accent-hover: #343E51;
+  --sera-focus: #52627C;
   --sera-shadow: 0 8px 28px #0b42530b;
   --sera-header-height: calc(72px + env(safe-area-inset-top, 0px));
   --sera-header-content-offset: calc(var(--sera-header-height) + 20px);
@@ -23,20 +23,20 @@
   --ink: var(--sera-text);
   --muted: var(--sera-text-secondary);
   --primary: var(--sera-accent);
-  --cyan: #10b8c5;
-  --cyan-ink: #064c58;
+  --cyan: #8292AD;
+  --cyan-ink: #414B60;
 }
 html[data-sera-theme="dark"] {
   color-scheme: dark;
-  --sera-bg: #0d1d25;
-  --sera-surface: #142c35;
-  --sera-surface-soft: #1c3741;
-  --sera-border: #304c56;
-  --sera-text: #e9f6f7;
-  --sera-text-secondary: #b1c9ce;
-  --sera-accent: #43D5CC;
-  --sera-accent-hover: #9aeeed;
-  --sera-focus: #43D5CC;
+  --sera-bg: #101216;
+  --sera-surface: #20242C;
+  --sera-surface-soft: #272C35;
+  --sera-border: #414B60;
+  --sera-text: #F2F4F7;
+  --sera-text-secondary: #B8C5DC;
+  --sera-accent: #B8C5DC;
+  --sera-accent-hover: #D5DEED;
+  --sera-focus: #B8C5DC;
   --sera-shadow: 0 8px 28px #0002;
 }
 body:has(.sera-main) {
@@ -76,7 +76,7 @@ body:has(.sera-main) {
   font-size: 25px;
   line-height: 1;
 }
-.sera-app-header .sera-header-wordmark span { color: #10aebc; }
+.sera-app-header .sera-header-wordmark span { color: #8292AD; }
 .sera-app-header .header-control {
   width: 44px;
   height: 44px;
@@ -119,7 +119,7 @@ body:has(.sera-main) {
   scroll-margin-bottom: var(--sera-dock-clearance);
 }
 
-/* Page introductions share the feed's compact teal identity. */
+/* Page introductions share the feed's compact Titanium identity. */
 .sera-main .sera-page-intro {
   display: flex;
   align-items: center;
@@ -421,7 +421,7 @@ html[data-sera-theme="dark"] .site-header.sera-app-header {
 html[data-sera-theme="dark"] .footer-dock {
   --dock-surface: 20 29 33;
   --dock-ink: #e5efef;
-  --dock-active: #43D5CC;
+  --dock-active: #B8C5DC;
 }
 .footer-dock a {
   min-height: 50px !important;
@@ -470,7 +470,7 @@ html[data-nav-hidden] .footer-dock:not(:has(:focus-visible)) {
 .sera-editorial-feed .sera-feed-compose-trigger strong{font-size:15px;font-weight:700;color:var(--sera-text,#183b40);line-height:1.4}
 .sera-editorial-feed .sera-feed-compose-trigger small{font-size:12px;color:var(--sera-muted,#647b7e);line-height:1.4}
 .sera-main .sera-editorial-feed.sera-network.network-app .sera-feed-compose-pencil{
- background:var(--sera-surface-soft,#e6f4f2);border-radius:12px;color:#0D7C86;
+ background:var(--sera-surface-soft,#e6f4f2);border-radius:12px;color:#414B60;
 }
 .sera-main .sera-editorial-feed.sera-network.network-app .sera-feed-compose-actions{
  grid-template-columns:repeat(3,minmax(0,1fr));background:transparent;margin-top:10px;padding-top:5px;

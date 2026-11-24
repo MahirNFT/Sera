@@ -54,14 +54,14 @@ internal fun SeraFloatingDock(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val purple = Color(0xFF7654D6)
+    val purple = colors.tertiary
     Column(
         Modifier.fillMaxWidth().testTag("sera_dock_root")
-            .background(colors.surface.copy(alpha = .98f))
+            .background(colors.surface.copy(alpha = .96f))
     ) {
         Column(
             Modifier.fillMaxWidth().height(58.dp)
-                .background(colors.surface.copy(alpha = .98f))
+                .background(colors.surface.copy(alpha = .96f))
                 .drawBehind {
                     drawLine(
                         color = colors.outlineVariant.copy(alpha = .68f),
@@ -95,7 +95,7 @@ internal fun SeraFloatingDock(
                     animationSpec = spring(),
                     label = "dock tint"
                 )
-                val scale by animateFloatAsState(if (active) 1.06f else 1f, spring(), label = "dock icon scale")
+                val scale by animateFloatAsState(if (active) 1.04f else 1f, spring(dampingRatio = 1f), label = "dock icon scale")
                 Column(
                     modifier = Modifier.weight(1f).fillMaxHeight()
                         .clip(CircleShape)
@@ -116,7 +116,7 @@ internal fun SeraFloatingDock(
                     BadgedBox(badge = {
                         if (count > 0) Badge(
                             containerColor = purple,
-                            contentColor = Color.White
+                            contentColor = colors.onTertiary
                         ) { Text(if (count > 99) "99+" else count.toString(), fontSize = 9.sp, fontWeight = FontWeight.Bold) }
                     }) {
                         SeraDockGlyph(section, tint, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(24.dp))
