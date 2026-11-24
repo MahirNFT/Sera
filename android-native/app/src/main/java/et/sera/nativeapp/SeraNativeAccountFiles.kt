@@ -25,29 +25,32 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private fun uploadAccountFile(context: Context, token: String, userId: String, uri: Uri, kind: String): String {
-    val mime = context.contentResolver.getType(uri) ?: return "Unsupported file format."
+internal fun uploadAccountFile(context: Context, token: String, userId: String, uri: Uri, kind: String, prepared: ByteArray? = null): String {
+    val mime = if(prepared != null) "image/jpeg" else context.contentResolver.getType(uri) ?: return "Unsupported file format."
     val avatar = kind == "avatar"
-    if (avatar && mime !in setOf("image/jpeg", "image/png", "image/webp"))
+    val cover = kind == "cover"
+    val image = avatar || cover
+    if (image && mime !in setOf("image/jpeg", "image/png", "image/webp"))
         return "Choose a JPG, PNG or WebP image."
-    if (!avatar && mime != "application/pdf") return "Choose a PDF document."
-    val limit = if (avatar) 2 * 1024 * 1024 else 3 * 1024 * 1024
-    val bytes = try {
+    if (!image && mime != "application/pdf") return "Choose a PDF document."
+    val limit = if (image) 2 * 1024 * 1024 else 3 * 1024 * 1024
+    val bytes = prepared ?: try {
         context.contentResolver.openInputStream(uri)?.use { input ->
             val data = input.readNBytes(limit + 1)
             if (data.size > limit) return "File too large. Maximum ${limit / 1024 / 1024} MB."
             data
         } ?: return "Could not read selected file."
     } catch (_: Exception) { return "Could not read selected file." }
+    if (bytes.size > limit) return "File too large."
     if (bytes.isEmpty()) return "Selected file is empty."
-    if (!avatar && !bytes.take(5).toByteArray().contentEquals("%PDF-".toByteArray()))
+    if (!image && !bytes.take(5).toByteArray().contentEquals("%PDF-".toByteArray()))
         return "Invalid PDF file."
-    val extension = if (!avatar) "pdf" else when (mime) {
+    val extension = if (!image) "pdf" else when (mime) {
         "image/png" -> "png"
         "image/webp" -> "webp"
         else -> "jpg"
     }
-    val path = "$userId/${if (avatar) "avatar" else "cv"}/${UUID.randomUUID()}.$extension"
+    val path = if (cover) "$userId/cover/profile.jpg" else "$userId/${if (avatar) "avatar" else "cv"}/${UUID.randomUUID()}.$extension"
     var connection: HttpURLConnection? = null
     try {
         connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') +
@@ -59,13 +62,14 @@ private fun uploadAccountFile(context: Context, token: String, userId: String, u
             setRequestProperty("apikey", BuildConfig.SUPABASE_ANON_KEY)
             setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Content-Type", mime)
-            setRequestProperty("x-upsert", "false")
+            setRequestProperty("x-upsert", if(cover) "true" else "false")
         }
         connection.outputStream.use { it.write(bytes) }
         if (connection.responseCode !in 200..299) return "Upload failed (HTTP ${connection.responseCode})."
     } catch (_: Exception) { return "Upload interrupted. Please retry." }
     finally { connection?.disconnect() }
 
+    if(cover) return ""
     val fields = if (avatar) JSONObject().put("avatar_path", path) else JSONObject()
         .put("cv_path", path).put("cv_name", "SERA-CV.pdf")
         .put("cv_uploaded_at", java.time.Instant.now().toString())

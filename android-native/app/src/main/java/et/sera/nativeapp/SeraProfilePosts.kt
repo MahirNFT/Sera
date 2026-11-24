@@ -3,6 +3,9 @@ package et.sera.nativeapp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,12 +24,17 @@ internal fun SeraProfilePosts(token:String,userId:String) {
     var loading by remember(token,userId) { mutableStateOf(true) }
     var error by remember(token,userId) { mutableStateOf("") }
     var revision by remember(token,userId) { mutableIntStateOf(0) }
-    LaunchedEffect(token,userId,revision) {
+    var mediaOnly by remember(token,userId){mutableStateOf(false)}
+    var photo by remember(token,userId){mutableStateOf<String?>(null)}
+    var detail by remember(token,userId){mutableStateOf<String?>(null)}
+    var page by remember(token,userId){mutableIntStateOf(0)}
+    var hasMore by remember(token,userId){mutableStateOf(false)}
+    LaunchedEffect(token,userId,revision,page) {
         if (token.isBlank() || userId.isBlank()) return@LaunchedEffect
         loading=true
-        val response=withContext(Dispatchers.IO) { loadSeraFeed(token,authorId=userId) }
+        val response=withContext(Dispatchers.IO) { loadSeraFeed(token,page=page,authorId=userId) }
         loading=false
-        if(response.first!=null){posts=response.first!!;error=""} else error=response.second
+        if(response.first!=null){val rows=response.first!!;posts=if(page==0) rows else (posts+rows).distinctBy{it.id};hasMore=rows.size==20;error=""} else error=response.second
     }
     Surface(color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -34,7 +42,7 @@ internal fun SeraProfilePosts(token:String,userId:String) {
                 Column(Modifier.weight(1f)) {
                     Text("Activity",fontSize=18.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
                 }
-                IconButton(onClick={revision++},enabled=!loading){Icon(Icons.Outlined.Refresh,contentDescription="Refresh profile activity")}
+                IconButton(onClick={page=0;revision++},enabled=!loading){Icon(Icons.Outlined.Refresh,contentDescription="Refresh profile activity")}
             }
             if(!loading && error.isBlank()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceEvenly) {
@@ -53,13 +61,19 @@ internal fun SeraProfilePosts(token:String,userId:String) {
                 }
                 Text("Statistics for loaded posts", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                FilterChip(selected=!mediaOnly,onClick={mediaOnly=false},label={Text("Posts")})
+                FilterChip(selected=mediaOnly,onClick={mediaOnly=true},label={Text("Media")})
+            }
             if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(error.isNotBlank()) {
                 Text(error,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
                 TextButton(onClick={revision++}){Text("Retry")}
             }
             if(!loading&&posts.isEmpty()&&error.isBlank()) Text("Your published posts will appear here.",color=MaterialTheme.colorScheme.onSurfaceVariant)
-            posts.forEachIndexed { index,post ->
+            val visible=if(mediaOnly)posts.filter{it.imageUrl!=null} else posts
+            if(mediaOnly&&visible.isEmpty()&&!loading&&error.isBlank())Text("No images in loaded posts.")
+            visible.forEachIndexed { index,post ->
                 if(index>0) HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
                 Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -67,14 +81,19 @@ internal fun SeraProfilePosts(token:String,userId:String) {
                             if(post.pinnedAt!=null) Text("Pinned",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary,fontSize=12.sp)
                             Text(if(post.repostOf!=null)"Repost" else "Post",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp)
                         }
-                        SeraPostOptions(token,post,owner=true){revision++}
+                        SeraPostOptions(token,post,owner=true){page=0;revision++}
                     }
                     if(post.title.isNotBlank())Text(post.title,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurface,maxLines=2,overflow=TextOverflow.Ellipsis)
                     val copy=if(post.repostOf!=null)post.repostNote else post.body
                     if(copy.isNotBlank())Text(copy,color=MaterialTheme.colorScheme.onSurface,fontSize=13.sp,lineHeight=20.sp,maxLines=5,overflow=TextOverflow.Ellipsis)
+                    post.imageUrl?.let{url->SeraMediaImage(url,"Post image",800,480,Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)).clickable{photo=url},accessToken=token,previewUrl=post.imagePreviewUrl)}
+                    TextButton(onClick={detail=post.id}){Text("View post")}
                     Text("${post.likes} likes · ${post.comments} comments",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            if(hasMore&&!loading&&error.isBlank())TextButton(onClick={page++}){Text("Load more")}
         }
     }
+    photo?.let{SeraMediaLightbox(it,"Post image",token){photo=null}}
+    detail?.let{SeraNativePostDetail(token,it){detail=null;page=0;revision++}}
 }

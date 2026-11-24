@@ -38,12 +38,21 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     val profileMuted = scheme.onSurfaceVariant
     val profileLine = scheme.outlineVariant
     var portfolioExpanded by remember { mutableStateOf(false) }
-    var photoSheet by remember { mutableStateOf(false) }
+    var photoSheet by remember(userId) { mutableStateOf(false) }
+    var coverSheet by remember(userId) { mutableStateOf(false) }
+    var coverUrl by remember(userId,token) { mutableStateOf<String?>(null) }
+    var refreshedAvatar by remember(userId,token) { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(editRequested){if(editRequested){editing=true;onEditConsumed()}}
     var changingPassword by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     val context=androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(userId,token,reload) {
+        if(userId.isNotBlank() && token.isNotBlank()) {
+            withContext(Dispatchers.IO){signedPostImage(token,"$userId/cover/profile.jpg","sera-account-private")}?.let{coverUrl=it}
+            if(reload>0) withContext(Dispatchers.IO){loadSeraCurrentAvatar(token,userId)}?.let{refreshedAvatar=it}
+        }
+    }
     var details by remember(userId,token) { mutableStateOf<NativeProfileFields?>(null) }
     var savedDetails by remember(userId,token){mutableStateOf(false)}
     LaunchedEffect(token, userId, reload) {
@@ -61,12 +70,9 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     val name = details?.fullName?.takeIf { it.isNotBlank() } ?: identity.lineSequence().firstOrNull().orEmpty().ifBlank { "SERA member" }
     val email = identity.lineSequence().drop(1).firstOrNull().orEmpty()
     val canEdit = token.isNotBlank() && userId.isNotBlank()
-    if (photoSheet && canEdit) AlertDialog(
-        onDismissRequest = { photoSheet = false },
-        title = { Text("Profile photo") },
-        text = { SeraNativeAccountFiles(token, userId, onUploaded = { photoSheet = false; reload++; onRetry() }, photoOnly = true) },
-        confirmButton = { TextButton(onClick = { photoSheet = false }) { Text("Close") } }
-    )
+    if(photoSheet && canEdit) SeraProfilePhotoStudio(token,userId,false,{photoSheet=false},{photoSheet=false;reload++;onRetry()})
+    if(coverSheet && canEdit) SeraProfilePhotoStudio(token,userId,true,{coverSheet=false},{coverSheet=false;reload++;onRetry()})
+    val displayedAvatar=refreshedAvatar ?: avatarUrl
     val verified by produceState(false,token,userId,reload){value=canEdit&&withContext(Dispatchers.IO){userId in identityBadges(token,listOf(userId))}}
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Surface(color = scheme.surface) {
@@ -76,10 +82,16 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
                         drawPath(Path().apply { moveTo(0f,size.height); lineTo(size.width*.36f,0f); lineTo(size.width*.46f,0f); lineTo(size.width*.12f,size.height); close() }, Color.White.copy(alpha=.045f))
                         drawPath(Path().apply { moveTo(size.width*.45f,0f); lineTo(size.width*.65f,0f); lineTo(size.width*.94f,size.height); lineTo(size.width*.76f,size.height); close() }, Color.White.copy(alpha=.08f))
                     }
+                    coverUrl?.let{SeraMediaImage(it,"Cover photo",1200,480,Modifier.fillMaxWidth().height(166.dp),accessToken=token)}
+                    if(canEdit) IconButton(onClick={coverSheet=true},modifier=Modifier.align(Alignment.TopEnd).padding(8.dp).size(48.dp)){
+                        Surface(shape=CircleShape,color=scheme.surface,modifier=Modifier.size(36.dp)){
+                            Box(contentAlignment=Alignment.Center){Icon(Icons.Outlined.PhotoCamera,"Change cover photo",modifier=Modifier.size(19.dp))}
+                        }
+                    }
                     Box(Modifier.align(Alignment.BottomStart).padding(start = 18.dp).size(88.dp)
                         .clip(CircleShape).background(scheme.surface).padding(4.dp)
                         .clip(CircleShape).background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
-                        if (!avatarUrl.isNullOrBlank()) SeraMediaImage(url = avatarUrl, description = "Profile photo", widthPx = 256, heightPx = 256, modifier = Modifier.fillMaxSize())
+                        if (!displayedAvatar.isNullOrBlank()) SeraMediaImage(url = displayedAvatar, description = "Profile photo", widthPx = 256, heightPx = 256, modifier = Modifier.fillMaxSize(), accessToken=token)
                         else Text(name.take(1).uppercase(), color = scheme.onPrimaryContainer, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     }
                     if (canEdit) IconButton(onClick = { photoSheet = true }, modifier = Modifier.align(Alignment.BottomStart).offset(x = 69.dp, y = 4.dp).size(48.dp)) {
