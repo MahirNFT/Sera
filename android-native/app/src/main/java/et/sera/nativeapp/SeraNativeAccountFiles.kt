@@ -102,7 +102,7 @@ private fun saveAccountAsset(token: String, userId: String, fields: JSONObject, 
 }
 
 @Composable
-internal fun SeraNativeAccountFiles(token: String, userId: String, onUploaded: () -> Unit) {
+internal fun SeraNativeAccountFiles(token: String, userId: String, onUploaded: () -> Unit, photoOnly: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -123,14 +123,14 @@ internal fun SeraNativeAccountFiles(token: String, userId: String, onUploaded: (
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Profile photo & CV", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("Manage your professional assets.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF607478))
+        Text(if (photoOnly) "Choose profile photo" else "Profile photo & CV", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(if (photoOnly) "Choose an image from your device." else "Manage your professional assets.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledTonalButton(onClick = { selectedKind = "avatar"; picker.launch("image/*") }, enabled = !busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Outlined.Image, null, Modifier.size(22.dp)); Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { Text("Profile photo", fontWeight = FontWeight.SemiBold); Text("JPG, PNG or WebP · 2 MB max", style = MaterialTheme.typography.labelSmall) }
         }
-        FilledTonalButton(onClick = { selectedKind = "cv"; picker.launch("application/pdf") }, enabled = !busy,
+        if (!photoOnly) FilledTonalButton(onClick = { selectedKind = "cv"; picker.launch("application/pdf") }, enabled = !busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Outlined.Description, null, Modifier.size(22.dp)); Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { Text("Upload CV", fontWeight = FontWeight.SemiBold); Text("PDF · 3 MB max", style = MaterialTheme.typography.labelSmall) }
