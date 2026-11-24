@@ -19,4 +19,13 @@ jobs:
       - name: Inspect adapter package
         run: npm view vinext version engines --json
       - name: Evaluate Cloudflare compatibility
-        run: npx --yes vinext check
+        run: npx --yes vinext@1.4.6 check
+
+      - name: Initialize adapter in disposable runner
+        run: npx --yes vinext@1.4.6 init --help
+      - name: Prepare experimental adapter
+        run: npx --yes vinext@1.4.6 init
+        env:
+          CI: 'true'
+      - name: Compile experimental application
+        run: npx --no-install vite build
