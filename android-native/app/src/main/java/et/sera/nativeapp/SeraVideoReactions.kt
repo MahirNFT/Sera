@@ -49,7 +49,7 @@ internal fun seraVideoTapReaction(current:String?):String?=if(current==null)"lov
                 seraVideoReactionKeys.forEachIndexed{i,key->
                     val name=stringResource(labels[i])
                     Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.width(44.dp)){
-                        IconButton(onClick={expanded=false;haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove);onReaction(key)},modifier=Modifier.size(44.dp).semantics{contentDescription=name;selected=index==i}.testTag("sera_video_reaction_"+key)){
+                        IconButton(onClick={expanded=false;haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove);onReaction(key)},modifier=Modifier.size(44.dp).semantics{contentDescription=name;this.selected=index==i}.testTag("sera_video_reaction_"+key)){
                             Text(emojis[i],fontSize=24.sp)
                         }
                         Text(name,style=MaterialTheme.typography.labelSmall,maxLines=1)
