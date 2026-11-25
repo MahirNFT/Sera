@@ -14,11 +14,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 internal val seraPrimaryDestinations=listOf("Home","Videos","Explore","Marketplace","Inbox")
-@Composable internal fun SeraVideoDestination(token:String,modifier:Modifier=Modifier){
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        SeraFluidPageHeading(stringResource(R.string.sera_nav_videos))
-        SeraProfileVideos(token,null)
-    }
+@Composable internal fun SeraVideoDestination(token:String,userId:String,modifier:Modifier=Modifier){
+    SeraHybridVideoHub(token,userId,modifier)
 }
 @Composable internal fun SeraMarketplaceDestination(token:String,userId:String,modifier:Modifier=Modifier){
     var destination by rememberSaveable(userId){mutableStateOf("")}

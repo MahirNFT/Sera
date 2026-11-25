@@ -1,0 +1,17 @@
+<resources>
+<string name="sera_vh_discover">Discover</string>
+<string name="sera_vh_saved">Saved</string>
+<string name="sera_vh_continue">Continue watching</string>
+<string name="sera_vh_creator">Creator Studio</string>
+<string name="sera_vh_saver">Data saver (smaller playback buffer)</string>
+<string name="sera_vh_error">Unable to load videos. Try again.</string>
+<string name="sera_vh_empty">No matching videos on this page.</string>
+<string name="sera_vh_play">Play</string>
+<string name="sera_vh_save">Save</string>
+<string name="sera_vh_remove">Remove</string>
+<string name="sera_vh_more">Load more</string>
+<string name="sera_vh_gate">Prepare a video privately. Uploading is disabled until the processing and moderation service is verified.</string>
+<string name="sera_vh_choose">Choose MP4</string>
+<string name="sera_vh_invalid">Choose an MP4 up to 40 MB and 120 seconds.</string>
+<string name="sera_vh_caption">Caption preview</string>
+</resources>

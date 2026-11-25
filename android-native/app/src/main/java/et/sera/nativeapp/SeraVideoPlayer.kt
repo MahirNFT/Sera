@@ -27,7 +27,7 @@ import androidx.media3.ui.PlayerView
  * Only pass server-authorized HTTPS media URLs.
  */
 @Composable
-fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Boolean = false) {
+fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Boolean = false, initialPosition:Long=0L, onPosition:(Long,Long)->Unit={_,_->}, dataSaver:Boolean=false) {
     val context = LocalContext.current
     val allowed = remember(url, localPreview) {
         runCatching { val uri = Uri.parse(url); (uri.scheme == "https" && !uri.host.isNullOrBlank()) || (localPreview && uri.scheme == "content") }.getOrDefault(false)
@@ -42,9 +42,11 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
     var muted by remember(url) { mutableStateOf(false) }
     var speed by remember(url) { mutableFloatStateOf(1f) }
     var playing by remember(url) { mutableStateOf(false) }
-    val player = remember(context, url) {
-        ExoPlayer.Builder(context).build().apply {
+    val latestPosition by rememberUpdatedState(onPosition)
+    val player = remember(context, url, dataSaver) {
+        ExoPlayer.Builder(context).setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(if(dataSaver)3000 else 8000,if(dataSaver)12000 else 25000,1500,2500).build()).build().apply {
             setMediaItem(MediaItem.fromUri(url))
+            if(initialPosition>0)seekTo(initialPosition)
             playWhenReady = false
             repeatMode = Player.REPEAT_MODE_OFF
             // Defer network and local decoding until the user presses Play.
@@ -66,6 +68,7 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
         onDispose { player.removeListener(listener) }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(player){while(true){kotlinx.coroutines.delay(2000);if(player.isPlaying)latestPosition(player.currentPosition,player.duration.coerceAtLeast(0))}}
     DisposableEffect(player, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) player.pause()
@@ -73,6 +76,7 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            latestPosition(player.currentPosition,player.duration.coerceAtLeast(0))
             player.release()
         }
     }
@@ -96,18 +100,18 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
         if (playbackError) Text("Video could not be played. Check your connection or try again.", color = MaterialTheme.colorScheme.error)
         if (!fullscreen) AndroidView(
             factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
-            update = { it.player = player },
-            modifier = Modifier.fillMaxWidth().height(240.dp)
+            update = { it.player = player },onReset=null,onRelease={it.player=null},
+            modifier = Modifier.fillMaxWidth().height(260.dp)
         )
         TextButton(onClick = { fullscreen = true }) { Text("Fullscreen video") }
         Text("Playback starts when you press Play.", style = MaterialTheme.typography.bodySmall)
     }
     if (fullscreen) {
         Dialog(onDismissRequest = { fullscreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().heightIn(max=800.dp)) {
                 TextButton(onClick = { fullscreen = false }) { Text("Close fullscreen") }
                 AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController = true } },
-                    update = { it.player = player },
+                    update = { it.player = player },onReset=null,onRelease={it.player=null},
                     modifier = Modifier.fillMaxWidth().height(400.dp))
             }
         }

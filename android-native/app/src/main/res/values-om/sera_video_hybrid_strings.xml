@@ -1,0 +1,17 @@
+<resources>
+<string name="sera_vh_discover">Sakatta\'i</string>
+<string name="sera_vh_saved">Kan olkaa\'ame</string>
+<string name="sera_vh_continue">Ilaaluu itti fufi</string>
+<string name="sera_vh_creator">Istuudiyoo uumtuu</string>
+<string name="sera_vh_saver">Qusannoo daataa</string>
+<string name="sera_vh_error">Viidiyoo fe\'uun hin danda\'amne. Irra deebi\'i.</string>
+<string name="sera_vh_empty">Viidiyoon walsimu hin jiru.</string>
+<string name="sera_vh_play">Taphachiisi</string>
+<string name="sera_vh_save">Olkaa\'i</string>
+<string name="sera_vh_remove">Haqi</string>
+<string name="sera_vh_more">Dabalata</string>
+<string name="sera_vh_gate">Viidiyoo dhuunfaan qopheessi. Hanga adeemsi fi sakatta\'iinsi mirkanaa\'utti olkaa\'uun hin danda\'amu.</string>
+<string name="sera_vh_choose">MP4 filadhu</string>
+<string name="sera_vh_invalid">MP4 hanga 40 MB fi sekondii 120 filadhu.</string>
+<string name="sera_vh_caption">Ibsa</string>
+</resources>

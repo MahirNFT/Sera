@@ -1,0 +1,17 @@
+<resources>
+<string name="sera_vh_discover">ያስሱ</string>
+<string name="sera_vh_saved">የተቀመጡ</string>
+<string name="sera_vh_continue">ማየት ይቀጥሉ</string>
+<string name="sera_vh_creator">የፈጣሪ ስቱዲዮ</string>
+<string name="sera_vh_saver">ዳታ ቆጣቢ</string>
+<string name="sera_vh_error">ቪዲዮዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።</string>
+<string name="sera_vh_empty">ተዛማጅ ቪዲዮ የለም።</string>
+<string name="sera_vh_play">አጫውት</string>
+<string name="sera_vh_save">አስቀምጥ</string>
+<string name="sera_vh_remove">አስወግድ</string>
+<string name="sera_vh_more">ተጨማሪ</string>
+<string name="sera_vh_gate">ቪዲዮዎን ያዘጋጁ። የማቀናበርና ግምገማ አገልግሎት እስኪረጋገጥ መስቀል አይቻልም።</string>
+<string name="sera_vh_choose">MP4 ይምረጡ</string>
+<string name="sera_vh_invalid">እስከ 40 MB እና 120 ሰከንድ MP4 ይምረጡ።</string>
+<string name="sera_vh_caption">መግለጫ</string>
+</resources>
