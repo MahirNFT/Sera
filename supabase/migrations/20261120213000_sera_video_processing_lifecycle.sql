@@ -630,3 +630,35 @@ group by q.id order by min(r.created_at),q.id limit 50;
 $$;
 revoke all on function public.sera_comment_media_report_queue() from public,anon,authenticated;
 grant execute on function public.sera_comment_media_report_queue() to service_role;
+
+
+-- One ordered page for each discussion root/reply level, independent of content kind.
+-- Reuses existing audience and block checks, and never exposes quarantine metadata.
+create or replace function public.sera_comment_thread_page(p_post uuid,p_video uuid,p_parent uuid,p_offset integer default 0,p_limit integer default 20)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare viewer uuid:=auth.uid();
+begin
+ if viewer is null then raise exception 'Authentication required' using errcode='42501';end if;
+ if (p_post is null)=(p_video is null) or p_offset is null or p_offset not between 0 and 1000 or p_limit is null or p_limit not between 1 and 51 then raise exception 'Invalid page' using errcode='22023';end if;
+ if p_post is not null and not exists(select 1 from public.posts p where p.id=p_post and p.status='published' and private.can_read_post(p.id)) then return '[]'::jsonb;end if;
+ if p_video is not null and not exists(select 1 from public.sera_videos v where v.id=p_video and v.status='published' and private.sera_social_visible(viewer,v.author_id)) then return '[]'::jsonb;end if;
+ if p_parent is not null and not (
+  (p_post is not null and exists(select 1 from public.post_comments c where c.id=p_parent and c.post_id=p_post and c.parent_id is null and private.sera_social_visible(viewer,c.author_id)))
+  or (p_video is not null and exists(select 1 from private.sera_video_comments c where c.id=p_parent and c.video_id=p_video and c.parent_id is null and not c.hidden and private.sera_social_visible(viewer,c.author_id)))
+ ) then return '[]'::jsonb;end if;
+ return coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc,x.id desc,x.kind) from(
+  select * from (
+   select c.id,c.author_id,c.parent_id,c.body,c.created_at,'text'::text as kind,c.author_id=viewer as mine
+    from public.post_comments c where p_post is not null and c.post_id=p_post and c.parent_id is not distinct from p_parent and private.sera_social_visible(viewer,c.author_id)
+   union all
+   select c.id,c.author_id,c.parent_id,c.body,c.created_at,'text'::text,c.author_id=viewer
+    from private.sera_video_comments c where p_video is not null and c.video_id=p_video and c.parent_id is not distinct from p_parent and not c.hidden and private.sera_social_visible(viewer,c.author_id)
+   union all
+   select q.id,q.owner_id,q.parent_id,q.body,q.created_at,q.kind,q.owner_id=viewer
+    from public.sera_comment_media_queue q where ((p_post is not null and q.post_id=p_post) or (p_video is not null and q.video_id=p_video)) and q.parent_id is not distinct from p_parent and private.sera_comment_media_visible(q)
+  ) unified
+  order by created_at desc,id desc,kind limit p_limit offset p_offset
+ ) x),'[]'::jsonb);
+end;$$;
+revoke all on function public.sera_comment_thread_page(uuid,uuid,uuid,integer,integer) from public,anon;
+grant execute on function public.sera_comment_thread_page(uuid,uuid,uuid,integer,integer) to authenticated;

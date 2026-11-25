@@ -6,7 +6,7 @@ import type { SocialComment } from "@/lib/social/data";
 import { ActionForm, Submit } from "./forms";
 import { SeraReactionIcon } from "./SeraReactionIcon";
 import { CommentMediaComposer } from "./CommentMediaComposer";
-import { ApprovedCommentMedia } from "./ApprovedCommentMedia";
+import { CommentAttachment } from "./CommentAttachment";
 function CommentForm({
   postId,
   parentId,
@@ -62,10 +62,10 @@ export function Comments({
       <Link className="social-author" href={"/members/" + c.author_id}>
         <MemberAvatar name={c.author} photo={c.photo} size={28} /> {c.author}
       </Link>
-      <CommentActions postId={postId} commentId={c.id} body={c.body} canEdit={c.author_id===userId} canDelete={c.author_id===userId||ownerId===userId}/>
+      {!c.mediaKind&&<CommentActions postId={postId} commentId={c.id} body={c.body} canEdit={c.author_id===userId} canDelete={c.author_id===userId||ownerId===userId}/>}
       {c.headline&&<small className="sera-author-occupation">{c.headline}</small>}
       <p>{c.body}</p>
-      <ActionForm action={likeComment} fields={{post_id:postId,comment_id:c.id,liked:c.liked?"no":"yes"}}><Submit aria-pressed={!!c.liked}><SeraReactionIcon kind="like" active={!!c.liked}/>{c.like_count||0}</Submit></ActionForm>
+      {c.mediaKind?<CommentAttachment id={c.id} kind={c.mediaKind} mine={c.author_id===userId}/>:<ActionForm action={likeComment} fields={{post_id:postId,comment_id:c.id,liked:c.liked?"no":"yes"}}><Submit aria-pressed={!!c.liked}><SeraReactionIcon kind="like" active={!!c.liked}/>{c.like_count||0}</Submit></ActionForm>}
       
       <small>
         <time dateTime={c.created_at}>
@@ -80,7 +80,6 @@ export function Comments({
     <section className="social-comments" id="comments">
       <div className="sera-conversation-heading"><SeraReactionIcon kind="comment" /><h2>The conversation</h2></div>
       <CommentForm postId={postId} />
-      <ApprovedCommentMedia postId={postId}/>
       {!comments.length && <p>No comments yet. Start the conversation.</p>}
       {comments
         .filter((c) => !c.parent_id)
@@ -89,12 +88,12 @@ export function Comments({
             {render(c)}
             <div className="social-replies">
               {comments.filter((r) => r.parent_id === c.id).map(render)}
-              <ApprovedCommentMedia postId={postId} parentId={c.id}/>
+              {c.repliesTruncated&&<small>Showing the latest 50 replies.</small>}
             </div>
-            <details>
+            {!c.mediaKind&&<details>
               <summary>Reply to {c.author}</summary>
               <CommentForm postId={postId} parentId={c.id} />
-            </details>
+            </details>}
           </div>
         ))}
       <nav className="social-pagination" aria-label="Comment pages">

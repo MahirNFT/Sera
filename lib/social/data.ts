@@ -5,6 +5,8 @@ import { searchSince, type SearchFilters } from "@/lib/network/search-filters";
 import { serverClient, currentUser } from "@/lib/supabase/server";
 import { querySocialFeedPage } from "./feed-page";
 import { type PostKind } from "./validation";
+import {commentMediaReady} from "./comment-media-ready";
+import {isThreadRow,type ThreadRow,type ThreadKind} from "./comment-thread";
 export type SocialComment = {
   id: string;
   author_id: string;
@@ -13,7 +15,7 @@ export type SocialComment = {
   created_at: string;
   author: string;
   photo?: string | null;
-  headline?:string; liked?:boolean; like_count?:number;
+  headline?:string; liked?:boolean; like_count?:number; mediaKind?:Exclude<ThreadKind,"text">; repliesTruncated?:boolean;
 };
 export type SocialPost = {
   id: string;
@@ -178,6 +180,7 @@ export async function loadSocialFeed(
 }
 export async function loadComments(postId: string, page = 1, target?: string) {
   const db = await serverClient();
+  if(commentMediaReady()&&!target)return loadMergedPostComments(db,postId,page);
   // Page top-level threads so replies never lose their parent between pages.
   let rootQuery = db
     .from("post_comments")
@@ -233,4 +236,23 @@ export async function loadComments(postId: string, page = 1, target?: string) {
       author: people.get(c.author_id)?.name || "Sera member", headline:heads.get(c.author_id)||"",liked:reactions.get(c.id)?.liked||false,like_count:reactions.get(c.id)?.like_count||0,
     })) as SocialComment[],
   };
+}
+
+async function loadMergedPostComments(db:Awaited<ReturnType<typeof serverClient>>,postId:string,page:number){
+ async function read(parent:string|null,offset:number,limit:number):Promise<ThreadRow[]>{
+  const {data,error}=await db.rpc("sera_comment_thread_page",{p_post:postId,p_video:null,p_parent:parent,p_offset:offset,p_limit:limit});
+  if(error||!Array.isArray(data)||!data.every(isThreadRow))throw Error("Unable to load conversation.");
+  return data;
+ }
+ const rootPage=await read(null,(page-1)*10,11),roots=rootPage.slice(0,10);
+ const all:ThreadRow[]=[...roots],truncated=new Set<string>();
+ for(const root of roots){
+  if(root.kind!=="text")continue;
+  const replies=await read(root.id,0,51);all.push(...replies.slice(0,50).reverse());if(replies.length>50)truncated.add(root.id);
+ }
+ const people=await memberCards(all.map(c=>c.author_id));
+ const textIds=all.filter(c=>c.kind==="text").map(c=>c.id);
+ const reactions=new Map<string,{liked:boolean;like_count:number}>();
+ for(let i=0;i<textIds.length;i+=200){const {data}=await db.rpc("sera_comment_reaction_states",{p_ids:textIds.slice(i,i+200)});for(const item of data||[])reactions.set(item.id,{liked:item.liked,like_count:Number(item.like_count)});}
+ return {hasMore:rootPage.length>10,comments:all.map(c=>({id:c.id,author_id:c.author_id,parent_id:c.parent_id,body:c.body,created_at:c.created_at,author:people.get(c.author_id)?.name||"Sera member",photo:people.get(c.author_id)?.photo,liked:reactions.get(c.id)?.liked||false,like_count:reactions.get(c.id)?.like_count||0,mediaKind:c.kind==="text"?undefined:c.kind,repliesTruncated:truncated.has(c.id)})) as SocialComment[]};
 }

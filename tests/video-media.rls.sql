@@ -217,6 +217,17 @@ begin
  perform public.sera_comment_media_report(id);
  if jsonb_array_length(public.sera_comment_media_list(null,(select draft_id from video_privacy_fixture),0))<>0 then raise exception 'Draft attachment exposed';end if;
 end $approved_media$;
+do $merged$
+declare vid uuid:=(select published_id from video_privacy_fixture);root uuid;reply uuid; rows jsonb;
+begin
+ root:=public.sera_video_comment_add(vid,'Merged text root',null);
+ reply:=public.sera_video_comment_add(vid,'Merged text reply',root);
+ rows:=public.sera_comment_thread_page(null,vid,null,0,20);
+ if not exists(select 1 from jsonb_array_elements(rows) x where x->>'id'=root::text and x->>'kind'='text') or not exists(select 1 from jsonb_array_elements(rows) x where x->>'kind'='image') then raise exception 'Mixed root page missing';end if;
+ if exists(select 1 from jsonb_array_elements(rows) x where x->>'id'=reply::text) then raise exception 'Reply leaked into root page';end if;
+ if jsonb_array_length(public.sera_comment_thread_page(null,vid,root,0,20))<>1 then raise exception 'Reply missing';end if;
+ if jsonb_array_length(public.sera_comment_thread_page(null,(select draft_id from video_privacy_fixture),null,0,20))<>0 then raise exception 'Draft thread exposed';end if;
+end $merged$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
 set local role authenticated;

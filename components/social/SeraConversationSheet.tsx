@@ -9,6 +9,8 @@ import { MemberAvatar } from "@/components/activity/avatar";
 import { addComment,editComment,deleteComment,likeComment } from "@/lib/social/actions";
 import { SeraReactionIcon } from "./SeraReactionIcon";
 import { SignatureSheetHandle } from "./SignatureSheetHandle";
+import { CommentAttachment } from "./CommentAttachment";
+import { CommentMediaComposer } from "./CommentMediaComposer";
 
 type ConversationComment = {
   id: string;
@@ -17,7 +19,7 @@ type ConversationComment = {
   author: string;
   photo?: string | null;
   body: string;
-  created_at: string;headline?:string;liked?:boolean;like_count?:number;
+  created_at: string;headline?:string;liked?:boolean;like_count?:number;mediaKind?:"image"|"sticker"|"gif";repliesTruncated?:boolean;
 };
 type ConversationPage = { comments: ConversationComment[]; hasMore: boolean };
 const isComment = (value: unknown): value is ConversationComment => {
@@ -186,12 +188,12 @@ export function SeraConversationSheet({
         </div>
         {comment.headline&&<small className="sera-author-occupation">{comment.headline}</small>}
         <p>{comment.body}</p>
-        <div className="sera-comment-actions"><button type="button" disabled={pending} aria-label="Like comment" aria-pressed={!!comment.liked} onClick={()=>mutate(comment,"like")}><SeraReactionIcon kind="like" active={!!comment.liked}/>{comment.like_count||""}</button>
+        {comment.mediaKind?<CommentAttachment id={comment.id} kind={comment.mediaKind} mine={comment.author_id===currentUserId} onChanged={()=>setRevision(v=>v+1)}/>:<div className="sera-comment-actions"><button type="button" disabled={pending} aria-label="Like comment" aria-pressed={!!comment.liked} onClick={()=>mutate(comment,"like")}><SeraReactionIcon kind="like" active={!!comment.liked}/>{comment.like_count||""}</button>
         {comment.author_id===currentUserId&&<><button type="button" disabled={pending} onClick={()=>{setEditing(comment);setReplyTo(null);setDraft(comment.body);input.current?.focus()}}>Edit</button><button type="button" disabled={pending} onClick={()=>setRemoving(comment.id)}>Delete</button></>}
         {removing===comment.id&&<><button type="button" onClick={()=>mutate(comment,"delete")} disabled={pending}>Confirm remove</button><button type="button" onClick={()=>setRemoving(null)}>Cancel</button></>}
-        <button type="button" onClick={() => {
+        {!root.mediaKind&&<button type="button" onClick={() => {
           setEditing(null);setReplyTo(root); setSubmitError(""); input.current?.focus();
-        }}>Reply</button></div>
+        }}>Reply</button>}</div>}
       </div>
     </article>;
   }
@@ -229,6 +231,7 @@ export function SeraConversationSheet({
                   {comments.filter(reply => reply.parent_id === root.id).map(reply =>
                     <div className="sera-conversation-reply" key={reply.id}>{renderComment(reply, root)}</div>
                   )}
+                  {root.repliesTruncated&&<small>Showing the latest 50 replies.</small>}
                 </div>)}
               </div> : <p className="sera-conversation-state">Start a thoughtful conversation.</p>}
             {!loading && !loadError && (page > 1 || hasMore) && <nav className="sera-conversation-pages" aria-label="Conversation pages">
@@ -259,6 +262,7 @@ export function SeraConversationSheet({
             </div>
             {submitError && <p role="alert" className="social-error">{submitError}</p>}
           </form>
+          {!editing&&<CommentMediaComposer postId={postId} parentId={replyTo?.parent_id||replyTo?.id}/>}
           {confirmDiscard && <div className="sera-conversation-confirm" role="alertdialog"
             aria-label="Discard comment draft" aria-modal="true">
             <div>

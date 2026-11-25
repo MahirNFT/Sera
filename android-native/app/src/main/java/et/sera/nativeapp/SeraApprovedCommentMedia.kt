@@ -26,7 +26,7 @@ import java.nio.ByteBuffer
 
 private const val MEDIA_ROOT="https://sera.hisabtech.com/api/comments/media"
 private val mediaClient by lazy{SeraHttp.client.newBuilder().followRedirects(false).followSslRedirects(false).build()}
-private data class ApprovedMedia(val id:String,val body:String,val kind:String,val mine:Boolean,val reply:Boolean)
+internal data class ApprovedMedia(val id:String,val body:String,val kind:String,val mine:Boolean,val reply:Boolean)
 private fun fetchApproved(token:String,postId:String?,videoId:String?,parentId:String?,offset:Int):List<ApprovedMedia>{
  require((postId==null)!=(videoId==null))
  val url=MEDIA_ROOT+"/approved?"+(if(postId!=null)"post_id="+android.net.Uri.encode(postId) else "video_id="+android.net.Uri.encode(videoId))+"&offset="+offset+(parentId?.let{"&parent_id="+android.net.Uri.encode(it)}?:"")
@@ -35,11 +35,11 @@ private fun fetchApproved(token:String,postId:String?,videoId:String?,parentId:S
   (0 until a.length()).map{a.getJSONObject(it).let{j->ApprovedMedia(j.getString("id"),j.optString("body"),j.getString("kind"),j.optBoolean("mine"),!j.isNull("parent_id"))}}
  }
 }
-private fun approvedAction(token:String,id:String,remove:Boolean):Boolean{
+internal fun approvedAction(token:String,id:String,remove:Boolean):Boolean{
  val json=JSONObject().put("id",id).put("action",if(remove)"remove" else "report")
  return mediaClient.newCall(Request.Builder().url(MEDIA_ROOT+"/approved").header("Authorization","Bearer "+token).post(json.toString().toRequestBody("application/json".toMediaType())).build()).execute().use{it.isSuccessful}
 }
-@Composable private fun ApprovedImage(token:String,item:ApprovedMedia){
+@Composable internal fun ApprovedImage(token:String,item:ApprovedMedia){
  val context=LocalContext.current
  var drawable by remember(token,item.id){mutableStateOf<Drawable?>(null)}
  var failed by remember(token,item.id){mutableStateOf(false)}
@@ -108,4 +108,11 @@ private fun approvedAction(token:String,id:String,remove:Boolean):Boolean{
   TextButton(onClick={open=false;rows=emptyList()}){Text(stringResource(R.string.close))}
  }
  removing?.let{row->AlertDialog(onDismissRequest={removing=null},title={Text(stringResource(R.string.sera_cm_confirm_remove))},confirmButton={TextButton(onClick={removing=null;act(row)}){Text(stringResource(R.string.sera_vh_remove))}},dismissButton={TextButton(onClick={removing=null}){Text(stringResource(R.string.close))}})}
+}
+
+internal fun unifiedCommentMediaAvailable():Boolean=runCatching{
+ mediaClient.newCall(Request.Builder().url(MEDIA_ROOT).build()).execute().use{it.isSuccessful&&JSONObject(it.body?.string().orEmpty()).optBoolean("available")}
+}.getOrDefault(false)
+internal fun unifiedCommentRows(token:String,postId:String?,videoId:String?,parentId:String?,offset:Int,limit:Int):JSONArray{
+ return JSONArray(videoRpc(token,"sera_comment_thread_page",JSONObject().put("p_post",postId?:JSONObject.NULL).put("p_video",videoId?:JSONObject.NULL).put("p_parent",parentId?:JSONObject.NULL).put("p_offset",offset).put("p_limit",limit)))
 }

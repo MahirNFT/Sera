@@ -49,11 +49,17 @@ data class NativeComment(
     val createdAt: String,
     val author: String = "SERA member",
     val avatarUrl: String? = null,
-    val headline:String="", val liked:Boolean=false, val likes:Int=0
+    val headline:String="", val liked:Boolean=false, val likes:Int=0,val mediaKind:String?=null
 )
 
-fun fetchNativeComments(token: String, postId: String): Pair<List<NativeComment>?, String> {
+fun fetchNativeComments(token: String, postId: String, unified:Boolean=false, page:Int=0): Pair<List<NativeComment>?, String> {
     return try {
+        val merged=if(unified){
+            val roots=unifiedCommentRows(token,postId,null,null,page*20,20);val all=JSONArray()
+            for(i in 0 until roots.length()){val root=roots.getJSONObject(i);all.put(root);if(root.optString("kind")=="text"){val replies=unifiedCommentRows(token,postId,null,root.getString("id"),0,50);for(j in replies.length()-1 downTo 0)all.put(replies.getJSONObject(j))}}
+            all
+        }else null
+        val rows=merged?:run{
         val url = URL(BuildConfig.SUPABASE_URL.trimEnd('/') +
             "/rest/v1/post_comments?select=id,author_id,parent_id,body,created_at&post_id=eq.$postId&order=created_at.desc&limit=100")
         val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -66,13 +72,14 @@ fun fetchNativeComments(token: String, postId: String): Pair<List<NativeComment>
             ?.bufferedReader()?.use { it.readText() } ?: ""
         connection.disconnect()
         if (status !in 200..299) return null to "Unable to load comments (HTTP $status)."
-        val rows = JSONArray(response)
+        JSONArray(response)
+        }
         val comments = (0 until rows.length()).map { i ->
             val row = rows.getJSONObject(i)
             NativeComment(
                 row.optString("id"), row.optString("body"), row.optString("author_id"),
                 row.optString("parent_id").takeIf { it.isNotBlank() && it != "null" },
-                row.optString("created_at")
+                row.optString("created_at"),mediaKind=row.optString("kind").takeIf{it in setOf("image","sticker","gif")}
             )
         }
         val names = mutableMapOf<String, String>()
@@ -122,7 +129,10 @@ fun fetchNativeComments(token: String, postId: String): Pair<List<NativeComment>
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onChanged:()->Unit={}) {
-    var comments by remember(postId) { mutableStateOf<List<NativeComment>>(emptyList()) }
+    var comments by remember(token,postId) { mutableStateOf<List<NativeComment>>(emptyList()) }
+    var unified by remember(token,postId){mutableStateOf(false)}
+    var page by remember(token,postId){mutableIntStateOf(0)}
+    var more by remember(token,postId){mutableStateOf(false)}
     var error by remember(postId) { mutableStateOf("") }
     var loading by remember(postId) { mutableStateOf(true) }
     var retry by remember(postId) { mutableIntStateOf(0) }
@@ -139,11 +149,12 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
     val focus = LocalFocusManager.current
     LaunchedEffect(token){currentUser=withContext(Dispatchers.IO){loadSeraUserId(token).first.orEmpty()};if(currentUser.isNotBlank())avatar=withContext(Dispatchers.IO){loadSeraCurrentAvatar(token,currentUser)}}
     fun like(c:NativeComment){if(sending)return;sending=true;scope.launch{val r=withContext(Dispatchers.IO){spaceCall(token,"sera_set_comment_like",JSONObject().put("p_comment",c.id).put("p_liked",!c.liked))};sending=false;if(r.first!=null)comments=comments.map{if(it.id==c.id)it.copy(liked=!c.liked,likes=(c.likes+if(c.liked)-1 else 1).coerceAtLeast(0))else it}else publishingError=r.second}}
-    LaunchedEffect(token, postId, retry) {
+    LaunchedEffect(token, postId, retry, page) {
         loading = true
         error = ""
-        val result = withContext(Dispatchers.IO) { fetchNativeComments(token, postId) }
-        if (result.first != null) comments = result.first!! else error = result.second
+        if(page==0)unified=withContext(Dispatchers.IO){unifiedCommentMediaAvailable()}
+        val result = withContext(Dispatchers.IO) { fetchNativeComments(token, postId, unified,page) }
+        if (result.first != null){val incoming=result.first!!;comments=if(page==0)incoming else (comments+incoming).distinctBy{it.id};more=unified&&incoming.count{it.parentId==null}==20&&page<50} else error = result.second
         loading = false
     }
     fun requestClose() {
@@ -180,14 +191,12 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
-                item(key="approved-media-roots"){SeraApprovedCommentMedia(token,postId=postId)}
                 items(roots, key = { it.id }) { root ->
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SeraThreadCommentCard(
+                        if(root.mediaKind!=null)SeraInlineMediaCell(token,root,currentUser){page=0;retry++} else SeraThreadCommentCard(
                             comment = root,
                             onReply = { replyTarget = root;editing=null },onLike={like(root)},onEdit=if(root.authorId==currentUser){{editing=root;replyTarget=null;draft=root.body}}else null,onDelete=if(root.authorId==currentUser){{removing=root}}else null
                         )
-                        SeraApprovedCommentMedia(token,postId=postId,parentId=root.id)
                         repliesByParent[root.id].orEmpty().forEach { reply ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(start = 30.dp),
@@ -198,7 +207,7 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                                         .background(Color(0xFFB9DBD7), RoundedCornerShape(4.dp))
                                 )
                                 Box(Modifier.weight(1f)) {
-                                    SeraThreadCommentCard(
+                                    if(reply.mediaKind!=null)SeraInlineMediaCell(token,reply,currentUser){page=0;retry++} else SeraThreadCommentCard(
                                         comment = reply,
                                         isReply = true,
                                         onReply = { replyTarget = root;editing=null },onLike={like(reply)},onEdit=if(reply.authorId==currentUser){{editing=reply;replyTarget=null;draft=reply.body}}else null,onDelete=if(reply.authorId==currentUser){{removing=reply}}else null
@@ -208,6 +217,7 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                         }
                     }
                 }
+                if(more)item{TextButton(enabled=!loading,onClick={page++}){Text(stringResource(R.string.sera_vh_more))}}
             }
             replyTarget?.let { replying ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -378,4 +388,21 @@ private fun mutateNativeComment(token:String,postId:String,id:String,action:Stri
     return try{val request=okhttp3.Request.Builder().url("https://sera.hisabtech.com/api/native/comments").header("Authorization","Bearer "+token).post(JSONObject().put("post_id",postId).put("comment_id",id).put("action",action).put("body",body).toString().toRequestBody("application/json".toMediaType())).build()
     socialCommentHttp.newCall(request).execute().use{r->val message=r.body?.string().orEmpty();r.isSuccessful to if(r.isSuccessful)"" else runCatching{JSONObject(message).optString("error")}.getOrDefault("Unable to update comment.")}}
     catch(_:Exception){false to "Connection unavailable. Please retry."}
+}
+
+@Composable private fun SeraInlineMediaCell(token:String,comment:NativeComment,currentUser:String,onChanged:()->Unit){
+ val scope=rememberCoroutineScope()
+ var busy by remember(comment.id){mutableStateOf(false)}
+ var message by remember(comment.id){mutableIntStateOf(0)}
+ var confirm by remember(comment.id){mutableStateOf(false)}
+ val mine=comment.authorId==currentUser
+ fun act(){if(busy)return;busy=true;scope.launch{val ok=withContext(Dispatchers.IO){runCatching{approvedAction(token,comment.id,mine)}.getOrDefault(false)};busy=false;message=if(ok)1 else 2;if(ok&&mine)onChanged()}}
+ Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+  Text(comment.author,style=MaterialTheme.typography.labelMedium)
+  if(comment.body.isNotBlank())Text(comment.body)
+  ApprovedImage(token,ApprovedMedia(comment.id,comment.body,comment.mediaKind.orEmpty(),mine,comment.parentId!=null))
+  TextButton(enabled=!busy,onClick={if(mine)confirm=true else act()}){Text(stringResource(if(mine)R.string.sera_vh_remove else R.string.sera_vh_report))}
+  if(message!=0)Text(stringResource(if(message==1)R.string.sera_cm_action_done else R.string.sera_vh_error))
+ }
+ if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text(stringResource(R.string.sera_cm_confirm_remove))},confirmButton={TextButton(onClick={confirm=false;act()}){Text(stringResource(R.string.sera_vh_remove))}},dismissButton={TextButton(onClick={confirm=false}){Text(stringResource(R.string.close))}})
 }
