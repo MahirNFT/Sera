@@ -38,6 +38,8 @@ jobs:
           node --check scripts/retire-sera-comment-reservations.mjs
           node --check scripts/prune-sera-comment-media.mjs
           node --check scripts/audit-sera-comment-media-orphans.mjs
+          node --check scripts/check-sera-video-worker.mjs
+          node scripts/check-sera-video-worker.mjs
       - name: TypeScript
         run: npm run typecheck
       - name: Lint
