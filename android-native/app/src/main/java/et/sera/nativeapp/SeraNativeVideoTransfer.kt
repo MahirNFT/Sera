@@ -29,9 +29,12 @@ internal fun seraNativeTusOffset(raw:String?,size:Long):Long{
 /** Prepared transport only. A separately verified server reservation is mandatory.
  * No UI or job schedules this transport while the database upload hold is active.
  */
-internal class SeraNativeVideoTransfer(private val endpoint:HttpUrl){
-    private val client=SeraHttp.client.newBuilder().readTimeout(60,TimeUnit.SECONDS)
+internal class SeraNativeVideoTransfer(private val endpoint:HttpUrl,network:android.net.Network?=null){
+    private val client=SeraHttp.client.newBuilder().dispatcher(okhttp3.Dispatcher()).apply{
+        if(network!=null){socketFactory(network.socketFactory);dns{host->network.getAllByName(host).toList()}}
+    }.readTimeout(60,TimeUnit.SECONDS)
         .writeTimeout(60,TimeUnit.SECONDS).callTimeout(90,TimeUnit.SECONDS).build()
+    fun cancel(){client.dispatcher.cancelAll()}
     fun send(file:File,owner:String,videoId:String,signature:String,checkpoint:String?,
         onCheckpoint:(String)->Unit,onProgress:(Long,Long)->Unit,isActive:()->Boolean){
         val uuid=Regex("^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$")
