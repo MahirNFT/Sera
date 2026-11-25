@@ -490,7 +490,7 @@ internal fun seraFeedCopyParts(title:String,body:String):Pair<String,String>{
     var overflowed by remember(title,body){mutableStateOf(false)}
     Column(Modifier.fillMaxWidth().testTag("sera_feed_copy"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         if(heading.isNotBlank())Text(heading,modifier=textTag,color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.SemiBold,fontSize=16.sp,lineHeight=23.sp,maxLines=if(copy.isBlank()&&!expanded)5 else Int.MAX_VALUE,overflow=TextOverflow.Ellipsis,onTextLayout={if(copy.isBlank()&&!expanded)overflowed=it.hasVisualOverflow})
-        if(copy.isNotBlank())Text(copy,modifier=if(heading.isBlank())textTag else Modifier,color=MaterialTheme.colorScheme.onSurface,fontSize=15.sp,lineHeight=23.sp,maxLines=if(expanded)Int.MAX_VALUE else 5,overflow=TextOverflow.Ellipsis,onTextLayout={if(!expanded)overflowed=it.hasVisualOverflow})
+        if(copy.isNotBlank())Text(copy,modifier=if(heading.isBlank())textTag else Modifier,color=MaterialTheme.colorScheme.onSurface,fontSize=(if(heading.isBlank())seraPublishedCopySize(copy) else 16).sp,lineHeight=(if(heading.isBlank())seraPublishedCopySize(copy)+8 else 24).sp,maxLines=if(expanded)Int.MAX_VALUE else 5,overflow=TextOverflow.Ellipsis,onTextLayout={if(!expanded)overflowed=it.hasVisualOverflow})
         if(overflowed||expanded)Box(Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(8.dp)).clickable(role=Role.Button){onExpanded(!expanded)}.padding(end=16.dp).testTag("sera_feed_expand"),contentAlignment=Alignment.CenterStart){Text(if(expanded)"Show less" else "Read more",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold,fontSize=12.sp)}
     }
 }
