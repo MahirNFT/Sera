@@ -193,7 +193,7 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                             ) {
                                 Box(
                                     Modifier.padding(top = 12.dp).width(2.dp).height(46.dp)
-                                        .background(Color(0xFFB9DBD7), RoundedCornerShape(4.dp))
+                                        .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
                                 )
                                 Box(Modifier.weight(1f)) {
                                     SeraThreadCommentCard(
@@ -211,20 +211,17 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("Replying to " + replying.author,
-                        style = MaterialTheme.typography.labelMedium, color = Color(0xFF087E83))
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     TextButton(onClick = { replyTarget = null }) { Text("Cancel") }
                 }
             }
-            editing?.let{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Editing comment",color=Color(0xFF087E83));TextButton(onClick={editing=null;draft=""}){Text("Cancel")}}}
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            if(avatar!=null)SeraMediaImage(avatar!!,"Your profile",96,96,modifier=Modifier.size(32.dp).clip(CircleShape))
-            OutlinedTextField(
-                value = draft, onValueChange = { if (it.length <= 2000) draft = it },
-                placeholder = { Text(stringResource(R.string.write_comment)) }, modifier = Modifier.weight(1f),
-                maxLines = 3, enabled = !sending, shape = RoundedCornerShape(24.dp),
-                singleLine=false,
-                keyboardOptions = seraMultilineKeyboard
-            )
+            editing?.let{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Editing comment",color=MaterialTheme.colorScheme.primary);TextButton(onClick={editing=null;draft=""}){Text("Cancel")}}}
+            HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+            SeraWideWritingField(draft,{if(it.length<=2000)draft=it},stringResource(R.string.write_comment),size=16,enabled=!sending,minLines=2,maxLines=5)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                if(avatar!=null)SeraMediaImage(avatar!!,"Your profile",96,96,modifier=Modifier.size(32.dp).clip(CircleShape))
+                Spacer(Modifier.weight(1f))
+                Text("${draft.length} / 2000",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (publishingError.isNotBlank()) Text(publishingError, color = MaterialTheme.colorScheme.error)
             if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -247,9 +244,9 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                     sending = false
                 }
             }, enabled = !sending && draft.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087E83))) {
+                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
                 Text(if (sending) "Saving…" else if(editing!=null)"Save changes" else if (replyTarget != null) "Reply" else "Send comment")
             }
 
@@ -269,11 +266,11 @@ private fun SeraThreadCommentCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(if (isReply) 16.dp else 20.dp),
-        color = if (isReply) Color(0xFFF7FAF9) else Color(0xFFF1F7F6)
+        color = if (isReply) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface
     ) {
         Column(
             Modifier.fillMaxWidth().padding(
-                horizontal = if (isReply) 12.dp else 14.dp, vertical = 12.dp
+                horizontal = if (isReply) 4.dp else 0.dp, vertical = 8.dp
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -291,12 +288,12 @@ private fun SeraThreadCommentCard(
                 } else {
                     Box(
                         Modifier.size(if (isReply) 32.dp else 38.dp)
-                            .background(Color(0xFFDBEEEB), CircleShape),
+                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             comment.author.take(1).uppercase(),
-                            color = Color(0xFF087E83),
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -306,9 +303,9 @@ private fun SeraThreadCommentCard(
                         comment.author,
                         style = MaterialTheme.typography.labelLarge.copy(lineHeight=16.sp),
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF193A3F)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    if(comment.headline.isNotBlank())Text(comment.headline,color=Color(0xFF087E83),style=MaterialTheme.typography.labelSmall.copy(lineHeight=13.sp))
+                    if(comment.headline.isNotBlank())Text(comment.headline,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall.copy(lineHeight=13.sp))
                     val date = remember(comment.createdAt) {
                         runCatching {
                             DateTimeFormatter.ofPattern("d MMM · HH:mm", Locale.getDefault())
@@ -318,13 +315,13 @@ private fun SeraThreadCommentCard(
                     }
                     if (date.isNotBlank()) Text(
                         date, style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF688184)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (onEdit != null || onDelete != null) {
                     Box {
-                        IconButton(onClick = { actionMenu = true }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Outlined.MoreHoriz, "Comment options", tint = Color(0xFF688184))
+                        IconButton(onClick = { actionMenu = true }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Outlined.MoreHoriz, "Comment options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         DropdownMenu(expanded = actionMenu, onDismissRequest = { actionMenu = false }, modifier = Modifier.widthIn(min = 170.dp, max = 210.dp)) {
                             if (onEdit != null) DropdownMenuItem(
@@ -343,11 +340,11 @@ private fun SeraThreadCommentCard(
             }
             Text(
                 comment.body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF193A3F)
+                style = seraWritingStyle(MaterialTheme.typography.bodyMedium,MaterialTheme.colorScheme.onSurface,16),
+                color = MaterialTheme.colorScheme.onSurface
             )
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
-                IconButton(onClick=onLike,modifier=Modifier.size(40.dp)){SeraReactionGlyph(SeraReactionKind.LIKE,active=comment.liked,modifier=Modifier.size(18.dp))}
+                IconButton(onClick=onLike,modifier=Modifier.size(48.dp)){SeraReactionGlyph(SeraReactionKind.LIKE,active=comment.liked,modifier=Modifier.size(18.dp))}
                 if(comment.likes>0)Text(comment.likes.toString(),style=MaterialTheme.typography.labelSmall)
                 TextButton(onClick=onReply){Text("Reply")}
             }

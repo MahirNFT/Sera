@@ -69,8 +69,7 @@ internal fun SeraMessageInput(
         val inputBorder by animateColorAsState(if(focused) accent else palette.border,tween(160),label="Composer focus")
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(palette.surface)
-                .border(1.dp, inputBorder, shape)
-                .padding(start = 13.dp, end = 3.dp),
+                .padding(start = 4.dp, end = 2.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             BasicTextField(
@@ -79,7 +78,7 @@ internal fun SeraMessageInput(
                     .focusRequester(requester).onFocusChanged { focused = it.isFocused }
                     .testTag("sera_message_input")
                     .semantics { contentDescription = "Message input" },
-                textStyle = seraChatBody(MaterialTheme.typography.bodyLarge).copy(color = ink),
+                textStyle = seraWritingStyle(seraChatBody(MaterialTheme.typography.bodyLarge),ink,16),
                 cursorBrush = SolidColor(accent), singleLine = false, minLines = 1, maxLines = 5,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences,
                     autoCorrectEnabled = true, keyboardType = KeyboardType.Text, imeAction = ImeAction.Default),

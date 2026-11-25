@@ -517,6 +517,13 @@ internal fun SeraApp(
         if (result.first != null) identity = result.first!! else dataError = result.second
         dataLoading = false
     }
+    val systemDark=androidx.compose.foundation.isSystemInDarkTheme()
+    val appColors=seraColorScheme(systemDark)
+    MaterialTheme(
+        colorScheme = appColors,
+        typography = SeraTypography,
+        shapes = SeraShapes
+    ) {
     if (showComposer && accessToken != null && authenticatedUserId.isNotBlank()) SeraComposer(userId = authenticatedUserId, token = accessToken!!, initialKind=composerInitialKind, onPublished = { showComposer = false; composerInitialKind=null; refresh++ }, onDismiss = { showComposer = false; composerInitialKind=null })
     if (showLanguagePicker) {
         val locales = listOf("en" to "English", "am" to "አማርኛ", "om" to "Afaan Oromo")
@@ -533,13 +540,6 @@ internal fun SeraApp(
             confirmButton = { TextButton(onClick = { showLanguagePicker = false }) { Text(stringResource(R.string.close)) } })
     }
     BackHandler(enabled = accessToken != null && !(tab=="Inbox"&&inboxThreadOpen) && (tab != "Home" || tabHistory.isNotEmpty())) { if(tab=="Inbox")closeInbox() else tab = if (tabHistory.isNotEmpty()) tabHistory.removeAt(tabHistory.lastIndex) else "Home" }
-    val systemDark=androidx.compose.foundation.isSystemInDarkTheme()
-    val appColors=seraColorScheme(systemDark)
-    MaterialTheme(
-        colorScheme = appColors,
-        typography = SeraTypography,
-        shapes = SeraShapes
-    ) {
         SeraLinkNavigation(accessToken,authenticatedUserId,onSection={section->navigateTo(when(section){"feed"->"Home";"jobs"->"Jobs";"videos"->"Videos";"marketplace"->"Marketplace";"discover"->"Search";"connections"->"Network";"settings"->"Settings";"workspace"->"Workspace";"notifications"->"Notifications";"saved"->"Saved";"messages"->"Inbox";else->"Profile"})}){
         Surface(modifier = Modifier.fillMaxSize(), color = appColors.background) {
             Box(Modifier.fillMaxSize()) {

@@ -131,6 +131,20 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
     val actionInk=colors.primary
     val canPublish = !publishing && (kind!="photos"||selectedImages.isNotEmpty()) &&
         (selectedImages.isNotEmpty()||body.trim().isNotEmpty()) && (kind!="quote"||body.length in 3..600)
+    fun publish() {
+        if (!canPublish) return
+        publishing = true
+        publishMessage = ""
+        val submissionImages=selectedImages.toList(); val submissionBody=body; val submissionAudience=audience; val submissionKind=kind; val submissionFields=fields
+        scope.launch {
+            val result = if (submissionImages.isNotEmpty())
+                publishNativeImages(context, token, submissionBody, submissionImages,submissionAudience,submissionFields)
+            else publishNativeText(token, submissionBody,submissionAudience,submissionKind,submissionFields)
+            publishing = false
+            if (result.first) { published=true; runCatching { drafts?.clear(userId) }; onPublished() }
+            else publishMessage = result.second
+        }
+    }
     fun close() {
         focus.clearFocus()
         onDismiss()
@@ -169,12 +183,9 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Create a post", style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold, color = ink, fontSize=if(keyboardOpen)18.sp else 21.sp)
-                }
-                if(keyboardOpen)Text("${body.length} / ${if(kind=="quote")600 else 10000}",style=MaterialTheme.typography.labelSmall,color=muted,maxLines=1)
-                IconButton(onClick = { requestClose() },modifier=Modifier.background(soft,CircleShape)) { Icon(Icons.Outlined.Close, "Close composer", tint = actionInk) }
+                IconButton(onClick = { requestClose() }) { Icon(Icons.Outlined.Close, "Close composer", tint = actionInk) }
+                Text("New post", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.SemiBold, color=ink, modifier=Modifier.weight(1f), fontSize=20.sp)
+                Button(onClick=::publish,enabled=canPublish,shape=RoundedCornerShape(24.dp),contentPadding=PaddingValues(horizontal=20.dp,vertical=8.dp)) { Text(if(publishing)"Publishing…" else "Post") }
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(keyboardOpen)8.dp else 12.dp)){
                 SeraAccountAvatar(identity,avatar,if(keyboardOpen)32 else 40)
@@ -200,11 +211,11 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                     if (it.text.length <= if(kind=="quote")600 else 10000) { editor = it; saved = false }
                 },
                 enabled=!publishing,
-                modifier = Modifier.fillMaxWidth().heightIn(min = if(keyboardOpen)96.dp else 156.dp)
-                    .background(paper,RoundedCornerShape(12.dp)),
-                textStyle=TextStyle(color=ink,fontSize=17.sp,lineHeight=25.sp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = if(keyboardOpen)96.dp else 184.dp)
+                     ,
+                textStyle=seraWritingStyle(MaterialTheme.typography.bodyLarge,ink,18),
                 cursorBrush=SolidColor(accent),
-                decorationBox={inner->Box(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=12.dp)){if(body.isEmpty())Text(stringResource(R.string.composer_placeholder),color=muted,fontSize=17.sp);inner()}},
+                decorationBox={inner->Box(Modifier.fillMaxWidth() .padding(vertical=8.dp)){if(body.isEmpty())Text(stringResource(R.string.composer_placeholder),style=seraWritingStyle(MaterialTheme.typography.bodyLarge,muted,18));inner()}},
                 singleLine=false,
                 keyboardOptions = seraMultilineKeyboard,
                 minLines = if(keyboardOpen)3 else 5,
@@ -236,7 +247,7 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                     }
                 }
             }
-                Column(verticalArrangement=Arrangement.spacedBy(if(keyboardOpen)2.dp else 8.dp)){
+                if(detailsOpen) Column(verticalArrangement=Arrangement.spacedBy(if(keyboardOpen)2.dp else 8.dp)){
                     if(!keyboardOpen)Text("Post type",fontWeight=FontWeight.SemiBold,color=ink,fontSize=14.sp)
                     LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         items(kinds.entries.toList(),key={it.key}){(key,label)->
@@ -252,40 +263,19 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                 OutlinedButton(onClick={detailsOpen=!detailsOpen},enabled=!publishing,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,line),contentPadding=PaddingValues(horizontal=if(keyboardOpen)8.dp else 14.dp,vertical=if(keyboardOpen)2.dp else 12.dp),colors=ButtonDefaults.outlinedButtonColors(containerColor=soft,contentColor=ink)){
                     Icon(Icons.Outlined.EditNote,null,Modifier.size(21.dp),tint=actionInk)
                     Spacer(Modifier.width(10.dp))
-                    Text(if(detailsOpen)"Hide post details" else "Add headline, skills or project details",modifier=Modifier.weight(1f),fontSize=13.sp)
+                    Text(if(detailsOpen)"Hide advanced options" else "Advanced options",modifier=Modifier.weight(1f),fontSize=13.sp)
                     Icon(if(detailsOpen)Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight,null,Modifier.size(19.dp),tint=muted)
                 }
                 if(detailsOpen){OutlinedTextField(value=title,onValueChange={title=it.take(140)},label={Text("Headline")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(value=category,onValueChange={category=it.take(60)},label={Text("Category")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(value=location,onValueChange={location=it.take(120)},label={Text("Location")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(value=skills,onValueChange={skills=it.take(400)},label={Text("Skills (comma separated)")},modifier=Modifier.fillMaxWidth());OutlinedTextField(value=projectUrl,onValueChange={projectUrl=it.take(500)},label={Text("Project link (https://)")},modifier=Modifier.fillMaxWidth(),singleLine=true)}
-                if(!keyboardOpen)Text("${body.length} / ${if(kind=="quote")600 else 10000}",style=MaterialTheme.typography.labelSmall,color=muted)
                 if (selectedImages.isNotEmpty()) Text("Photos are uploaded securely.", style = MaterialTheme.typography.bodySmall, color = accent)
             }
             HorizontalDivider(color = line)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = {
-                    saved = persistDraft()
-                    if (!saved) publishMessage = "Secure draft storage is unavailable."
-                    focus.clearFocus()
-                }, enabled = hasContent && !publishing,
-                    modifier = Modifier.weight(1f).heightIn(min = if(keyboardOpen)48.dp else 50.dp),
-                    shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, line),colors=ButtonDefaults.outlinedButtonColors(contentColor=actionInk)) { Icon(Icons.Outlined.BookmarkBorder, null, Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text(stringResource(R.string.save_draft)) }
-            Button(onClick = {
-                if (publishing) return@Button
-                publishing = true; publishMessage = ""
-                val submissionImages=selectedImages.toList(); val submissionBody=body; val submissionAudience=audience; val submissionKind=kind; val submissionFields=fields
-                scope.launch {
-                    val result = if (submissionImages.isNotEmpty())
-                        publishNativeImages(context, token, submissionBody, submissionImages,submissionAudience,submissionFields)
-                    else publishNativeText(token, submissionBody,submissionAudience,submissionKind,submissionFields)
-                    publishing = false
-                    if (result.first) { published=true; runCatching { drafts?.clear(userId) }; onPublished() }
-                    else publishMessage = result.second
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                TextButton(onClick={saved=persistDraft();if(!saved)publishMessage="Secure draft storage is unavailable.";focus.clearFocus()},enabled=hasContent&&!publishing){
+                    Icon(Icons.Outlined.BookmarkBorder,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(stringResource(R.string.save_draft))
                 }
-            }, enabled = canPublish,
-                modifier = Modifier.weight(1.35f).heightIn(min = if(keyboardOpen)48.dp else 50.dp),
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor=colors.primary,contentColor=colors.onPrimary,disabledContainerColor=soft,disabledContentColor=muted)) {
-                Icon(Icons.Outlined.Send, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (publishing) "Publishing…" else "Post", fontWeight = FontWeight.Bold)
-            }
+                Spacer(Modifier.weight(1f))
+                Text("${body.length} / ${if(kind=="quote")600 else 10000}",style=MaterialTheme.typography.labelSmall,color=muted)
             }
             if (publishing) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(if(selectedImages.isNotEmpty()) "Uploading photos…" else "Publishing post…",style=MaterialTheme.typography.labelSmall) }
             if (publishMessage.isNotBlank()) Text(publishMessage, color = MaterialTheme.colorScheme.error)
@@ -298,12 +288,12 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
 @Composable
 private fun SeraComposerAudience(audiences:Map<String,String>,audience:String,open:Boolean,onOpen:(Boolean)->Unit,onSelect:(String)->Unit,enabled:Boolean,soft:Color,line:Color,tint:Color,compact:Boolean){
     Box{
-        OutlinedButton(enabled=enabled,onClick={onOpen(true)},shape=RoundedCornerShape(50),border=BorderStroke(1.dp,line),
-            colors=ButtonDefaults.outlinedButtonColors(containerColor=soft,contentColor=tint),
+        TextButton(enabled=enabled,onClick={onOpen(true)},shape=RoundedCornerShape(50),
+            colors=ButtonDefaults.textButtonColors(contentColor=tint),
             contentPadding=PaddingValues(horizontal=if(compact)8.dp else 12.dp,vertical=if(compact)0.dp else 4.dp)){
             Icon(Icons.Outlined.Public,null,Modifier.size(17.dp))
             Spacer(Modifier.width(5.dp))
-            Text((if(compact)"" else "Audience: ")+(audiences[audience]?:"Only me"),fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+            Text((audiences[audience]?:"Only me"),fontSize=12.sp,fontWeight=FontWeight.SemiBold)
             Icon(Icons.Outlined.ExpandMore,null,Modifier.size(17.dp))
         }
         DropdownMenu(expanded=open,onDismissRequest={onOpen(false)}){
@@ -314,16 +304,10 @@ private fun SeraComposerAudience(audiences:Map<String,String>,audience:String,op
 
 @Composable
 private fun SeraComposerTool(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,tint:Color,soft:Color,line:Color,enabled:Boolean,modifier:Modifier=Modifier,compact:Boolean=false,onClick:()->Unit){
-    OutlinedButton(onClick=onClick,enabled=enabled,modifier=modifier.heightIn(min=if(compact)48.dp else 64.dp),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,line),
-        colors=ButtonDefaults.outlinedButtonColors(containerColor=soft,contentColor=tint),
-        contentPadding=PaddingValues(if(compact)4.dp else 8.dp)){
-        if(compact)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            Icon(icon,null,Modifier.size(18.dp))
-            Text(label,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
-        }else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-            Icon(icon,null,Modifier.size(23.dp))
-            Text(label,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
-        }
+    TextButton(onClick=onClick,enabled=enabled,modifier=modifier.heightIn(min=48.dp),colors=ButtonDefaults.textButtonColors(contentColor=tint)){
+        Icon(icon,null,Modifier.size(22.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label,fontSize=13.sp,fontWeight=FontWeight.Medium)
     }
 }
 

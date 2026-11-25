@@ -153,7 +153,7 @@ internal fun seraCreatorVideoValid(mime:String,bytes:Long,durationMs:Long)=mime=
             if(details.isNotBlank())Text(details,style=MaterialTheme.typography.bodySmall)
             if(uri!=null&&!checking&&!valid)Text(stringResource(R.string.sera_vh_invalid),color=MaterialTheme.colorScheme.error)
             if(valid){
-                OutlinedTextField(caption,{caption=it.take(2200)},label={Text(stringResource(R.string.sera_vh_caption))},modifier=Modifier.fillMaxWidth(),maxLines=3)
+                SeraWideWritingField(caption,{caption=it.take(2200)},stringResource(R.string.sera_vh_caption),size=17,minLines=3,maxLines=8)
                 SeraVideoPlayer(uri.toString(),Modifier.fillMaxWidth(),localPreview=true)
             }
         }
