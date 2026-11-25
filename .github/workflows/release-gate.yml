@@ -23,11 +23,24 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - name: Install FFmpeg for mandatory video compression test
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
+      - name: Validate private video worker syntax
+        run: |
+          node --check scripts/process-sera-videos.mjs
+          node --check scripts/video-worker-loop.mjs
+          node --check scripts/prune-sera-video-sources.mjs
       - name: TypeScript
         run: npm run typecheck
       - name: Lint
         run: npm run lint
       - name: Unit tests
+        env:
+          SERA_REQUIRE_FFMPEG_TEST: "true"
         run: npm test
       - name: Production build
         run: npm run build

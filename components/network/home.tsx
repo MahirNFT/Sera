@@ -15,6 +15,7 @@ import {
   Layers3,
   Lightbulb,
   Plus,
+  Clapperboard,
 } from "lucide-react";
 import { FeedComposer } from "@/components/social/FeedComposer";
 import { PostList, SocialPagination } from "@/components/social/feed";
@@ -92,6 +93,7 @@ export function NetworkHome({
         <Link href="/discover?tab=people"><UsersRound /><span>People &amp; Connections</span></Link>
         <Link href="/discover?tab=projects"><Layers3 /><span>Projects &amp; Portfolios</span></Link>
         <Link href="/feed?kind=idea"><Lightbulb /><span>Ideas &amp; Innovation</span></Link>
+        <Link href="/videos"><Clapperboard /><span>Sera Video</span></Link>
       </nav>
       <div className="network-app-grid">
         <aside className="network-left" aria-label="Your professional identity">
@@ -193,6 +195,7 @@ export function NetworkHome({
           <nav className="network-feed-tabs" aria-label="Feed view">
             <Link href="/feed" aria-current={!mine&&!personalized&&!kind?"page":undefined}>Latest</Link>
             <Link href="/feed?view=for-you" aria-current={personalized ? "page" : undefined}>For you</Link>
+            <Link href="/videos"><Clapperboard size={14} aria-hidden="true"/> Videos</Link>
             <Link
               href="/feed?view=mine"
               aria-current={mine ? "page" : undefined}
