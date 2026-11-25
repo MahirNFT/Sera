@@ -57,11 +57,13 @@ private fun readComments(token:String,video:String,offset:Int):List<VideoComment
         if(error){Text(stringResource(R.string.sera_vh_error),color=MaterialTheme.colorScheme.error);TextButton(onClick={runAction()}){Text(stringResource(R.string.retry))}}
         if(reported)Text(stringResource(R.string.sera_vh_reported))
         LazyColumn(Modifier.fillMaxWidth().heightIn(max=260.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            item(key="approved-media-roots"){SeraApprovedCommentMedia(token,videoId=video)}
             items(rows,key={it.id}){comment->
                 Column(Modifier.padding(start=if(comment.parent==null)0.dp else 16.dp)){
                     Text(stringResource(if(comment.mine)R.string.sera_vh_you else R.string.sera_vh_member),style=MaterialTheme.typography.labelMedium)
                     if(comment.parent!=null)Text(stringResource(R.string.sera_vh_reply),style=MaterialTheme.typography.labelSmall)
                     Text(comment.body,style=MaterialTheme.typography.bodyMedium)
+                    if(comment.parent==null)SeraApprovedCommentMedia(token,videoId=video,parentId=comment.id)
                     Row{
                         if(comment.parent==null)TextButton(enabled=!busy,onClick={parent=comment}){Text(stringResource(R.string.sera_vh_reply))}
                         if(comment.mine)TextButton(enabled=!busy,onClick={runAction("sera_video_comment_remove",JSONObject().put("p_comment",comment.id))}){Text(stringResource(R.string.sera_vh_remove))}
@@ -73,7 +75,6 @@ private fun readComments(token:String,video:String,offset:Int):List<VideoComment
         }
         parent?.let{TextButton(onClick={parent=null}){Text(stringResource(R.string.sera_vh_cancel_reply))}}
         OutlinedTextField(body,{body=it.take(1000)},label={Text(stringResource(if(parent==null)R.string.sera_vh_comment_write else R.string.sera_vh_reply))},maxLines=3,modifier=Modifier.fillMaxWidth())
-        SeraApprovedCommentMedia(token,videoId=video)
         SeraCommentMediaComposer(token,videoId=video,parentId=parent?.id,body=body,enabled=!busy,onSubmitted={body="";parent=null})
       }},
       confirmButton={TextButton(enabled=!busy&&body.isNotBlank(),onClick={

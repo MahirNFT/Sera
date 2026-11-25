@@ -600,3 +600,33 @@ begin
 end;$$;
 revoke all on function public.sera_comment_media_list(uuid,uuid,integer),public.sera_comment_media_access(uuid),public.sera_comment_media_remove(uuid),public.sera_comment_media_report(uuid) from public,anon;
 grant execute on function public.sera_comment_media_list(uuid,uuid,integer),public.sera_comment_media_access(uuid),public.sera_comment_media_remove(uuid),public.sera_comment_media_report(uuid) to authenticated;
+
+
+-- Bounded inline attachment collections: roots and replies are never mixed.
+create or replace function public.sera_comment_media_thread(p_post uuid,p_video uuid,p_parent uuid,p_offset integer default 0)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501';end if;
+ if (p_post is null)=(p_video is null) or p_offset is null or p_offset not between 0 and 1000 then raise exception 'Invalid target or page' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(m) order by m.created_at desc,m.id desc) from(
+ select q.id,q.owner_id,q.parent_id,q.body,q.kind,q.created_at,q.owner_id=auth.uid() as mine
+ from public.sera_comment_media_queue q
+ where ((p_post is not null and q.post_id=p_post) or (p_video is not null and q.video_id=p_video))
+ and q.parent_id is not distinct from p_parent and private.sera_comment_media_visible(q)
+ order by q.created_at desc,q.id desc limit 10 offset p_offset
+ )m),'[]'::jsonb);
+end;$$;
+revoke all on function public.sera_comment_media_thread(uuid,uuid,uuid,integer) from public,anon;
+grant execute on function public.sera_comment_media_thread(uuid,uuid,uuid,integer) to authenticated;
+
+-- Moderator reports can be read by the trusted server only; no reporter identity is exposed.
+create or replace function public.sera_comment_media_report_queue()
+returns table(id uuid,report_count bigint,first_report timestamptz)
+language sql stable security definer set search_path='' as $$
+select q.id,count(r.media_id),min(r.created_at)
+from private.sera_comment_media_reports r join public.sera_comment_media_queue q on q.id=r.media_id
+where q.status='approved' and q.removed_at is null and q.purged_at is null
+group by q.id order by min(r.created_at),q.id limit 50;
+$$;
+revoke all on function public.sera_comment_media_report_queue() from public,anon,authenticated;
+grant execute on function public.sera_comment_media_report_queue() to service_role;

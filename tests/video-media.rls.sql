@@ -208,6 +208,8 @@ declare rows jsonb; id uuid;
 begin
  rows:=public.sera_comment_media_list(null,(select published_id from video_privacy_fixture),0);
  if jsonb_array_length(rows)<>1 then raise exception 'Approved media visibility failed';end if;
+ if jsonb_array_length(public.sera_comment_media_thread(null,(select published_id from video_privacy_fixture),null,0))<>1 then raise exception 'Root attachment missing';end if;
+ if jsonb_array_length(public.sera_comment_media_thread(null,(select published_id from video_privacy_fixture),gen_random_uuid(),0))<>0 then raise exception 'Foreign parent attachment exposed';end if;
  id:=(rows->0->>'id')::uuid;
  if public.sera_comment_media_access(id) is null then raise exception 'Approved attachment inaccessible';end if;
  begin perform public.sera_comment_media_remove(id);raise exception 'Foreign attachment removal allowed';

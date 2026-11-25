@@ -180,12 +180,14 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
+                item(key="approved-media-roots"){SeraApprovedCommentMedia(token,postId=postId)}
                 items(roots, key = { it.id }) { root ->
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SeraThreadCommentCard(
                             comment = root,
                             onReply = { replyTarget = root;editing=null },onLike={like(root)},onEdit=if(root.authorId==currentUser){{editing=root;replyTarget=null;draft=root.body}}else null,onDelete=if(root.authorId==currentUser){{removing=root}}else null
                         )
+                        SeraApprovedCommentMedia(token,postId=postId,parentId=root.id)
                         repliesByParent[root.id].orEmpty().forEach { reply ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(start = 30.dp),
@@ -226,7 +228,6 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                 keyboardOptions = seraMultilineKeyboard
             )
             }
-            SeraApprovedCommentMedia(token,postId=postId)
             if(editing==null)SeraCommentMediaComposer(token,postId=postId,parentId=replyTarget?.let{it.parentId?:it.id},body=draft,enabled=!sending,onSubmitted={draft="";replyTarget=null;onChanged()})
             if (publishingError.isNotBlank()) Text(publishingError, color = MaterialTheme.colorScheme.error)
             if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())

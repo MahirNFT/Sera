@@ -89,6 +89,7 @@ export function Comments({
             {render(c)}
             <div className="social-replies">
               {comments.filter((r) => r.parent_id === c.id).map(render)}
+              <ApprovedCommentMedia postId={postId} parentId={c.id}/>
             </div>
             <details>
               <summary>Reply to {c.author}</summary>

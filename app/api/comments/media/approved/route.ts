@@ -9,9 +9,9 @@ const fail=(status:number)=>NextResponse.json({error:"Attachment unavailable."},
 export async function GET(request:Request){
  if(!commentMediaReady())return fail(503);
  const member=await commentMediaMember(request);if(!member)return fail(401);
- const query=new URL(request.url).searchParams,post=query.get("post_id"),video=query.get("video_id"),raw=query.get("offset")||"0";
- if((post===null)===(video===null)||(post!==null&&!uuid(post))||(video!==null&&!uuid(video))||!/^\d{1,4}$/.test(raw)||Number(raw)>1000)return fail(400);
- const {data,error}=await member.db.rpc("sera_comment_media_list",{p_post:post,p_video:video,p_offset:Number(raw)});
+ const query=new URL(request.url).searchParams,post=query.get("post_id"),video=query.get("video_id"),parent=query.get("parent_id"),raw=query.get("offset")||"0";
+ if((post===null)===(video===null)||(post!==null&&!uuid(post))||(video!==null&&!uuid(video))||(parent!==null&&!uuid(parent))||!/^\d{1,4}$/.test(raw)||Number(raw)>1000)return fail(400);
+ const {data,error}=await member.db.rpc("sera_comment_media_thread",{p_post:post,p_video:video,p_parent:parent,p_offset:Number(raw)});
  return error?fail(404):NextResponse.json(Array.isArray(data)?data:[],{headers});
 }
 export async function POST(request:Request){

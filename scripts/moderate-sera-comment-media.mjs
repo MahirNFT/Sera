@@ -5,15 +5,17 @@ import {createHash} from "node:crypto";
 const [action,id,reason]=process.argv.slice(2);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const operator=process.env.SERA_COMMENT_REVIEW_OPERATOR?.trim();
-if(!["list","inspect","approve","reject"].includes(action)||action!=="list"&&!uuid.test(id||""))throw Error("Choose list, inspect, approve or reject; use exact UUID.");
+if(!["list","reports","inspect","approve","reject","remove-reported"].includes(action)||!["list","reports"].includes(action)&&!uuid.test(id||""))throw Error("Choose list, inspect, approve or reject; use exact UUID.");
 if(!operator||operator.length>120||!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)throw Error("Trusted operator and private credentials required.");
 const db=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const queue=db.from("sera_comment_media_queue");
-if(action==="list"){
+if(action==="reports"){
+ const {data,error}=await db.rpc("sera_comment_media_report_queue");if(error)throw Error("Cannot inspect reports.");console.log(JSON.stringify(data,null,2));
+}else if(action==="list"){
  const {data,error}=await queue.select("id,kind,created_at,bytes").eq("status","pending_review").order("created_at").limit(30);
  if(error)throw Error("Cannot inspect review queue.");console.log(JSON.stringify(data,null,2));
 }else{
- const {data:row,error}=await queue.select("id,owner_id,post_id,video_id,parent_id,body,kind,path,mime_type,bytes,content_sha256").eq("id",id).eq("status","pending_review").maybeSingle();
+ const {data:row,error}=await queue.select("id,owner_id,post_id,video_id,parent_id,body,kind,path,mime_type,bytes,content_sha256").eq("id",id).in("status",action==="remove-reported"?["approved"]:action==="inspect"?["pending_review","approved"]:["pending_review"]).is("removed_at",null).maybeSingle();
  if(error||!row)throw Error("No pending review item.");
  const ext=row.mime_type==="image/gif"?"gif":"webp";
  if(!["image/gif","image/webp"].includes(row.mime_type)||row.path!==row.owner_id+"/"+row.id+"."+ext||row.bytes<1||row.bytes>2000000)throw Error("Invalid attachment record.");
@@ -37,7 +39,9 @@ if(action==="list"){
     if(error||!p)throw Error("Parent unavailable.");
    }
   }
-  const {data,error}=await queue.update({status:action==="approve"?"approved":"rejected",reviewed_at:new Date().toISOString(),reviewed_by:operator,review_reason:reason.trim()}).eq("id",id).eq("status","pending_review").eq("content_sha256",digest).select("id,status").maybeSingle();
+  const now=new Date().toISOString();
+  const changes=action==="remove-reported"?{removed_at:now,reviewed_at:now,reviewed_by:operator,review_reason:reason.trim()}:{status:action==="approve"?"approved":"rejected",reviewed_at:now,reviewed_by:operator,review_reason:reason.trim()};
+  const {data,error}=await queue.update(changes).eq("id",id).eq("status",action==="remove-reported"?"approved":"pending_review").is("removed_at",null).eq("content_sha256",digest).select("id,status").maybeSingle();
   if(error||!data)throw Error("Review state changed; no decision recorded.");
   console.log("Internal decision recorded:",data.id,data.status,"(not published)");
  }

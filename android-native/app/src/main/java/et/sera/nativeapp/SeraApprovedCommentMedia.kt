@@ -27,9 +27,9 @@ import java.nio.ByteBuffer
 private const val MEDIA_ROOT="https://sera.hisabtech.com/api/comments/media"
 private val mediaClient by lazy{SeraHttp.client.newBuilder().followRedirects(false).followSslRedirects(false).build()}
 private data class ApprovedMedia(val id:String,val body:String,val kind:String,val mine:Boolean,val reply:Boolean)
-private fun fetchApproved(token:String,postId:String?,videoId:String?,offset:Int):List<ApprovedMedia>{
+private fun fetchApproved(token:String,postId:String?,videoId:String?,parentId:String?,offset:Int):List<ApprovedMedia>{
  require((postId==null)!=(videoId==null))
- val url=MEDIA_ROOT+"/approved?"+(if(postId!=null)"post_id="+android.net.Uri.encode(postId) else "video_id="+android.net.Uri.encode(videoId))+"&offset="+offset
+ val url=MEDIA_ROOT+"/approved?"+(if(postId!=null)"post_id="+android.net.Uri.encode(postId) else "video_id="+android.net.Uri.encode(videoId))+"&offset="+offset+(parentId?.let{"&parent_id="+android.net.Uri.encode(it)}?:"")
  val request=Request.Builder().url(url).header("Authorization","Bearer "+token).build()
  return mediaClient.newCall(request).execute().use{r->check(r.isSuccessful);val a=JSONArray(r.body?.string().orEmpty())
   (0 until a.length()).map{a.getJSONObject(it).let{j->ApprovedMedia(j.getString("id"),j.optString("body"),j.getString("kind"),j.optBoolean("mine"),!j.isNull("parent_id"))}}
@@ -68,11 +68,11 @@ private fun approvedAction(token:String,id:String,remove:Boolean):Boolean{
  else LinearProgressIndicator(Modifier.fillMaxWidth())
  DisposableEffect(image){onDispose{(image as? Animatable)?.stop()}}
 }
-@Composable internal fun SeraApprovedCommentMedia(token:String,postId:String?=null,videoId:String?=null){
+@Composable internal fun SeraApprovedCommentMedia(token:String,postId:String?=null,videoId:String?=null,parentId:String?=null){
  val scope=rememberCoroutineScope()
  var ready by remember(token){mutableStateOf(false)}
- var open by remember(token,postId,videoId){mutableStateOf(false)}
- var rows by remember(token,postId,videoId){mutableStateOf<List<ApprovedMedia>>(emptyList())}
+ var open by remember(token,postId,videoId,parentId){mutableStateOf(false)}
+ var rows by remember(token,postId,videoId,parentId){mutableStateOf<List<ApprovedMedia>>(emptyList())}
  var busy by remember{mutableStateOf(false)}
  var message by remember{mutableIntStateOf(0)}
  var offset by remember{mutableIntStateOf(0)}
@@ -80,7 +80,7 @@ private fun approvedAction(token:String,id:String,remove:Boolean):Boolean{
  var removing by remember{mutableStateOf<ApprovedMedia?>(null)}
  fun load(next:Int){
   if(busy)return;busy=true;message=0
-  scope.launch{val result=withContext(Dispatchers.IO){runCatching{fetchApproved(token,postId,videoId,next)}}
+  scope.launch{val result=withContext(Dispatchers.IO){runCatching{fetchApproved(token,postId,videoId,parentId,next)}}
    result.onSuccess{rows=if(next==0)it else (rows+it).distinctBy{v->v.id};offset=next;more=it.size==10&&next<1000}.onFailure{message=1};busy=false}
  }
  fun act(item:ApprovedMedia){
@@ -92,11 +92,10 @@ private fun approvedAction(token:String,id:String,remove:Boolean):Boolean{
  LaunchedEffect(token){ready=withContext(Dispatchers.IO){runCatching{mediaClient.newCall(Request.Builder().url(MEDIA_ROOT).build()).execute().use{it.isSuccessful&&JSONObject(it.body?.string().orEmpty()).optBoolean("available")}}.getOrDefault(false)}}
  if(!ready)return
  TextButton(onClick={open=true;load(0)},enabled=!busy){Text(stringResource(R.string.sera_cm_view))}
- if(open)AlertDialog(onDismissRequest={open=false},title={Text(stringResource(R.string.sera_cm_view))},text={
-  androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max=420.dp)){
-   if(busy)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
-   if(message!=0)item{Text(stringResource(if(message==1)R.string.sera_vh_error else R.string.sera_cm_action_done))}
-   rows.forEach{row->item(key=row.id){
+ if(open)Column(Modifier.fillMaxWidth().padding(start=if(parentId==null)0.dp else 12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+   if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+   if(message!=0)Text(stringResource(if(message==1)R.string.sera_vh_error else R.string.sera_cm_action_done))
+   rows.forEach{row->key(row.id){
     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
      Text(stringResource(if(row.mine)R.string.sera_vh_you else R.string.sera_vh_member),style=MaterialTheme.typography.labelMedium)
      if(row.reply)Text(stringResource(R.string.sera_vh_reply),style=MaterialTheme.typography.labelSmall)
@@ -105,8 +104,8 @@ private fun approvedAction(token:String,id:String,remove:Boolean):Boolean{
      TextButton(enabled=!busy,onClick={if(row.mine)removing=row else act(row)}){Text(stringResource(if(row.mine)R.string.sera_vh_remove else R.string.sera_vh_report))}
     }
    }}
-   if(more)item{TextButton(enabled=!busy,onClick={load(offset+10)}){Text(stringResource(R.string.sera_vh_more))}}
-  }
- },confirmButton={TextButton(onClick={open=false}){Text(stringResource(R.string.close))}})
+   if(more)TextButton(enabled=!busy,onClick={load(offset+10)}){Text(stringResource(R.string.sera_vh_more))}
+  TextButton(onClick={open=false;rows=emptyList()}){Text(stringResource(R.string.close))}
+ }
  removing?.let{row->AlertDialog(onDismissRequest={removing=null},title={Text(stringResource(R.string.sera_cm_confirm_remove))},confirmButton={TextButton(onClick={removing=null;act(row)}){Text(stringResource(R.string.sera_vh_remove))}},dismissButton={TextButton(onClick={removing=null}){Text(stringResource(R.string.close))}})}
 }

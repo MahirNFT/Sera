@@ -7,7 +7,7 @@ export function ApprovedCommentMedia({postId,videoId,parentId}:{postId?:string;v
   if(busy)return;setBusy(true);setMessage("");
   try{
    const ready=await fetch("/api/comments/media",{cache:"no-store"});if(!ready.ok||!(await ready.json()).available){setAvailable(false);return;}
-   const query=new URLSearchParams(postId?{post_id:postId}:{video_id:videoId||""});query.set("offset",String(next));
+   const query=new URLSearchParams(postId?{post_id:postId}:{video_id:videoId||""});query.set("offset",String(next));if(parentId)query.set("parent_id",parentId);
    const res=await fetch("/api/comments/media/approved?"+query,{cache:"no-store"});if(!res.ok)throw Error();
    const page:Item[]=await res.json();setAvailable(true);setRows(prev=>next?[...new Map([...prev,...page].map(x=>[x.id,x])).values()]:page);setOffset(next);setMore(page.length===10&&next<1000);
   }catch{setMessage("Could not load media comments.");}finally{setBusy(false);}
@@ -18,8 +18,8 @@ export function ApprovedCommentMedia({postId,videoId,parentId}:{postId?:string;v
  }
  if(available===false)return null;
  return <section aria-label="Media comments">
-  <button type="button" disabled={busy} onClick={()=>void load()}> {available?"Refresh media comments":"View media comments"}</button>
-  {available&&rows.filter(x=>parentId?x.parent_id===parentId:true).map(row=><article key={row.id} style={{padding:8,maxWidth:"100%"}}>
+  <button type="button" disabled={busy} onClick={()=>void load()}> {available?"Refresh attachments":parentId?"View attached replies":"View attached comments"}</button>
+  {available&&rows.filter(x=>parentId?x.parent_id===parentId:x.parent_id===null).map(row=><article key={row.id} style={{padding:8,maxWidth:"100%"}}>
    <a href={"/members/"+row.owner_id}>Sera member</a>{row.parent_id&&<small> · Reply</small>}
    {row.body&&<p>{row.body}</p>}
    {/* Authenticated same-origin proxy; do not expose the storage URL. */}
