@@ -83,7 +83,7 @@ internal fun SeraChatVoice(enabled:Boolean,onReady:(NativeChatSelection)->Unit,o
                     }
                     SeraLiveWaveform(levels,accent,Modifier.fillMaxWidth().height(24.dp))
                 }
-                IconButton(onClick={runCatching{if(paused){recorder?.resume();pausedTotal+=SystemClock.elapsedRealtime()-pausedAt;paused=false}else{recorder?.pause();pausedAt=SystemClock.elapsedRealtime();paused=true}}.onFailure{onError("Could not change recording state.")}},modifier=Modifier.size(40.dp)){Icon(if(paused)Icons.Outlined.PlayArrow else Icons.Outlined.Pause,if(paused)"Resume recording" else "Pause recording")}
+                IconButton(onClick={runCatching{if(paused){recorder?.resume();pausedTotal+=SystemClock.elapsedRealtime()-pausedAt;paused=false}else{recorder?.pause();pausedAt=SystemClock.elapsedRealtime();paused=true}}.onFailure{onError("Could not change recording state.")}},modifier=Modifier.size(48.dp)){Icon(if(paused)Icons.Outlined.PlayArrow else Icons.Outlined.Pause,if(paused)"Resume recording" else "Pause recording")}
                 FilledIconButton(onClick={finish(true)},modifier=Modifier.size(48.dp),colors=IconButtonDefaults.filledIconButtonColors(containerColor=seraChatColors().button,contentColor=seraChatColors().onButton)){Icon(Icons.Outlined.Stop,"Finish recording")}
             }
         }

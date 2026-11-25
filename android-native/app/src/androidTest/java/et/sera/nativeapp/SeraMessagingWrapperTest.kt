@@ -42,6 +42,21 @@ class SeraMessagingWrapperTest {
         assertEquals(root.top,compose.onNodeWithContentDescription("Messages sheet",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot.top,2f)
     }
 
+    @Test fun attachmentSheetStartsWithPhotoAndCanExpand(){
+        var selected:SeraAttachmentKind?=null
+        compose.setContent{
+            MaterialTheme(colorScheme=seraColorScheme(false)){
+                SeraAttachmentStudio(onDismiss={},onChoose={selected=it})
+            }
+        }
+        compose.onNodeWithText("Photos").assertIsDisplayed()
+        compose.onNodeWithText("Show all").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Show less").assertIsDisplayed()
+        compose.onNodeWithText("Photos").performClick()
+        compose.runOnIdle{assertEquals(SeraAttachmentKind.PHOTO,selected)}
+    }
+
     @Test fun messagingOccupiesFullHeightWithKeyboardClosed() {
         assertEquals(1f,seraMessagingHeightFraction(false),.001f)
     }
