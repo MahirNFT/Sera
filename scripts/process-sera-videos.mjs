@@ -122,6 +122,35 @@ async function transcode(video) {
       throw new Error("Processed media could not be verified in private storage.");
     }
 
+    // Optional economy copy is derived from the already normalized video.
+    // Default OFF: no additional storage/CPU consumption without operator opt-in.
+    let economyPath=null, economyBytes=null;
+    if(process.env.SERA_VIDEO_ECONOMY_ENABLED==="true"){
+      const economyFile=join(workspace,"economy.mp4");
+      await runTool(process.env.FFMPEG_BIN||"ffmpeg",[
+        "-hide_banner","-nostdin","-loglevel","error","-y",
+        "-protocol_whitelist","file,pipe","-f","mov","-i",encodedFile,"-map","0:v:0","-map","0:a:0?",
+        "-vf","scale=360:640:force_original_aspect_ratio=decrease:force_divisible_by=2",
+        "-c:v","libx264","-threads","2","-preset","veryfast","-crf","32","-pix_fmt","yuv420p",
+        "-c:a","aac","-b:a","48k","-movflags","+faststart","-map_metadata","-1","-map_chapters","-1",economyFile
+      ]);
+      const bytes=(await stat(economyFile)).size;
+      if(bytes>0&&bytes<finalSize){
+        const {stdout:probe}=await runTool(process.env.FFPROBE_BIN||"ffprobe",[
+          "-v","error","-protocol_whitelist","file,pipe","-f","mov","-show_streams","-show_format","-of","json",economyFile]);
+        const meta=JSON.parse(probe), stream=meta.streams?.find(s=>s.codec_type==="video");
+        if(stream?.codec_name!=="h264"||stream.pix_fmt!=="yuv420p"||stream.width<2||stream.width>360||stream.height<2||stream.height>640||
+          !Number.isFinite(Number(meta.format?.duration))||Math.abs(Number(meta.format.duration)-duration)>2||
+          meta.streams.some(s=>s.codec_type==="audio"&&s.codec_name!=="aac"))throw Error("Economy validation failed.");
+        const candidate=storagePath.replace(/\.mp4$/,"-economy.mp4");
+        const {error}=await db.storage.from(OUTPUT).upload(candidate,await readFile(economyFile),{contentType:"video/mp4",cacheControl:"3600",upsert:false});
+        if(error)throw Error("Economy upload failed.");
+        const {data:stored,error:verify}=await db.storage.from(OUTPUT).info(candidate);
+        if(verify||Number(stored?.size)!==bytes)throw Error("Economy storage verification failed.");
+        economyPath=candidate;economyBytes=bytes;
+      }
+    }
+
     // Processing is NOT moderation. Only the next, separately authorized
     // moderation phase can change pending_review to published.
     const { data, error } = await db.from("sera_videos")
@@ -130,6 +159,8 @@ async function transcode(video) {
         duration_seconds: Math.ceil(duration),
         processed_storage_path: storagePath,
         processed_byte_size: finalSize,
+        economy_storage_path: economyPath,
+        economy_byte_size: economyBytes,
         processed_at: new Date().toISOString(),
         processing_error: null
       })

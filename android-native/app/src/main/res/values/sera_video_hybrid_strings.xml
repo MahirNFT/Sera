@@ -39,4 +39,12 @@
 <string name="sera_vh_cancel_reply">Cancel reply</string>
 <string name="sera_vh_comment_write">Write a comment</string>
 <string name="sera_vh_comment_send">Send</string>
+<string name="sera_vh_playlists">Playlists</string>
+<string name="sera_vh_playlist_name">Playlist name</string>
+<string name="sera_vh_playlist_create">Create playlist</string>
+<string name="sera_vh_playlist_add">Add to playlist</string>
+<string name="sera_vh_playlist_remove">Remove from playlist</string>
+<string name="sera_vh_playlist_empty">Create a playlist in the Playlists tab first</string>
+<string name="sera_vh_quality_economy">Economy quality</string>
+<string name="sera_vh_quality_standard">Standard quality</string>
 </resources>

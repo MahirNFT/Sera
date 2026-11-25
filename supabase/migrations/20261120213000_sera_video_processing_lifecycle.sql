@@ -280,3 +280,99 @@ end;
 $$;
 revoke all on function public.sera_video_recommendations() from public,anon;
 grant execute on function public.sera_video_recommendations() to authenticated;
+
+
+-- Optional second rendition: only the exact output of the same processing attempt
+-- may be delivered. A separate private bucket is not needed.
+alter table public.sera_videos add column if not exists economy_storage_path text,
+ add column if not exists economy_byte_size bigint;
+alter table public.sera_videos drop constraint if exists sera_video_economy_guard;
+alter table public.sera_videos add constraint sera_video_economy_guard check(
+ (economy_storage_path is null and economy_byte_size is null) or
+ (economy_storage_path is not null and economy_byte_size is not null
+  and processed_storage_path is not null and processed_byte_size is not null
+  and processed_storage_path ~ '/attempt-[1-3]\.mp4$'
+  and economy_storage_path=regexp_replace(processed_storage_path,'\.mp4$','-economy.mp4')
+  and economy_byte_size between 1 and 40000000 and economy_byte_size<processed_byte_size)
+);
+drop policy if exists sera_video_processed_read on storage.objects;
+create policy sera_video_processed_read on storage.objects for select to authenticated
+using(bucket_id='sera-video-processed' and exists(
+ select 1 from public.sera_videos v where
+ (v.processed_storage_path=name or v.economy_storage_path=name)
+ and (v.status='published' or v.author_id=(select auth.uid()))
+));
+
+-- Private, account-owned playlists. No direct client access to the tables.
+create table if not exists private.sera_video_playlists(
+ id uuid primary key default gen_random_uuid(),
+ owner_id uuid not null references auth.users(id) on delete cascade,
+ name text not null check(char_length(btrim(name)) between 1 and 80),
+ created_at timestamptz not null default now(),
+ unique(owner_id,name)
+);
+create table if not exists private.sera_video_playlist_items(
+ playlist_id uuid not null references private.sera_video_playlists(id) on delete cascade,
+ video_id uuid not null references public.sera_videos(id) on delete cascade,
+ added_at timestamptz not null default now(),
+ primary key(playlist_id,video_id)
+);
+alter table private.sera_video_playlists enable row level security;
+alter table private.sera_video_playlist_items enable row level security;
+revoke all on private.sera_video_playlists,private.sera_video_playlist_items from public,anon,authenticated;
+
+create or replace function public.sera_video_playlist_list()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501';end if;
+ return coalesce((select jsonb_agg(to_jsonb(p) order by p.created_at desc,p.id) from(
+  select id,name,created_at,(select count(*) from private.sera_video_playlist_items i
+   join public.sera_videos v on v.id=i.video_id and v.status='published' where i.playlist_id=x.id) as item_count
+  from private.sera_video_playlists x where owner_id=auth.uid()
+ ) p),'[]'::jsonb);
+end;$$;
+create or replace function public.sera_video_playlist_create(p_name text)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare viewer uuid:=auth.uid();declare result uuid;
+begin
+ if viewer is null then raise exception 'Authentication required' using errcode='42501';end if;
+ if p_name is null or char_length(btrim(p_name)) not between 1 and 80 then raise exception 'Invalid playlist name' using errcode='22023';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(viewer::text,190));
+ if (select count(*) from private.sera_video_playlists where owner_id=viewer)>=20 then raise exception 'Playlist limit' using errcode='22023';end if;
+ insert into private.sera_video_playlists(owner_id,name) values(viewer,btrim(p_name)) returning id into result;
+ return result;
+end;$$;
+create or replace function public.sera_video_playlist_set(p_playlist uuid,p_video uuid,p_add boolean)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from private.sera_video_playlists where id=p_playlist and owner_id=auth.uid() for update) then
+  raise exception 'Playlist unavailable' using errcode='42501';end if;
+ if p_add is null then raise exception 'Invalid action' using errcode='22023';end if;
+ if p_add then
+  if not exists(select 1 from public.sera_videos where id=p_video and status='published') then raise exception 'Video unavailable' using errcode='42501';end if;
+  if exists(select 1 from private.sera_video_playlist_items where playlist_id=p_playlist and video_id=p_video) then return;end if;
+  if (select count(*) from private.sera_video_playlist_items where playlist_id=p_playlist)>=100 then raise exception 'Playlist item limit' using errcode='22023';end if;
+  insert into private.sera_video_playlist_items(playlist_id,video_id) values(p_playlist,p_video) on conflict do nothing;
+ else delete from private.sera_video_playlist_items where playlist_id=p_playlist and video_id=p_video;
+ end if;
+end;$$;
+create or replace function public.sera_video_playlist_items(p_playlist uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from private.sera_video_playlists where id=p_playlist and owner_id=auth.uid()) then
+  raise exception 'Playlist unavailable' using errcode='42501';end if;
+ return coalesce((select jsonb_agg(to_jsonb(v) order by v.added_at,v.id) from(
+  select x.id,x.caption,x.processed_storage_path,x.economy_storage_path,x.duration_seconds,x.status,i.added_at
+  from private.sera_video_playlist_items i join public.sera_videos x on x.id=i.video_id
+  where i.playlist_id=p_playlist and x.status='published' and x.processed_storage_path is not null
+ )v),'[]'::jsonb);
+end;$$;
+create or replace function public.sera_video_playlist_delete(p_playlist uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501';end if;
+ delete from private.sera_video_playlists where id=p_playlist and owner_id=auth.uid();
+ if not found then raise exception 'Playlist unavailable' using errcode='42501';end if;
+end;$$;
+revoke all on function public.sera_video_playlist_list(),public.sera_video_playlist_create(text),public.sera_video_playlist_set(uuid,uuid,boolean),public.sera_video_playlist_items(uuid),public.sera_video_playlist_delete(uuid) from public,anon;
+grant execute on function public.sera_video_playlist_list(),public.sera_video_playlist_create(text),public.sera_video_playlist_set(uuid,uuid,boolean),public.sera_video_playlist_items(uuid),public.sera_video_playlist_delete(uuid) to authenticated;

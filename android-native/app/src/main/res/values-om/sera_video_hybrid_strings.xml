@@ -39,4 +39,12 @@
 <string name="sera_vh_cancel_reply">Deebii dhiisi</string>
 <string name="sera_vh_comment_write">Yaada barreessi</string>
 <string name="sera_vh_comment_send">Ergi</string>
+<string name="sera_vh_playlists">Tarreewwan viidiyoo</string>
+<string name="sera_vh_playlist_name">Maqaa tarree</string>
+<string name="sera_vh_playlist_create">Tarree uumi</string>
+<string name="sera_vh_playlist_add">Tarretti dabali</string>
+<string name="sera_vh_playlist_remove">Tarree keessaa haqi</string>
+<string name="sera_vh_playlist_empty">Dura tarree uumi</string>
+<string name="sera_vh_quality_economy">Qulqullina daataa qusatu</string>
+<string name="sera_vh_quality_standard">Qulqullina idilee</string>
 </resources>

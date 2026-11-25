@@ -168,6 +168,20 @@ begin
  if jsonb_array_length(public.sera_video_comments(vid,0))<>0 then raise exception 'Removed discussion still visible';end if;
  if jsonb_array_length(public.sera_video_recommendations())<>0 then raise exception 'Watched clip still recommended';end if;
 end $discussion$;
+do $playlist$
+declare vid uuid:=(select published_id from video_privacy_fixture);list uuid;
+begin
+ list:=public.sera_video_playlist_create('QA private list');
+ perform public.sera_video_playlist_set(list,vid,true);
+ perform public.sera_video_playlist_set(list,vid,true);
+ if jsonb_array_length(public.sera_video_playlist_items(list))<>1 then raise exception 'Playlist duplicate';end if;
+ begin perform public.sera_video_playlist_set(list,(select draft_id from video_privacy_fixture),true);raise exception 'Draft added';
+ exception when insufficient_privilege then null;end;
+ perform public.sera_video_playlist_set(list,vid,false);
+ if jsonb_array_length(public.sera_video_playlist_items(list))<>0 then raise exception 'Removal failed';end if;
+ perform public.sera_video_playlist_delete(list);
+ if jsonb_array_length(public.sera_video_playlist_list())<>0 then raise exception 'Deletion failed';end if;
+end $playlist$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
 set local role authenticated;
