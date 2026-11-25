@@ -17,6 +17,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -39,14 +40,24 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
     var fullscreen by remember(url) { mutableStateOf(false) }
     var buffering by remember(url) { mutableStateOf(false) }
     var playbackError by remember(url) { mutableStateOf(false) }
+    var captionsEnabled by remember(url) { mutableStateOf(true) }
     var muted by remember(url) { mutableStateOf(false) }
     var speed by remember(url) { mutableFloatStateOf(1f) }
     var playing by remember(url) { mutableStateOf(false) }
     val latestPosition by rememberUpdatedState(onPosition)
     val player = remember(context, url, dataSaver) {
         ExoPlayer.Builder(context).setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(if(dataSaver)3000 else 8000,if(dataSaver)12000 else 25000,1500,2500).build()).build().apply {
+            if (dataSaver) {
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setMaxVideoSize(640, 360)
+                    .setMaxVideoBitrate(500_000)
+                    .build()
+            }
             setMediaItem(MediaItem.fromUri(url))
             if(initialPosition>0)seekTo(initialPosition)
+            volume = if (muted) 0f else 1f
+            setPlaybackSpeed(speed)
+            trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !captionsEnabled).build()
             playWhenReady = false
             repeatMode = Player.REPEAT_MODE_OFF
             // Defer network and local decoding until the user presses Play.
@@ -96,6 +107,11 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
                 }, label = { Text("${value}×") })
             }
         }
+        TextButton(onClick = {
+            captionsEnabled = !captionsEnabled
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !captionsEnabled).build()
+        }) { Text(if (captionsEnabled) "Disable captions" else "Enable captions") }
         if (buffering) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (playbackError) Text("Video could not be played. Check your connection or try again.", color = MaterialTheme.colorScheme.error)
         if (!fullscreen) AndroidView(
