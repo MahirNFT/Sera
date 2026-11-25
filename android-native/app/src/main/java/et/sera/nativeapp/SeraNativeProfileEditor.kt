@@ -110,7 +110,7 @@ internal fun SeraNativeProfileEditor(
         Column(Modifier.fillMaxWidth().heightIn(max = 690.dp).imePadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Edit professional profile", style = MaterialTheme.typography.headlineSmall)
+            SeraFluidPageHeading("Edit professional profile")
             Text("Present your skills, experience and professional story.",
                 style = MaterialTheme.typography.bodySmall)
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())

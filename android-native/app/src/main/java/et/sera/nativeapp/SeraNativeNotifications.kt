@@ -89,7 +89,7 @@ private fun dateGroup(r:JSONObject):String{val now=java.time.LocalDate.now(ZoneI
  val context=androidx.compose.ui.platform.LocalContext.current
  var savedActivity by remember(token,userId){mutableStateOf(false)}
  var liveActivity by remember(token,userId){mutableStateOf(false)}
- val scope=rememberCoroutineScope();val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle;val teal=Color(0xFF087E83)
+ val scope=rememberCoroutineScope();val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle;val teal=MaterialTheme.colorScheme.primary
  fun mark(ids:List<String>?){
   if(marking||!liveActivity)return;marking=true
   scope.launch{val r=withContext(Dispatchers.IO){notificationCall(token,"professional_notifications?recipient_id=eq."+userId+"&read_at=is.null"+(ids?.let{"&id=in.("+it.joinToString(",")+")"}.orEmpty()),true)};marking=false;error=r.second;if(r.first!=null){withContext(Dispatchers.IO){SeraDirectoryCache(context,userId).clear("notifications")};refresh++;SeraUnreadRefresh.changed()}}

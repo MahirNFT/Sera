@@ -99,7 +99,7 @@ private fun submitNativeIdentity(context:Context,token:String,type:String,uri:Ur
   if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
   if(!loading&&state==null)OutlinedButton(onClick={refresh++}){Text("Retry")}
   if(state!=null){
-   ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
     Text("Verification status",style=MaterialTheme.typography.titleMedium)
     Text(when(status){"pending"->"Under review";"approved"->"Identity verified";"draft"->"Draft";"rejected"->"Not approved";"withdrawn"->"Withdrawn";"revoked"->"Revoked";"expired"->"Reverification required";else->"Not verified"},fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
     Text("Professional name: "+state?.optString("profile_name").orEmpty())

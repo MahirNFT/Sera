@@ -42,7 +42,7 @@ internal fun SeraSignatureSheet(
         containerColor = surfaceColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
-        scrimColor = Color(0x990C262D),
+        scrimColor = Color.Black.copy(alpha=.46f),
         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
         dragHandle = {
             Box(

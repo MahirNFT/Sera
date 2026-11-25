@@ -23,6 +23,8 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,9 +45,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-private val controlTeal=Color(0xFF087E83)
-private val controlInk=Color(0xFF183B40)
-private val controlRed=Color(0xFFB42334)
 private val audiences=listOf("public" to "Public","connections" to "Connections only","followers" to "Followers only","only_me" to "Only me")
 private fun audienceDescription(key:String)=when(key){"connections"->"Your accepted professional connections";"followers"->"Members who follow you";"only_me"->"Visible only to you";else->"Anyone signed in to SERA"}
 private fun audienceIcon(key:String)=when(key){"connections","followers"->Icons.Outlined.PeopleOutline;"only_me"->Icons.Outlined.Lock;else->Icons.Outlined.Public}
@@ -66,16 +65,16 @@ private fun editPostText(token:String,post:SeraPost,title:String,body:String):Pa
  Dialog(onDismissRequest={if(!busy)onCancel()}) {
   Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surface){
    Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(42.dp).background(if(destructive)Color(0xFFFCE8EA)else Color(0xFFE5F5F2),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(if(destructive)Icons.Outlined.DeleteOutline else Icons.Outlined.Edit,null,tint=if(destructive)controlRed else controlTeal)};Spacer(Modifier.weight(1f));IconButton(onClick=onCancel,enabled=!busy){Icon(Icons.Outlined.Close,"Close")}}
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(42.dp).background(if(destructive)MaterialTheme.colorScheme.errorContainerelse MaterialTheme.colorScheme.primaryContainer,RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(if(destructive)Icons.Outlined.DeleteOutline else Icons.Outlined.Edit,null,tint=if(destructive)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)};Spacer(Modifier.weight(1f));IconButton(onClick=onCancel,enabled=!busy){Icon(Icons.Outlined.Close,"Close")}}
     Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
     Text(message,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     OutlinedButton(onClick=onCancel,enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text(secondary)}
-    Button(onClick=onConfirm,enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=if(destructive)controlRed else controlTeal)){Text(if(busy)"Please wait…" else primary)}
+    Button(onClick=onConfirm,enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=if(destructive)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)){Text(if(busy)"Please wait…" else primary)}
    }
   }
  }
 }
-@Composable private fun PostOption(icon:ImageVector,label:String,color:Color=controlInk,onClick:()->Unit){
+@Composable private fun PostOption(icon:ImageVector,label:String,color:Color=MaterialTheme.colorScheme.onSurface,onClick:()->Unit){
  Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(horizontal=18.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
   Icon(icon,null,tint=color,modifier=Modifier.size(22.dp));Text(label,color=color,fontSize=15.sp,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f));Icon(Icons.Outlined.ChevronRight,null,tint=color,modifier=Modifier.size(18.dp))
  }
@@ -118,7 +117,7 @@ private fun editPostText(token:String,post:SeraPost,title:String,body:String):Pa
    DropdownMenuItem(text={Text("Copy post link")},leadingIcon={Icon(Icons.Outlined.ContentCopy,null)},onClick={panel="link"})
    if(owner){
     HorizontalDivider()
-    DropdownMenuItem(text={Text("Move to bin",color=controlRed)},leadingIcon={Icon(Icons.Outlined.DeleteOutline,null,tint=controlRed)},onClick={panel="";confirm="trash"})
+    DropdownMenuItem(text={Text("Move to bin",color=MaterialTheme.colorScheme.error)},leadingIcon={Icon(Icons.Outlined.DeleteOutline,null,tint=MaterialTheme.colorScheme.error)},onClick={panel="";confirm="trash"})
    }
   }
  }
@@ -131,22 +130,22 @@ private fun editPostText(token:String,post:SeraPost,title:String,body:String):Pa
     "menu"->{
      if(owner){PostOption(Icons.Outlined.Edit,"Edit post"){title=post.title;body=if(post.repostOf!=null)post.repostNote else post.body;panel="edit"};PostOption(Icons.Outlined.Lock,"Edit privacy"){privacy=post.audience;panel="privacy"}}
      PostOption(Icons.Outlined.ContentCopy,"Copy link"){panel="link"}
-     if(owner){HorizontalDivider(Modifier.padding(horizontal=18.dp));PostOption(Icons.Outlined.DeleteOutline,"Move to bin",controlRed){confirm="trash"}}
+     if(owner){HorizontalDivider(Modifier.padding(horizontal=18.dp));PostOption(Icons.Outlined.DeleteOutline,"Move to bin",MaterialTheme.colorScheme.error){confirm="trash"}}
     }
     "link"->{
      Column(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-      Surface(shape=RoundedCornerShape(16.dp),color=Color(0xFFF0F7F6)){Column(Modifier.fillMaxWidth().padding(14.dp)){Text(post.author,fontWeight=FontWeight.SemiBold);Text((if(post.repostOf!=null)post.originalBody.orEmpty() else post.body).take(160),style=MaterialTheme.typography.bodySmall)}}
+      Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant){Column(Modifier.fillMaxWidth().padding(14.dp)){Text(post.author,fontWeight=FontWeight.SemiBold);Text((if(post.repostOf!=null)post.originalBody.orEmpty() else post.body).take(160),style=MaterialTheme.typography.bodySmall)}}
       OutlinedTextField(link,{},readOnly=true,label={Text("Post link")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
       Text(if(post.audience=="public")"Share a direct link to this post." else "Only people with permission can open this post.",style=MaterialTheme.typography.bodySmall)
-      Button(onClick={val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;clipboard.setPrimaryClip(ClipData.newPlainText("SERA post",link));copied=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=controlTeal)){Icon(Icons.Outlined.ContentCopy,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(if(copied)"Link copied" else "Copy link")}
+      Button(onClick={val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;clipboard.setPrimaryClip(ClipData.newPlainText("SERA post",link));copied=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.primary)){Icon(Icons.Outlined.ContentCopy,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(if(copied)"Link copied" else "Copy link")}
       TextButton(onClick={close()},modifier=Modifier.fillMaxWidth()){Text("Close")}
      }
     }
     "privacy"->{
      Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()).padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-      audiences.forEach{(key,label)->Surface(shape=RoundedCornerShape(16.dp),color=if(privacy==key)Color(0xFFE5F5F2)else MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth().clickable(enabled=!busy){privacy=key}){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Icon(audienceIcon(key),null,tint=controlTeal);Column(Modifier.weight(1f)){Text(label,fontWeight=FontWeight.SemiBold);Text(audienceDescription(key),style=MaterialTheme.typography.bodySmall)};RadioButton(selected=privacy==key,onClick={privacy=key},enabled=!busy)}}}
+      audiences.forEach{(key,label)->Surface(shape=RoundedCornerShape(16.dp),color=if(privacy==key)MaterialTheme.colorScheme.primaryContainerelse MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth().clickable(enabled=!busy){privacy=key}){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Icon(audienceIcon(key),null,tint=MaterialTheme.colorScheme.primary);Column(Modifier.weight(1f)){Text(label,fontWeight=FontWeight.SemiBold);Text(audienceDescription(key),style=MaterialTheme.typography.bodySmall)};RadioButton(selected=privacy==key,onClick={privacy=key},enabled=!busy)}}}
      }
-     Button(onClick={runAction("privacy")},enabled=!busy,modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=controlTeal)){Text(if(busy)"Saving…" else "Save privacy")}
+     Button(onClick={runAction("privacy")},enabled=!busy,modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.primary)){Text(if(busy)"Saving…" else "Save privacy")}
     }
     "edit"->{
      Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()).padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -155,7 +154,7 @@ private fun editPostText(token:String,post:SeraPost,title:String,body:String):Pa
       OutlinedTextField(body,{body=it.take(limit)},label={Text(if(post.repostOf!=null)"Your thoughts" else "Your post")},modifier=Modifier.fillMaxWidth().heightIn(min=if(keyboard)86.dp else 200.dp),singleLine=false,minLines=if(keyboard)2 else 7,maxLines=if(keyboard)5 else 14,keyboardOptions=seraMultilineKeyboard,enabled=!busy,shape=RoundedCornerShape(18.dp),supportingText={Text("${body.length} / $limit")})
       if(post.repostOf==null)post.imageUrl?.let{SeraMediaImage(it,"Existing attachment",640,480,Modifier.fillMaxWidth().height(140.dp),accessToken=token)}
      }
-     Button(onClick={confirm="edit"},enabled=!busy&&(post.repostOf!=null||(post.kind=="quote"&&body.trim().length>=3)||(post.kind=="photos"&&title.trim().length>=3)||(title.trim().length>=3&&body.isNotBlank())),modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=controlTeal)){Text(if(busy)"Saving…" else "Save changes")}
+     Button(onClick={confirm="edit"},enabled=!busy&&(post.repostOf!=null||(post.kind=="quote"&&body.trim().length>=3)||(post.kind=="photos"&&title.trim().length>=3)||(title.trim().length>=3&&body.isNotBlank())),modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.primary)){Text(if(busy)"Saving…" else "Save changes")}
     }
    }
   }
@@ -189,11 +188,11 @@ private fun editPostText(token:String,post:SeraPost,title:String,body:String):Pa
      val days=runCatching{java.time.Duration.between(java.time.Instant.now(),java.time.OffsetDateTime.parse(r.optString("expires_at")).toInstant()).toDays().coerceAtLeast(0)+1}.getOrDefault(0)
      Text("Deleted "+r.optString("deleted_at").take(10)+" · $days days remaining",style=MaterialTheme.typography.labelSmall,color=SeraPurple)
      TextButton(onClick={preview=r}){Text("Preview")}
-     Button(onClick={selected=r;action="restore"},enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=controlTeal)){Text("Restore")}
-     TextButton(onClick={selected=r;action="purge"},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Delete permanently",color=controlRed)}
+     Button(onClick={selected=r;action="restore"},enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.primary)){Text("Restore")}
+     TextButton(onClick={selected=r;action="purge"},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Delete permanently",color=MaterialTheme.colorScheme.error)}
     }}
    }
-   if(rows.isEmpty()&&!loading&&error.isBlank())item{Column(Modifier.fillMaxWidth().padding(36.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){Icon(Icons.Outlined.DeleteOutline,null,tint=controlTeal,modifier=Modifier.size(40.dp));Text("Your bin is empty",style=MaterialTheme.typography.titleMedium);Text("Deleted posts will appear here.",style=MaterialTheme.typography.bodySmall)}}
+   if(rows.isEmpty()&&!loading&&error.isBlank())item{Column(Modifier.fillMaxWidth().padding(36.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){Icon(Icons.Outlined.DeleteOutline,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(40.dp));Text("Your bin is empty",style=MaterialTheme.typography.titleMedium);Text("Deleted posts will appear here.",style=MaterialTheme.typography.bodySmall)}}
   }
  }
  preview?.let{r->SeraSignatureSheet(onDismissRequest={preview=null}){Column(Modifier.fillMaxWidth().heightIn(max=600.dp).padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(r.optString("title"),style=MaterialTheme.typography.titleLarge);Text(r.optString("body"),Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()));TextButton(onClick={preview=null},modifier=Modifier.fillMaxWidth()){Text("Close")}}}}
@@ -202,7 +201,7 @@ private fun editPostText(token:String,post:SeraPost,title:String,body:String):Pa
  })}
 }
 
-@Composable internal fun SeraContentSettings(token:String,modifier:Modifier=Modifier,lockEnabled:Boolean=false,onSecurityLockChanged:(Boolean)->Unit={},onBack:()->Unit){
+@Composable internal fun SeraContentSettings(token:String,modifier:Modifier=Modifier,lockEnabled:Boolean=false,onSecurityLockChanged:(Boolean)->Unit={},storageContent:@Composable ()->Unit={},onBack:()->Unit){
  var bin by remember{mutableStateOf(false)}
  var sounds by remember{mutableStateOf(false)}
  var identity by remember{mutableStateOf(false)}
@@ -211,11 +210,20 @@ private fun editPostText(token:String,post:SeraPost,title:String,body:String):Pa
  if(security){SeraNativeSecuritySettings(modifier=modifier,lockEnabled=lockEnabled,onLockEnabledChanged=onSecurityLockChanged,onBack={security=false});return}
  if(sounds){SeraSoundSettings(modifier){sounds=false};return}
  if(bin){SeraPostBin(token,modifier){bin=false};return}
- Column(modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-  Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onBack){Text("Back")};Text("Settings",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}
-  ElevatedCard(shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(8.dp)){TextButton(onClick={security=true},modifier=Modifier.fillMaxWidth()){Text("Security & privacy")};Text("Protect access to your Sera account",Modifier.padding(horizontal=18.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall)}}
-  ElevatedCard(shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(8.dp)){TextButton(onClick={identity=true},modifier=Modifier.fillMaxWidth()){Text("Identity verification")};Text("Verify your professional identity",Modifier.padding(horizontal=18.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall)}}
-  ElevatedCard(shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(8.dp)){PostOption(Icons.Outlined.DeleteOutline,"Bin",controlTeal){bin=true};Text("Manage and restore deleted posts",Modifier.padding(horizontal=18.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall)}}
-  ElevatedCard(shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(8.dp)){TextButton(onClick={sounds=true},modifier=Modifier.fillMaxWidth()){Text("Notification sounds")};Text("Customize SERA alerts or use Android defaults",Modifier.padding(horizontal=18.dp,vertical=4.dp),style=MaterialTheme.typography.bodySmall)}}
+ androidx.activity.compose.BackHandler{onBack()}
+ Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  SeraFluidPageHeading("Settings",onBack)
+  Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()){
+   Column(Modifier.padding(horizontal=8.dp,vertical=4.dp)){
+    SeraFluidMenuRow("Security & privacy","Protect access to your Sera account",Icons.Outlined.Lock,"sera_settings_security"){security=true}
+    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+    SeraFluidMenuRow("Identity verification","Verify your professional identity",Icons.Outlined.VerifiedUser,"sera_settings_identity"){identity=true}
+    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+    SeraFluidMenuRow("Bin","Manage and restore deleted posts",Icons.Outlined.DeleteOutline,"sera_settings_bin"){bin=true}
+    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+    SeraFluidMenuRow("Notification sounds","Customize Sera alerts or use Android defaults",Icons.Outlined.NotificationsNone,"sera_settings_sounds"){sounds=true}
+   }
+  }
+  storageContent()
  }
 }

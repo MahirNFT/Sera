@@ -38,17 +38,15 @@ internal fun SeraNativeSecuritySettings(
 ) {
     var pendingLockChange by remember { mutableStateOf<Boolean?>(null) }
     var message by remember { mutableStateOf("") }
+    androidx.activity.compose.BackHandler{onBack()}
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("Back") }
-            Text("Security & privacy", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        }
+        SeraFluidPageHeading("Security & privacy",onBack)
 
-        ElevatedCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+        Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -81,7 +79,7 @@ internal fun SeraNativeSecuritySettings(
 
         if (pendingLockChange != null) {
             val desired = pendingLockChange!!
-            ElevatedCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         if (desired) "Confirm app lock" else "Confirm lock removal",
@@ -117,7 +115,7 @@ internal fun SeraNativeSecuritySettings(
             Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
 
-        ElevatedCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+        Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Sign-in security", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
@@ -138,32 +136,32 @@ internal fun SeraNativeLockScreen(
     var message by remember { mutableStateOf("") }
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFF0C2529), Color(0xFF163D43), Color(0xFF35265F))))
+            .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-            color = Color.White.copy(alpha = .08f),
+            color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(30.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = .16f))
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(
                 Modifier.padding(horizontal = 24.dp, vertical = 30.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color(0xFF92E6DD), modifier = Modifier.size(32.dp))
-                Text("Sera", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Your account is protected", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                Text("Sera", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text("Your account is protected", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Text(
                     "Unlock securely to continue.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = .78f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (message.isNotBlank()) {
-                    Text(message, style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFD7A8))
+                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 SeraDeviceAuthButtons(
                     title = "Unlock Sera",
@@ -173,7 +171,7 @@ internal fun SeraNativeLockScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 TextButton(onClick = onSignOut) {
-                    Text("Sign out", color = Color.White.copy(alpha = .82f))
+                    Text("Sign out", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .82f))
                 }
             }
         }

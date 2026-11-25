@@ -59,7 +59,7 @@ internal fun peerPresence(token:String,id:String):String?{
  LaunchedEffect(token,userId){visibility=withContext(Dispatchers.IO){presenceHeartbeat(token)}}
  Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
  Text("Activity status",style=MaterialTheme.typography.titleMedium)
- Text("Show when you are active to accepted connections. Employer accounts are not shown as online in the public feed.",fontSize=12.sp,color=Color(0xFF607478))
+ Text("Show when you are active to accepted connections. Employer accounts are not shown as online in the public feed.",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
  Row(verticalAlignment=Alignment.CenterVertically){
  Text(if(visibility=="hidden")"Hidden" else "Visible to connections",Modifier.weight(1f))
  Switch(checked=visibility=="connections",enabled=visibility!=null&&!busy,onCheckedChange={enabled->busy=true;scope.launch{val result=withContext(Dispatchers.IO){presenceHeartbeat(token,if(enabled)"connections" else "hidden")};if(result!=null){visibility=result;error=""}else error="Could not save activity preference. Try again.";busy=false}})

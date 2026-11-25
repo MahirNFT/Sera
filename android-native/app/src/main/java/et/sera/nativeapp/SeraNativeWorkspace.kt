@@ -17,10 +17,14 @@ import androidx.compose.ui.unit.dp
 @Composable internal fun SeraNativeWorkspace(modifier:Modifier,onNavigate:(String)->Unit){
     val entries=listOf(Triple("Jobs","Explore opportunities and employer tools",Icons.Outlined.WorkOutline),Triple("Saved","Return to posts you saved",Icons.Outlined.BookmarkBorder),Triple("Inbox","Continue professional conversations",Icons.Outlined.ChatBubbleOutline),Triple("Profile","Manage your professional identity",Icons.Outlined.AccountCircle),Triple("Settings","Account, verification and privacy",Icons.Outlined.Settings))
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Text("Workspace",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-        Text("Your professional tools",color=MaterialTheme.colorScheme.onSurfaceVariant)
-        entries.forEach{(destination,description,icon)->OutlinedCard(onClick={onNavigate(destination)},shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){
-            Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){Icon(icon,null,tint=MaterialTheme.colorScheme.primary);Column(Modifier.weight(1f)){Text(destination,fontWeight=FontWeight.SemiBold);Text(description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Icon(Icons.Outlined.ChevronRight,null)}
-        }}
+        SeraFluidPageHeading("Workspace")
+        Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()){
+            Column(Modifier.padding(horizontal=8.dp,vertical=4.dp)){
+                entries.forEachIndexed{index,(destination,description,icon)->
+                    if(index>0)HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+                    SeraFluidMenuRow(destination,description,icon,"sera_workspace_"+destination){onNavigate(destination)}
+                }
+            }
+        }
     }
 }
