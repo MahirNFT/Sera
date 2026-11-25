@@ -24,6 +24,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Generate installable PWA icons
+        run: npm run pwa:icons
       - name: Inspect adapter package
         run: npm view vinext version engines --json
       - name: Evaluate Cloudflare compatibility

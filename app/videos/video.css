@@ -1,0 +1,56 @@
+.sera-video-page,.sera-video-upload-page{max-width:1120px;margin:0 auto;padding:clamp(18px,4vw,40px) 16px 110px;color:var(--ink,#192d32)}
+.sera-video-heading{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;margin-bottom:30px}
+.sera-video-eyebrow{font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#098879}
+.sera-video-heading h1,.sera-video-upload-title h1{font-size:clamp(32px,6vw,58px);line-height:1.05;letter-spacing:-.06em;font-weight:850;margin:4px 0}
+.sera-video-heading h1 span,.sera-video-upload-title h1 span{color:#8b5de5}
+.sera-video-heading p,.sera-video-upload-title p{color:var(--muted,#718087);margin:0}
+.sera-video-heading-actions{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap;justify-content:center}
+.sera-video-create-cta,.sera-video-upload-submit{display:inline-flex;justify-content:center;align-items:center;gap:8px;background:#087e76;color:white!important;border:0;border-radius:999px;padding:12px 22px;font-weight:800;text-decoration:none;box-shadow:0 8px 20px rgba(7,108,100,.17)}
+.sera-video-back-link,.sera-video-upload-back{color:inherit;text-decoration:none;font-weight:700}
+.sera-video-feed-intro{display:flex;gap:10px;align-items:center;justify-content:space-between;max-width:510px;margin:0 auto 12px;color:var(--ink,#203738);font-size:13px}
+.sera-video-feed-intro span{opacity:.65}
+.sera-video-feed{height:min(76dvh,800px);min-height:450px;max-width:510px;margin:0 auto;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:26px;background:#081314;box-shadow:0 25px 80px rgba(0,0,0,.15)}
+.sera-video-feed::-webkit-scrollbar{display:none}
+.sera-video-scene{height:100%;min-height:100%;scroll-snap-align:start;scroll-snap-stop:always}
+.sera-video-stage{height:100%;position:relative;overflow:hidden;background:linear-gradient(160deg,#112b2c,#070d14);color:#fff}
+.sera-video-stage video{display:block;width:100%;height:100%;object-fit:contain;cursor:pointer}
+.sera-video-gradient{position:absolute;pointer-events:none;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.78),transparent 46%,transparent 68%,rgba(0,0,0,.3))}
+.sera-video-chrome-top{position:absolute;top:calc(env(safe-area-inset-top) + 16px);left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700}
+.sera-video-live-mark{padding:7px 10px;background:rgba(14,92,87,.6);border:1px solid rgba(255,255,255,.28);border-radius:999px;backdrop-filter:blur(8px)}
+.sera-video-rail{position:absolute;right:12px;bottom:100px;display:flex;flex-direction:column;gap:16px;align-items:center}
+.sera-video-rail button,.sera-video-rail a{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:#fff;text-decoration:none;cursor:pointer;text-shadow:0 1px 3px #000}
+.sera-video-rail svg{width:24px;height:24px;filter:drop-shadow(0 1px 3px #111)}
+.sera-video-rail span{font-size:10px;font-weight:650}
+.sera-video-caption{position:absolute;left:18px;right:80px;bottom:22px;text-align:left;font-size:13px;text-shadow:0 1px 3px #000}
+.sera-video-author{display:flex;align-items:center;gap:9px;text-decoration:none;color:#fff;font-size:15px}
+.sera-video-caption p{white-space:pre-wrap;line-height:1.55;max-height:5em;overflow:auto;scrollbar-width:thin}
+.sera-video-caption time{font-size:11px;opacity:.76}
+.sera-video-help{text-align:center;min-height:22px;font-size:12px}
+.sera-video-status{text-align:center;padding:75px 20px;display:flex;align-items:center;flex-direction:column;gap:10px;background:var(--surface,#f4f7f8);border:1px solid rgba(100,100,100,.12);border-radius:26px}
+.sera-video-status h2{font-size:24px;letter-spacing:-.03em;margin:4px 0}
+.sera-video-status p{max-width:460px;line-height:1.6;opacity:.75}
+.sera-video-upload-page{max-width:1080px}
+.sera-video-upload-back{display:inline-flex;align-items:center;gap:8px;margin-bottom:25px}
+.sera-video-upload-title{margin-bottom:26px}
+.sera-video-upload-form{display:grid;grid-template-columns:minmax(250px,380px) 1fr;gap:32px;align-items:start}
+.sera-video-upload-preview{aspect-ratio:9/16;max-height:600px;background:#101b1e;border-radius:24px;overflow:hidden;color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.18)}
+.sera-video-upload-preview video{height:100%;width:100%;object-fit:contain}
+.sera-video-upload-placeholder{height:100%;padding:25px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;text-align:center;background:radial-gradient(ellipse at top,#1c5050,#0b1318)}
+.sera-video-upload-placeholder strong{font-size:22px}
+.sera-video-upload-placeholder span{font-size:12px;color:#b3c8c8}
+.sera-video-upload-fields{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sera-video-file-label{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(9,122,114,.09);color:#067569;border:1px solid rgba(9,122,114,.25);border-radius:14px;padding:16px;font-weight:750;cursor:pointer}
+.sera-video-file-label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.sera-video-upload-fields>small{opacity:.7;font-size:12px;line-height:1.5}
+.sera-video-caption-label{display:flex;flex-direction:column;gap:8px;font-weight:700}
+.sera-video-caption-label textarea{font:inherit;padding:14px;border:1px solid #aabfbe;border-radius:14px;resize:vertical;min-height:130px;background:var(--surface,#fff);color:inherit}
+.sera-video-caption-label small{text-align:right;font-size:11px;opacity:.65}
+.sera-video-review-note{display:flex;align-items:flex-start;gap:10px;background:rgba(126,88,215,.08);border-radius:15px;padding:14px}
+.sera-video-review-note svg{flex-shrink:0;color:#7953ce}
+.sera-video-review-note p{font-size:12px;line-height:1.55;margin:6px 0 0}
+.sera-video-upload-submit{border-radius:14px;cursor:pointer}
+.sera-video-upload-submit:disabled{opacity:.45;cursor:not-allowed}
+.sera-video-success{color:#09856e;font-weight:700}
+.sera-video-form-status{color:#b25f22;font-size:13px;min-height:20px}
+@media(max-width:650px){.sera-video-page{padding-top:14px}.sera-video-feed{height:calc(100dvh - 210px);min-height:420px;border-radius:18px}.sera-video-heading h1{font-size:34px}.sera-video-feed-intro span{display:none}.sera-video-upload-form{grid-template-columns:1fr}.sera-video-upload-preview{max-width:320px;margin:auto;width:100%}.sera-video-upload-title h1{font-size:37px}}
+@media(prefers-reduced-motion:reduce){.sera-video-feed{scroll-behavior:auto}}
