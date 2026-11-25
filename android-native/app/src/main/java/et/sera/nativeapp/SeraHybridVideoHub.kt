@@ -203,23 +203,25 @@ private fun videoSignal(token:String,id:String,like:Boolean?,position:Int?){
     var data by remember(token,id){mutableStateOf<JSONObject?>(null)}
     var busy by remember(token,id){mutableStateOf(false)}
     var failed by remember(token,id){mutableStateOf(false)}
-    fun refresh(like:Boolean?=null){
+    fun refresh(change:Boolean=false,reaction:String?=null){
         if(busy)return
         busy=true;failed=false
         scope.launch{
             val result=withContext(Dispatchers.IO){runCatching{
-                if(like!=null)videoSignal(token,id,like,null)
-                JSONObject(videoRpc(token,"sera_video_metrics",JSONObject().put("p_video",id)))
+                val body=JSONObject().put("p_video",id)
+                if(change)JSONObject(videoRpc(token,"sera_video_react",body.put("p_reaction",reaction?:JSONObject.NULL)))
+                else JSONObject(videoRpc(token,"sera_video_metrics",body))
             }}
             result.onSuccess{data=it}.onFailure{failed=true}
             busy=false
         }
     }
+    LaunchedEffect(token,id){refresh()}
+    val current=data
+    val selectedReaction=current?.optString("my_reaction")?.takeIf{it in seraVideoReactionKeys}
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        TextButton(onClick={val current=data;if(current==null)refresh() else refresh(!current.optBoolean("liked_by_me"))},enabled=!busy){
-            val current=data
-            Text(if(current==null)stringResource(R.string.sera_vh_reactions) else stringResource(if(current.optBoolean("liked_by_me"))R.string.sera_vh_unlike_count else R.string.sera_vh_like_count,current.optLong("likes")))
-        }
+        SeraVideoReactionButton(selectedReaction,current?.optLong("likes")?:0L,enabled=!busy&&current!=null,
+            onReaction={refresh(true,it)})
         TextButton(onClick={
             val intent=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
                 type="text/plain";putExtra(android.content.Intent.EXTRA_TEXT,"https://sera.hisabtech.com/videos?clip="+Uri.encode(id))
@@ -227,7 +229,7 @@ private fun videoSignal(token:String,id:String,like:Boolean?,position:Int?){
             runCatching{context.startActivity(android.content.Intent.createChooser(intent,null))}
         }){Text(stringResource(R.string.share))}
     }
-    if(failed)Text(stringResource(R.string.sera_vh_error),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
+    if(failed){Text(stringResource(R.string.sera_vh_error),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall);TextButton(onClick={refresh()},enabled=!busy){Text(stringResource(R.string.retry))}}
     if(creator&&data?.has("reported_viewers")==true){
         Text(stringResource(R.string.sera_vh_reported_viewers,data?.optLong("reported_viewers")?:0L),style=MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.sera_vh_reported_completion,data?.optLong("reached_90_percent")?:0L),style=MaterialTheme.typography.bodySmall)

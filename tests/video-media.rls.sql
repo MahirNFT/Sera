@@ -132,6 +132,27 @@ begin
   raise exception 'Invalid progress accepted';
  exception when invalid_parameter_value then null; end;
 end $metrics$;
+do $reactions$
+declare vid uuid:=(select published_id from video_privacy_fixture); metrics jsonb; choice text;
+begin
+ foreach choice in array array['love','clap','like','fire','wow','support'] loop
+  metrics:=public.sera_video_react(vid,choice);
+  if metrics->>'my_reaction' is distinct from choice or metrics->>'likes' is distinct from '1'
+   or metrics->'reaction_counts'->>choice is distinct from '1' then raise exception 'Reaction persistence failed'; end if;
+ end loop;
+ perform public.sera_video_signal(vid,null,70);
+ metrics:=public.sera_video_metrics(vid);
+ if metrics->>'my_reaction' is distinct from 'support' then raise exception 'Progress overwrote reaction'; end if;
+ metrics:=public.sera_video_react(vid,null);
+ if metrics->>'likes' is distinct from '0' or metrics->>'my_reaction' is not null then raise exception 'Removal failed'; end if;
+ perform public.sera_video_react(vid,'clap');
+ begin
+  perform public.sera_video_react(vid,'invalid');raise exception 'Invalid reaction accepted';
+ exception when invalid_parameter_value then null;end;
+ begin
+  perform public.sera_video_react((select draft_id from video_privacy_fixture),'love');raise exception 'Draft reacted to';
+ exception when insufficient_privilege then null;end;
+end $reactions$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
 set local role authenticated;

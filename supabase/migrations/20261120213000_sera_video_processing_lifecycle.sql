@@ -82,9 +82,12 @@ create table if not exists private.sera_video_signals(
  video_id uuid not null references public.sera_videos(id) on delete cascade,
  viewer_id uuid not null references auth.users(id) on delete cascade,
  liked boolean not null default false,
+ reaction text check(reaction in ('love','clap','like','fire','wow','support')),
  max_position_seconds integer not null default 0 check(max_position_seconds between 0 and 120),
  primary key(video_id,viewer_id)
 );
+alter table private.sera_video_signals add column if not exists reaction text check(reaction in ('love','clap','like','fire','wow','support'));
+update private.sera_video_signals set reaction='love' where liked and reaction is null;
 alter table private.sera_video_signals enable row level security;
 revoke all on private.sera_video_signals from public,anon,authenticated;
 
@@ -102,10 +105,11 @@ begin
  if p_position is not null and (duration is null or p_position < 3 or p_position > duration) then
    raise exception 'Invalid playback position' using errcode='22023';
  end if;
- insert into private.sera_video_signals(video_id,viewer_id,liked,max_position_seconds)
- values(p_video,viewer,coalesce(p_like,false),coalesce(p_position,0))
+ insert into private.sera_video_signals(video_id,viewer_id,liked,reaction,max_position_seconds)
+ values(p_video,viewer,coalesce(p_like,false),case when p_like then 'love' else null end,coalesce(p_position,0))
  on conflict(video_id,viewer_id) do update
  set liked=coalesce(p_like,private.sera_video_signals.liked),
+ reaction=case when p_like is null then private.sera_video_signals.reaction when p_like then 'love' else null end,
  max_position_seconds=greatest(coalesce(p_position,0),private.sera_video_signals.max_position_seconds);
 end;
 $$;
@@ -125,7 +129,9 @@ begin
  select author_id,duration_seconds into author,duration from public.sera_videos where id=p_video and status='published';
  if not found then raise exception 'Video unavailable' using errcode='42501'; end if;
  select jsonb_build_object('likes',count(*) filter(where liked),
-  'liked_by_me',coalesce(bool_or(liked) filter(where viewer_id=viewer),false))
+  'liked_by_me',coalesce(bool_or(liked) filter(where viewer_id=viewer),false),
+  'my_reaction',max(reaction) filter(where viewer_id=viewer),
+  'reaction_counts',jsonb_build_object('love',count(*) filter(where reaction='love'),'clap',count(*) filter(where reaction='clap'),'like',count(*) filter(where reaction='like'),'fire',count(*) filter(where reaction='fire'),'wow',count(*) filter(where reaction='wow'),'support',count(*) filter(where reaction='support')))
  into result from private.sera_video_signals where video_id=p_video;
  if author=viewer then
   select result || jsonb_build_object(
@@ -138,3 +144,25 @@ end;
 $$;
 revoke all on function public.sera_video_metrics(uuid) from public,anon;
 grant execute on function public.sera_video_metrics(uuid) to authenticated;
+
+-- One reaction per member per published video; null explicitly removes it.
+-- Explicit desired-state writes are idempotent, unlike server-side toggle requests.
+create or replace function public.sera_video_react(p_video uuid,p_reaction text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare viewer uuid := auth.uid();
+begin
+ if viewer is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if p_reaction is not null and p_reaction not in ('love','clap','like','fire','wow','support') then
+  raise exception 'Invalid reaction' using errcode='22023';
+ end if;
+ if not exists(select 1 from public.sera_videos where id=p_video and status='published') then
+  raise exception 'Video unavailable' using errcode='42501';
+ end if;
+ insert into private.sera_video_signals(video_id,viewer_id,liked,reaction)
+ values(p_video,viewer,p_reaction is not null,p_reaction)
+ on conflict(video_id,viewer_id) do update set liked=excluded.liked,reaction=excluded.reaction;
+ return public.sera_video_metrics(p_video);
+end;
+$$;
+revoke all on function public.sera_video_react(uuid,text) from public,anon;
+grant execute on function public.sera_video_react(uuid,text) to authenticated;

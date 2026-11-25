@@ -12,3 +12,6 @@ Hardening integrated: FFmpeg/FFprobe restricted to MOV/MP4 local input and local
 
 
 Staged creator/community layer: account-local caption draft, Android share links, private per-member reactions and client-reported progress milestones with creator-only aggregate statistics, and web signed TUS resumable transfer (6 MiB chunks, same-page in-memory checkpoint, confirmed offset progress). No new service or dependency. Existing database hold stays closed. This is not process-death/background resumption or verified watch time; native upload transport, creator drafts with media persistence, moderation staffing, production migration, reports/comments, adaptive renditions, recommendations and remaining approved features still need work. All new tests require CI.
+
+
+Video reactions: single tap adds default heart or clears an existing reaction; long press opens Love, Clap, Like, Fire, Wow and Support. One reaction per member/video with explicit desired-state writes, published-only authorization and counts by kind; playback signals preserve chosen reactions. Added Android and isolated database regression tests. Web reaction parity remains outstanding. No production migration or release.

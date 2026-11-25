@@ -19,4 +19,12 @@
 <string name="sera_vh_unlike_count">Unlike · %1$d</string>
 <string name="sera_vh_reported_viewers">Reported viewers: %1$d</string>
 <string name="sera_vh_reported_completion">Reported 90%% progress: %1$d</string>
+<string name="sera_vr_love">Love</string>
+<string name="sera_vr_clap">Clap</string>
+<string name="sera_vr_like">Like</string>
+<string name="sera_vr_fire">Fire</string>
+<string name="sera_vr_wow">Wow</string>
+<string name="sera_vr_support">Support</string>
+<string name="sera_vr_choose">Choose reaction</string>
+<string name="sera_vr_remove">Remove reaction</string>
 </resources>

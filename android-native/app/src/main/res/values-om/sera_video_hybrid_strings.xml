@@ -19,4 +19,12 @@
 <string name="sera_vh_unlike_count">Haqi · %1$d</string>
 <string name="sera_vh_reported_viewers">Ilaaltota galmaa\'an: %1$d</string>
 <string name="sera_vh_reported_completion">90%% ga\'an: %1$d</string>
+<string name="sera_vr_love">Jaalala</string>
+<string name="sera_vr_clap">Harka rukutuu</string>
+<string name="sera_vr_like">Jaalladhu</string>
+<string name="sera_vr_fire">Ibidda</string>
+<string name="sera_vr_wow">Waaw</string>
+<string name="sera_vr_support">Deeggarsa</string>
+<string name="sera_vr_choose">Deebii filadhu</string>
+<string name="sera_vr_remove">Deebii haqi</string>
 </resources>

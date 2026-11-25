@@ -19,4 +19,12 @@
 <string name="sera_vh_unlike_count">አስወግድ · %1$d</string>
 <string name="sera_vh_reported_viewers">የተመዘገቡ ተመልካቾች፦ %1$d</string>
 <string name="sera_vh_reported_completion">90%% የደረሱ፦ %1$d</string>
+<string name="sera_vr_love">ፍቅር</string>
+<string name="sera_vr_clap">ጭብጨባ</string>
+<string name="sera_vr_like">ወድጄዋለሁ</string>
+<string name="sera_vr_fire">እሳት</string>
+<string name="sera_vr_wow">ዋው</string>
+<string name="sera_vr_support">ድጋፍ</string>
+<string name="sera_vr_choose">ምላሽ ይምረጡ</string>
+<string name="sera_vr_remove">ምላሽ ያስወግዱ</string>
 </resources>
