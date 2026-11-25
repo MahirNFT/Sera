@@ -29,4 +29,14 @@
 <string name="sera_vr_remove">ምላሽ ያስወግዱ</string>
 <string name="sera_vh_draft_saved">የግል ቪዲዮ ረቂቅ በዚህ መሣሪያ ተቀምጧል</string>
 <string name="sera_vh_draft_delete">የቪዲዮ ረቂቅ ሰርዝ</string>
+<string name="sera_vh_for_you">ለእርስዎ</string>
+<string name="sera_vh_comments">አስተያየቶች</string>
+<string name="sera_vh_you">እርስዎ</string>
+<string name="sera_vh_member">የሴራ አባል</string>
+<string name="sera_vh_reply">መልስ</string>
+<string name="sera_vh_report">ሪፖርት</string>
+<string name="sera_vh_reported">ሪፖርቱ ለግምገማ ደርሷል</string>
+<string name="sera_vh_cancel_reply">መልስ ሰርዝ</string>
+<string name="sera_vh_comment_write">አስተያየት ይጻፉ</string>
+<string name="sera_vh_comment_send">ላክ</string>
 </resources>

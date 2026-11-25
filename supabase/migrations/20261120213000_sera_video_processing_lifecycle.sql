@@ -166,3 +166,117 @@ end;
 $$;
 revoke all on function public.sera_video_react(uuid,text) from public,anon;
 grant execute on function public.sera_video_react(uuid,text) to authenticated;
+
+
+-- Bounded, authenticated discussion. Direct access to raw comments/reports is denied.
+create table if not exists private.sera_video_comments(
+ id uuid primary key default gen_random_uuid(),
+ video_id uuid not null references public.sera_videos(id) on delete cascade,
+ author_id uuid not null references auth.users(id) on delete cascade,
+ parent_id uuid references private.sera_video_comments(id) on delete cascade,
+ body text not null check(char_length(btrim(body)) between 1 and 1000),
+ created_at timestamptz not null default now(),
+ hidden boolean not null default false
+);
+create index if not exists sera_video_comments_page on private.sera_video_comments(video_id,created_at desc,id desc);
+create index if not exists sera_video_comments_author on private.sera_video_comments(author_id,created_at desc);
+alter table private.sera_video_comments enable row level security;
+revoke all on private.sera_video_comments from public,anon,authenticated;
+create table if not exists private.sera_video_comment_reports(
+ comment_id uuid not null references private.sera_video_comments(id) on delete cascade,
+ reporter_id uuid not null references auth.users(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ primary key(comment_id,reporter_id)
+);
+alter table private.sera_video_comment_reports enable row level security;
+revoke all on private.sera_video_comment_reports from public,anon,authenticated;
+
+create or replace function public.sera_video_comments(p_video uuid,p_offset integer default 0)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare viewer uuid:=auth.uid();
+begin
+ if viewer is null or not exists(select 1 from public.sera_videos where id=p_video and status='published') then
+  raise exception 'Video unavailable' using errcode='42501';
+ end if;
+ if p_offset is null or p_offset not between 0 and 1000 then raise exception 'Invalid page' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at desc,c.id desc) from(
+  select id,parent_id,body,created_at,author_id=viewer as mine
+  from private.sera_video_comments where video_id=p_video and not hidden
+  and (parent_id is null or exists(select 1 from private.sera_video_comments root where root.id=parent_id and not root.hidden))
+  order by created_at desc,id desc limit 20 offset p_offset
+ ) c),'[]'::jsonb);
+end;
+$$;
+revoke all on function public.sera_video_comments(uuid,integer) from public,anon;
+grant execute on function public.sera_video_comments(uuid,integer) to authenticated;
+
+create or replace function public.sera_video_comment_add(p_video uuid,p_body text,p_parent uuid default null)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare viewer uuid:=auth.uid(); declare result uuid;
+begin
+ if viewer is null or not private.account_verified() or not exists(select 1 from public.sera_videos where id=p_video and status='published') then
+  raise exception 'Video unavailable' using errcode='42501';
+ end if;
+ if p_body is null or char_length(btrim(p_body)) not between 1 and 1000 then raise exception 'Invalid comment' using errcode='22023';end if;
+ if p_parent is not null and not exists(select 1 from private.sera_video_comments where id=p_parent and video_id=p_video and parent_id is null and not hidden) then
+  raise exception 'Invalid reply target' using errcode='22023';
+ end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(viewer::text,189));
+ if (select count(*) from private.sera_video_comments where author_id=viewer and created_at>now()-interval '1 minute')>=5 then
+  raise exception 'Comment rate limit' using errcode='22023';
+ end if;
+ insert into private.sera_video_comments(video_id,author_id,parent_id,body) values(p_video,viewer,p_parent,btrim(p_body)) returning id into result;
+ return result;
+end;
+$$;
+revoke all on function public.sera_video_comment_add(uuid,text,uuid) from public,anon;
+grant execute on function public.sera_video_comment_add(uuid,text,uuid) to authenticated;
+
+create or replace function public.sera_video_comment_remove(p_comment uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501';end if;
+ update private.sera_video_comments set hidden=true where id=p_comment and author_id=auth.uid() and not hidden;
+ if not found then raise exception 'Comment unavailable' using errcode='42501';end if;
+end;
+$$;
+revoke all on function public.sera_video_comment_remove(uuid) from public,anon;
+grant execute on function public.sera_video_comment_remove(uuid) to authenticated;
+
+create or replace function public.sera_video_comment_report(p_comment uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from private.sera_video_comments c join public.sera_videos v on v.id=c.video_id where c.id=p_comment and not c.hidden and v.status='published') then
+  raise exception 'Comment unavailable' using errcode='42501';
+ end if;
+ insert into private.sera_video_comment_reports(comment_id,reporter_id) values(p_comment,auth.uid()) on conflict do nothing;
+end;
+$$;
+revoke all on function public.sera_video_comment_report(uuid) from public,anon;
+grant execute on function public.sera_video_comment_report(uuid) to authenticated;
+
+-- Small, deterministic recommendation window; no paid ML or external tracking.
+create or replace function public.sera_video_recommendations()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare viewer uuid:=auth.uid();
+begin
+ if viewer is null then raise exception 'Authentication required' using errcode='42501';end if;
+ return coalesce((with candidates as (
+  select id,author_id,caption,processed_storage_path,duration_seconds,status,published_at
+  from public.sera_videos where status='published' and processed_storage_path is not null
+  order by published_at desc,id desc limit 100
+ ), preferences as (
+  select v.author_id,count(*) as affinity from private.sera_video_signals s
+  join public.sera_videos v on v.id=s.video_id where s.viewer_id=viewer and s.liked and v.status='published'
+  group by v.author_id
+ ), ranked as (
+  select c.id,c.caption,c.processed_storage_path,c.duration_seconds,c.status,c.published_at,
+  least(coalesce(p.affinity,0),3) as affinity
+  from candidates c left join preferences p on p.author_id=c.author_id
+  where not exists(select 1 from private.sera_video_signals s where s.video_id=c.id and s.viewer_id=viewer and s.max_position_seconds>=3)
+  order by affinity desc,c.published_at desc,c.id desc limit 20
+ ) select jsonb_agg(to_jsonb(r) order by r.affinity desc,r.published_at desc,r.id desc) from ranked r),'[]'::jsonb);
+end;
+$$;
+revoke all on function public.sera_video_recommendations() from public,anon;
+grant execute on function public.sera_video_recommendations() to authenticated;

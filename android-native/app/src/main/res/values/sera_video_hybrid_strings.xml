@@ -29,4 +29,14 @@
 <string name="sera_vr_remove">Remove reaction</string>
 <string name="sera_vh_draft_saved">Private media draft saved on this device</string>
 <string name="sera_vh_draft_delete">Delete media draft</string>
+<string name="sera_vh_for_you">For you</string>
+<string name="sera_vh_comments">Comments</string>
+<string name="sera_vh_you">You</string>
+<string name="sera_vh_member">Sera member</string>
+<string name="sera_vh_reply">Reply</string>
+<string name="sera_vh_report">Report</string>
+<string name="sera_vh_reported">Report received for review</string>
+<string name="sera_vh_cancel_reply">Cancel reply</string>
+<string name="sera_vh_comment_write">Write a comment</string>
+<string name="sera_vh_comment_send">Send</string>
 </resources>

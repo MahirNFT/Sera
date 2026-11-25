@@ -79,8 +79,8 @@ private class VideoLocal(context:Context,userId:String){
     LaunchedEffect(token,userId,tab,page,revision){
         loading=true;error=false
         val batch=libraryIds?.let{seraVideoIdBatch(it,page)}
-        val result=withContext(Dispatchers.IO){runCatching{hubRows(token,userId,tab==3,page,batch)}}
-        result.onSuccess{rows=if(page==0)it else (rows+it).distinctBy{v->v.id};more=if(libraryIds==null)it.size==20 else seraVideoIdBatch(libraryIds,page+1).isNotEmpty()}
+        val result=withContext(Dispatchers.IO){runCatching{if(tab==4)recommendedVideoRows(token) else hubRows(token,userId,tab==3,page,batch)}}
+        result.onSuccess{rows=if(page==0)it else (rows+it).distinctBy{v->v.id};more=if(tab==4)false else if(libraryIds==null)it.size==20 else seraVideoIdBatch(libraryIds,page+1).isNotEmpty()}
             .onFailure{error=true}
         loading=false
     }
@@ -88,7 +88,7 @@ private class VideoLocal(context:Context,userId:String){
     Column(modifier.fillMaxSize().padding(horizontal=14.dp)){
         SeraFluidPageHeading(stringResource(R.string.sera_nav_videos))
         ScrollableTabRow(selectedTabIndex=tab,edgePadding=0.dp){
-            listOf(R.string.sera_vh_discover,R.string.sera_vh_saved,R.string.sera_vh_continue,R.string.sera_vh_creator).forEachIndexed{i,label->Tab(selected=tab==i,onClick={tab=i},text={Text(stringResource(label))})}
+            listOf(R.string.sera_vh_discover,R.string.sera_vh_saved,R.string.sera_vh_continue,R.string.sera_vh_creator,R.string.sera_vh_for_you).forEachIndexed{i,label->Tab(selected=tab==i,onClick={tab=i},text={Text(stringResource(label))})}
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Text(stringResource(R.string.sera_vh_saver),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
@@ -116,6 +116,7 @@ private class VideoLocal(context:Context,userId:String){
                             }
                             if(local.position(video.id)>0)Text(stringResource(R.string.sera_vh_continue),style=MaterialTheme.typography.labelSmall)
                             SeraVideoCommunity(token,video.id,tab==3)
+                            SeraVideoCommentsButton(token,video.id)
                         }
                     }
                 }
@@ -184,7 +185,7 @@ internal fun reportedVideoMilestone(seconds:Int,duration:Int):Int=when{
     seconds*2>=duration->2
     else->1
 }
-private fun videoRpc(token:String,method:String,body:JSONObject):String{
+internal fun videoRpc(token:String,method:String,body:JSONObject):String{
     val request=Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/rpc/"+method)
         .header("apikey",BuildConfig.SUPABASE_ANON_KEY).header("Authorization","Bearer $token")
         .post(body.toString().toRequestBody("application/json".toMediaType())).build()
@@ -236,4 +237,11 @@ private fun videoSignal(token:String,id:String,like:Boolean?,position:Int?){
         Text(stringResource(R.string.sera_vh_reported_viewers,data?.optLong("reported_viewers")?:0L),style=MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.sera_vh_reported_completion,data?.optLong("reached_90_percent")?:0L),style=MaterialTheme.typography.bodySmall)
     }
+}
+
+private fun recommendedVideoRows(token:String):List<SeraHubVideo>{
+    val rows=JSONArray(videoRpc(token,"sera_video_recommendations",JSONObject()))
+    return (0 until rows.length()).map{index->rows.getJSONObject(index).let{
+        SeraHubVideo(it.getString("id"),it.getString("processed_storage_path"),it.optString("caption"),it.optInt("duration_seconds"),it.getString("status"))
+    }}
 }

@@ -24,3 +24,6 @@ Native Creator Studio media persistence: bounded 40 MB copy into account-private
 
 
 Background transfer preparation: encrypted owner-bound reservation and checkpoint state, explicit expiry and media identity bounds, Android JobScheduler network/storage constraints, cancellation with dedicated HTTP dispatcher, sign-out cancellation and transfer-only terminal state. Manifest service is explicitly disabled and hard readiness constant is false; no UI can schedule a transfer. The job does not rotate refresh tokens or publish media. Before activation: verified reservation/finish API, live private worker, network interruption and process-death tests, expiry renewal, progress UI, and signed release gate. No new dependency, billing, or production migration.
+
+
+Community layer prepared: authenticated published-only comments, one-level replies, author removal, private report queue, bounded pages and rate limit; Android discussion dialog and a For You feed ranked by liked creator affinity and recency, excluding already reported-viewed clips. No paid ML or services. Comments show generic member labels until public profile integration, and report operator tooling, web parity, full thread grouping and live moderation QA remain outstanding. Existing upload gate and reactions preserved. CI and production release still required.

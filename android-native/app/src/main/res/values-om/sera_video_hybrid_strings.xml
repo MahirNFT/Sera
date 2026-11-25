@@ -29,4 +29,14 @@
 <string name="sera_vr_remove">Deebii haqi</string>
 <string name="sera_vh_draft_saved">Wixineen viidiyoo dhuunfaa meeshaa kana irratti olkaa\'ame</string>
 <string name="sera_vh_draft_delete">Wixinee viidiyoo haqi</string>
+<string name="sera_vh_for_you">Siif</string>
+<string name="sera_vh_comments">Yaadota</string>
+<string name="sera_vh_you">Ati</string>
+<string name="sera_vh_member">Miseensa Sera</string>
+<string name="sera_vh_reply">Deebii</string>
+<string name="sera_vh_report">Gabaasi</string>
+<string name="sera_vh_reported">Gabaasni sakatta\'iinsaaf gahe</string>
+<string name="sera_vh_cancel_reply">Deebii dhiisi</string>
+<string name="sera_vh_comment_write">Yaada barreessi</string>
+<string name="sera_vh_comment_send">Ergi</string>
 </resources>

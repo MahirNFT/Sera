@@ -153,6 +153,21 @@ begin
   perform public.sera_video_react((select draft_id from video_privacy_fixture),'love');raise exception 'Draft reacted to';
  exception when insufficient_privilege then null;end;
 end $reactions$;
+do $discussion$
+declare vid uuid:=(select published_id from video_privacy_fixture); root uuid; reply uuid;
+begin
+ root:=public.sera_video_comment_add(vid,'First comment',null);
+ reply:=public.sera_video_comment_add(vid,'Reply',root);
+ if jsonb_array_length(public.sera_video_comments(vid,0))<>2 then raise exception 'Discussion missing';end if;
+ begin perform public.sera_video_comment_add(vid,'Nested reply',reply);raise exception 'Invalid nested reply';
+ exception when invalid_parameter_value then null;end;
+ begin perform public.sera_video_comment_add((select draft_id from video_privacy_fixture),'Draft',null);raise exception 'Draft accepted comment';
+ exception when insufficient_privilege then null;end;
+ perform public.sera_video_comment_report(reply);
+ perform public.sera_video_comment_remove(root);
+ if jsonb_array_length(public.sera_video_comments(vid,0))<>0 then raise exception 'Removed discussion still visible';end if;
+ if jsonb_array_length(public.sera_video_recommendations())<>0 then raise exception 'Watched clip still recommended';end if;
+end $discussion$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
 set local role authenticated;

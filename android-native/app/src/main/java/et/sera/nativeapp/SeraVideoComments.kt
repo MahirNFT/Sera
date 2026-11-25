@@ -1,0 +1,81 @@
+package et.sera.nativeapp
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+private data class VideoComment(val id:String,val body:String,val parent:String?,val mine:Boolean)
+private fun readComments(token:String,video:String,offset:Int):List<VideoComment>{
+    val array=JSONArray(videoRpc(token,"sera_video_comments",JSONObject().put("p_video",video).put("p_offset",offset)))
+    return (0 until array.length()).map{array.getJSONObject(it).let{j->VideoComment(j.getString("id"),j.getString("body"),j.optString("parent_id").takeIf{p->p.isNotBlank()&&p!="null"},j.optBoolean("mine"))}}
+}
+@Composable internal fun SeraVideoCommentsButton(token:String,video:String){
+    var open by remember(token,video){mutableStateOf(false)}
+    TextButton(onClick={open=true}){Text(stringResource(R.string.sera_vh_comments))}
+    if(open)SeraVideoCommentsDialog(token,video){open=false}
+}
+@Composable private fun SeraVideoCommentsDialog(token:String,video:String,onClose:()->Unit){
+    val scope=rememberCoroutineScope()
+    var rows by remember{mutableStateOf<List<VideoComment>>(emptyList())}
+    var busy by remember{mutableStateOf(false)}
+    var error by remember{mutableStateOf(false)}
+    var reported by remember{mutableStateOf(false)}
+    var more by remember{mutableStateOf(false)}
+    var offset by remember{mutableIntStateOf(0)}
+    var body by remember{mutableStateOf("")}
+    var parent by remember{mutableStateOf<VideoComment?>(null)}
+    fun runAction(action:String?=null,args:JSONObject=JSONObject(),next:Int=0){
+        if(busy)return
+        busy=true;error=false;reported=false
+        scope.launch{
+            val result=withContext(Dispatchers.IO){runCatching{
+                if(action!=null)videoRpc(token,action,args)
+                readComments(token,video,next)
+            }}
+            result.onSuccess{
+                rows=if(next==0)it else (rows+it).distinctBy{c->c.id}
+                offset=next;more=it.size==20&&next<1000
+                if(action=="sera_video_comment_add"){body="";parent=null}
+                if(action=="sera_video_comment_report")reported=true
+            }.onFailure{error=true}
+            busy=false
+        }
+    }
+    LaunchedEffect(token,video){runAction()}
+    AlertDialog(onDismissRequest=onClose,title={Text(stringResource(R.string.sera_vh_comments))},
+      text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(error){Text(stringResource(R.string.sera_vh_error),color=MaterialTheme.colorScheme.error);TextButton(onClick={runAction()}){Text(stringResource(R.string.retry))}}
+        if(reported)Text(stringResource(R.string.sera_vh_reported))
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max=260.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            items(rows,key={it.id}){comment->
+                Column(Modifier.padding(start=if(comment.parent==null)0.dp else 16.dp)){
+                    Text(stringResource(if(comment.mine)R.string.sera_vh_you else R.string.sera_vh_member),style=MaterialTheme.typography.labelMedium)
+                    if(comment.parent!=null)Text(stringResource(R.string.sera_vh_reply),style=MaterialTheme.typography.labelSmall)
+                    Text(comment.body,style=MaterialTheme.typography.bodyMedium)
+                    Row{
+                        if(comment.parent==null)TextButton(enabled=!busy,onClick={parent=comment}){Text(stringResource(R.string.sera_vh_reply))}
+                        if(comment.mine)TextButton(enabled=!busy,onClick={runAction("sera_video_comment_remove",JSONObject().put("p_comment",comment.id))}){Text(stringResource(R.string.sera_vh_remove))}
+                        else TextButton(enabled=!busy,onClick={runAction("sera_video_comment_report",JSONObject().put("p_comment",comment.id))}){Text(stringResource(R.string.sera_vh_report))}
+                    }
+                }
+            }
+            if(more)item{TextButton(enabled=!busy,onClick={runAction(next=offset+20)}){Text(stringResource(R.string.sera_vh_more))}}
+        }
+        parent?.let{TextButton(onClick={parent=null}){Text(stringResource(R.string.sera_vh_cancel_reply))}}
+        OutlinedTextField(body,{body=it.take(1000)},label={Text(stringResource(if(parent==null)R.string.sera_vh_comment_write else R.string.sera_vh_reply))},maxLines=3,modifier=Modifier.fillMaxWidth())
+      }},
+      confirmButton={TextButton(enabled=!busy&&body.isNotBlank(),onClick={
+          runAction("sera_video_comment_add",JSONObject().put("p_video",video).put("p_body",body.trim()).put("p_parent",parent?.id?:JSONObject.NULL))
+      }){Text(stringResource(R.string.sera_vh_comment_send))}},
+      dismissButton={TextButton(onClick=onClose){Text(stringResource(R.string.close))}})
+}
