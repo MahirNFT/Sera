@@ -514,3 +514,89 @@ begin
 end;$$;
 revoke all on function public.sera_comment_media_reserve(uuid,uuid,uuid,uuid,uuid,text,text,text,text,integer) from public,anon,authenticated;
 grant execute on function public.sera_comment_media_reserve(uuid,uuid,uuid,uuid,uuid,text,text,text,text,integer) to service_role;
+
+
+-- Approval is an internal review outcome, not a published comment. No member
+-- can read this queue or its bucket until separate visibility delivery is ready.
+alter table public.sera_comment_media_queue add column if not exists content_sha256 text,
+ add column if not exists reviewed_at timestamptz,
+ add column if not exists reviewed_by text,
+ add column if not exists review_reason text;
+alter table public.sera_comment_media_queue drop constraint if exists sera_comment_media_queue_status_check;
+alter table public.sera_comment_media_queue add constraint sera_comment_media_queue_status_check
+ check(status in ('reserved','pending_review','approved','rejected'));
+alter table public.sera_comment_media_queue drop constraint if exists sera_comment_media_review_guard;
+alter table public.sera_comment_media_queue add constraint sera_comment_media_review_guard check(
+ (status='reserved' or (content_sha256 is not null and content_sha256 ~ '^[0-9a-f]{64}$'))
+ and (status not in ('approved','rejected') or (reviewed_at is not null
+ and nullif(btrim(reviewed_by),'') is not null and nullif(btrim(review_reason),'') is not null))
+);
+create index if not exists sera_comment_media_queue_owner_recent on public.sera_comment_media_queue(owner_id,created_at desc);
+create index if not exists sera_comment_media_pending on public.sera_comment_media_queue(created_at,id) where status='pending_review';
+
+
+-- Approved attachment delivery must obey the current target audience and blocks.
+-- Never expose a public object URL or grant direct client storage access.
+alter table public.sera_comment_media_queue add column if not exists removed_at timestamptz,
+ add column if not exists purged_at timestamptz;
+create index if not exists sera_comment_media_post_visible on public.sera_comment_media_queue(post_id,created_at desc,id desc) where status='approved' and removed_at is null and purged_at is null;
+create index if not exists sera_comment_media_video_visible on public.sera_comment_media_queue(video_id,created_at desc,id desc) where status='approved' and removed_at is null and purged_at is null;
+
+create or replace function private.sera_comment_media_visible(q public.sera_comment_media_queue)
+returns boolean language sql stable security definer set search_path='' as $$
+select auth.uid() is not null and q.status='approved' and q.removed_at is null and q.purged_at is null
+ and private.sera_social_visible(auth.uid(),q.owner_id)
+ and (
+ (q.post_id is not null and private.can_read_post(q.post_id)
+ and exists(select 1 from public.posts p where p.id=q.post_id and p.status='published')
+ and (q.parent_id is null or exists(select 1 from public.post_comments c
+ where c.id=q.parent_id and c.post_id=q.post_id and c.parent_id is null and private.sera_social_visible(auth.uid(),c.author_id))))
+ or
+ (q.video_id is not null and exists(select 1 from public.sera_videos v where v.id=q.video_id and v.status='published' and private.sera_social_visible(auth.uid(),v.author_id))
+ and (q.parent_id is null or exists(select 1 from private.sera_video_comments c
+ where c.id=q.parent_id and c.video_id=q.video_id and c.parent_id is null and not c.hidden and private.sera_social_visible(auth.uid(),c.author_id))))
+ );
+$$;
+revoke all on function private.sera_comment_media_visible(public.sera_comment_media_queue) from public,anon,authenticated;
+
+create or replace function public.sera_comment_media_list(p_post uuid default null,p_video uuid default null,p_offset integer default 0)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501';end if;
+ if (p_post is null)=(p_video is null) or p_offset is null or p_offset not between 0 and 1000 then raise exception 'Invalid target or page' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(m) order by m.created_at desc,m.id desc) from(
+  select q.id,q.owner_id,q.parent_id,q.body,q.kind,q.created_at,q.owner_id=auth.uid() as mine
+  from public.sera_comment_media_queue q
+  where ((p_post is not null and q.post_id=p_post) or (p_video is not null and q.video_id=p_video))
+   and private.sera_comment_media_visible(q)
+  order by q.created_at desc,q.id desc limit 10 offset p_offset
+ )m),'[]'::jsonb);
+end;$$;
+create or replace function public.sera_comment_media_access(p_id uuid)
+returns jsonb language sql stable security definer set search_path='' as $$
+select jsonb_build_object('path',q.path,'mime',q.mime_type,'bytes',q.bytes,'sha256',q.content_sha256)
+from public.sera_comment_media_queue q where q.id=p_id and private.sera_comment_media_visible(q);
+$$;
+create or replace function public.sera_comment_media_remove(p_id uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501';end if;
+ update public.sera_comment_media_queue set removed_at=now() where id=p_id and owner_id=auth.uid() and status='approved' and removed_at is null;
+ if not found then raise exception 'Attachment unavailable' using errcode='42501';end if;
+end;$$;
+create table if not exists private.sera_comment_media_reports(
+ media_id uuid not null references public.sera_comment_media_queue(id) on delete cascade,
+ reporter_id uuid not null references auth.users(id) on delete cascade,
+ created_at timestamptz not null default now(),primary key(media_id,reporter_id)
+);
+alter table private.sera_comment_media_reports enable row level security;
+revoke all on private.sera_comment_media_reports from public,anon,authenticated;
+create or replace function public.sera_comment_media_report(p_id uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from public.sera_comment_media_queue q where q.id=p_id and private.sera_comment_media_visible(q))
+ then raise exception 'Attachment unavailable' using errcode='42501';end if;
+ insert into private.sera_comment_media_reports(media_id,reporter_id) values(p_id,auth.uid()) on conflict do nothing;
+end;$$;
+revoke all on function public.sera_comment_media_list(uuid,uuid,integer),public.sera_comment_media_access(uuid),public.sera_comment_media_remove(uuid),public.sera_comment_media_report(uuid) from public,anon;
+grant execute on function public.sera_comment_media_list(uuid,uuid,integer),public.sera_comment_media_access(uuid),public.sera_comment_media_remove(uuid),public.sera_comment_media_report(uuid) to authenticated;

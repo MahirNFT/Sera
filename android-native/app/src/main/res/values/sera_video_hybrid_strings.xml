@@ -63,4 +63,14 @@
 <string name="sera_vh_cv_title">Professional title (optional)</string>
 <string name="sera_vh_cv_visibility">A Video CV is visible to signed-in Sera members after review. Do not include private contact or identity details.</string>
 <string name="sera_vh_cv_remove_notice">Removing the label does not delete the published video.</string>
+<string name="sera_cm_image">Image</string>
+<string name="sera_cm_sticker">Sticker</string>
+<string name="sera_cm_gif">GIF</string>
+<string name="sera_cm_selected">Attachment selected</string>
+<string name="sera_cm_submit">Submit for review</string>
+<string name="sera_cm_pending">Submitted for review. Not published yet.</string>
+<string name="sera_cm_failed">Could not submit attachment. Try again.</string>
+<string name="sera_cm_view">View media comments</string>
+<string name="sera_cm_action_done">Action recorded</string>
+<string name="sera_cm_confirm_remove">Remove this attachment?</string>
 </resources>

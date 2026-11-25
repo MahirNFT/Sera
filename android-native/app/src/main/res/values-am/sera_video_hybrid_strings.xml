@@ -63,4 +63,14 @@
 <string name="sera_vh_cv_title">የሙያ ርዕስ</string>
 <string name="sera_vh_cv_visibility">ከግምገማ በኋላ ለገቡ የሴራ አባላት ይታያል። የግል መረጃ አያካትቱ።</string>
 <string name="sera_vh_cv_remove_notice">መለያውን ማስወገድ ቪዲዮውን አይሰርዝም።</string>
+<string name="sera_cm_image">ምስል</string>
+<string name="sera_cm_sticker">ተለጣፊ</string>
+<string name="sera_cm_gif">GIF</string>
+<string name="sera_cm_selected">ፋይል ተመርጧል</string>
+<string name="sera_cm_submit">ለግምገማ ላክ</string>
+<string name="sera_cm_pending">ለግምገማ ተልኳል። ገና አልታተመም።</string>
+<string name="sera_cm_failed">ፋይሉን መላክ አልተቻለም። ደግመው ይሞክሩ።</string>
+<string name="sera_cm_view">የምስል አስተያየቶችን ይመልከቱ</string>
+<string name="sera_cm_action_done">እርምጃው ተመዝግቧል</string>
+<string name="sera_cm_confirm_remove">ይህን ፋይል ያስወግዱ?</string>
 </resources>

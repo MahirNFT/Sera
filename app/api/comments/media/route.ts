@@ -2,14 +2,18 @@ import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {serverClient} from "@/lib/supabase/server";
 import {moderationWriter} from "@/lib/moderation/writer";
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash} from "node:crypto";
 import {uuid} from "@/lib/social/validation";
 import {normalizeCommentMedia,isCommentMediaKind,COMMENT_MEDIA_MAX} from "@/lib/social/comment-media";
+import {commentMediaReady as ready} from "@/lib/social/comment-media-ready";
 export const runtime="nodejs";
+export const dynamic="force-dynamic";
+// Hard gate remains closed until reviewed attachments can be delivered using target RLS.
+export async function GET(){return NextResponse.json({available:ready()},{headers:{"Cache-Control":"no-store"}});}
 const fail=(error:string,status:number)=>NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 export async function POST(request:NextRequest){
  // No user-facing activation until review, rendering, cleanup and deployment compatibility are verified.
- if(process.env.SERA_COMMENT_MEDIA_REVIEW_READY!=="true")return fail("Media comments are not yet available.",503);
+ if(!ready())return fail("Media comments are not yet available.",503);
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
  const writer=moderationWriter();if(!url||!key||!writer)return fail("Media comments unavailable.",503);
  const auth=request.headers.get("authorization");
@@ -45,7 +49,7 @@ export async function POST(request:NextRequest){
  try{
   const result=await bucket.upload(path,media.bytes,{contentType:media.mime,upsert:false});if(result.error)throw Error("Upload failed");
   const stored=await bucket.info(path);if(stored.error||Number(stored.data?.size)!==media.bytes.length)throw Error("Storage verification failed");
-  const updated=await writer.from("sera_comment_media_queue").update({status:"pending_review"}).eq("id",id).eq("owner_id",user.id).eq("status","reserved").select("id").single();
+  const updated=await writer.from("sera_comment_media_queue").update({status:"pending_review",content_sha256:createHash("sha256").update(media.bytes).digest("hex")}).eq("id",id).eq("owner_id",user.id).eq("status","reserved").select("id").single();
   if(updated.error||!updated.data)throw Error("Review queue failed");
   return NextResponse.json({id,status:"pending_review"},{status:202,headers:{"Cache-Control":"no-store"}});
  }catch{

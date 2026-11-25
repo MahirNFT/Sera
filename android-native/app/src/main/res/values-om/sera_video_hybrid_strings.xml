@@ -63,4 +63,14 @@
 <string name="sera_vh_cv_title">Mata duree ogummaa</string>
 <string name="sera_vh_cv_visibility">CV viidiyoo erga sakatta\'amee miseensota Sera seensaniif mul\'ata. Odeeffannoo dhuunfaa hin dabaliin.</string>
 <string name="sera_vh_cv_remove_notice">Mallattoo haquun viidiyoo hin haqu.</string>
+<string name="sera_cm_image">Suuraa</string>
+<string name="sera_cm_sticker">Istikaraa</string>
+<string name="sera_cm_gif">GIF</string>
+<string name="sera_cm_selected">Faayilli filatame</string>
+<string name="sera_cm_submit">Sakatta\'iinsaaf ergi</string>
+<string name="sera_cm_pending">Sakatta\'iinsaaf ergamera. Hin maxxanfamne.</string>
+<string name="sera_cm_failed">Erguun hin danda\'amne. Irra deebi\'i.</string>
+<string name="sera_cm_view">Yaada suuraa ilaali</string>
+<string name="sera_cm_action_done">Tarkaanfiin galmaa\'e</string>
+<string name="sera_cm_confirm_remove">Faayila kana haquu?</string>
 </resources>

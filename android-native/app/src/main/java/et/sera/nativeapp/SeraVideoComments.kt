@@ -73,6 +73,8 @@ private fun readComments(token:String,video:String,offset:Int):List<VideoComment
         }
         parent?.let{TextButton(onClick={parent=null}){Text(stringResource(R.string.sera_vh_cancel_reply))}}
         OutlinedTextField(body,{body=it.take(1000)},label={Text(stringResource(if(parent==null)R.string.sera_vh_comment_write else R.string.sera_vh_reply))},maxLines=3,modifier=Modifier.fillMaxWidth())
+        SeraApprovedCommentMedia(token,videoId=video)
+        SeraCommentMediaComposer(token,videoId=video,parentId=parent?.id,body=body,enabled=!busy,onSubmitted={body="";parent=null})
       }},
       confirmButton={TextButton(enabled=!busy&&body.isNotBlank(),onClick={
           runAction("sera_video_comment_add",JSONObject().put("p_video",video).put("p_body",body.trim()).put("p_parent",parent?.id?:JSONObject.NULL))

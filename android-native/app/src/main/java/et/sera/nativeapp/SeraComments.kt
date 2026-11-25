@@ -226,6 +226,8 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                 keyboardOptions = seraMultilineKeyboard
             )
             }
+            SeraApprovedCommentMedia(token,postId=postId)
+            if(editing==null)SeraCommentMediaComposer(token,postId=postId,parentId=replyTarget?.let{it.parentId?:it.id},body=draft,enabled=!sending,onSubmitted={draft="";replyTarget=null;onChanged()})
             if (publishingError.isNotBlank()) Text(publishingError, color = MaterialTheme.colorScheme.error)
             if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
             Button(onClick = {

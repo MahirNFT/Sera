@@ -5,6 +5,8 @@ import {CommentActions} from "./CommentActions";
 import type { SocialComment } from "@/lib/social/data";
 import { ActionForm, Submit } from "./forms";
 import { SeraReactionIcon } from "./SeraReactionIcon";
+import { CommentMediaComposer } from "./CommentMediaComposer";
+import { ApprovedCommentMedia } from "./ApprovedCommentMedia";
 function CommentForm({
   postId,
   parentId,
@@ -13,6 +15,7 @@ function CommentForm({
   parentId?: string;
 }) {
   return (
+    <>
     <ActionForm
       action={addComment}
       fields={{ post_id: postId, ...(parentId ? { parent_id: parentId } : {}) }}
@@ -35,6 +38,8 @@ function CommentForm({
         {parentId ? "Reply" : "Post comment"}
       </Submit>
     </ActionForm>
+    <CommentMediaComposer postId={postId} parentId={parentId}/>
+    </>
   );
 }
 export function Comments({
@@ -75,6 +80,7 @@ export function Comments({
     <section className="social-comments" id="comments">
       <div className="sera-conversation-heading"><SeraReactionIcon kind="comment" /><h2>The conversation</h2></div>
       <CommentForm postId={postId} />
+      <ApprovedCommentMedia postId={postId}/>
       {!comments.length && <p>No comments yet. Start the conversation.</p>}
       {comments
         .filter((c) => !c.parent_id)
