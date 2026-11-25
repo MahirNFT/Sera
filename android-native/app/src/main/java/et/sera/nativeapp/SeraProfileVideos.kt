@@ -17,12 +17,12 @@ private data class ProfileVideo(val id:String,val path:String,val caption:String
 private fun loadProfileVideos(token:String,userId:String?,page:Int):List<ProfileVideo>{
     require(userId==null || Regex("^[0-9a-fA-F-]{36}$").matches(userId))
     val authorFilter=userId?.let{"&author_id=eq.$it"}.orEmpty()
-    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,storage_path,caption,duration_seconds${authorFilter}&status=eq.published&order=published_at.desc,id.desc&limit=20&offset=${page*20}"
+    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,processed_storage_path,caption,duration_seconds${authorFilter}&status=eq.published&order=published_at.desc,id.desc&limit=20&offset=${page*20}"
     val request=Request.Builder().url(url).header("apikey",BuildConfig.SUPABASE_ANON_KEY).header("Authorization","Bearer $token").build()
     return SeraHttp.client.newCall(request).execute().use{response->
         check(response.isSuccessful)
         val rows=JSONArray(response.body?.string()?:error("Empty video response"))
-        (0 until rows.length()).map{index->rows.getJSONObject(index).let{ProfileVideo(it.getString("id"),it.getString("storage_path"),it.optString("caption"),it.optInt("duration_seconds"))}}
+        (0 until rows.length()).map{index->rows.getJSONObject(index).let{ProfileVideo(it.getString("id"),it.getString("processed_storage_path"),it.optString("caption"),it.optInt("duration_seconds"))}}
     }
 }
 
@@ -54,7 +54,7 @@ private fun loadProfileVideos(token:String,userId:String?,page:Int):List<Profile
                 TextButton(enabled=!opening,onClick={
                     opening=true;error=""
                     scope.launch{
-                        val url=withContext(Dispatchers.IO){signedPostImage(token,video.path,"sera-video-media")}
+                        val url=withContext(Dispatchers.IO){signedPostImage(token,video.path,"sera-video-processed")}
                         opening=false
                         if(url==null)error="Unable to open video. Please retry." else playing=url
                     }

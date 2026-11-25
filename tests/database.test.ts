@@ -28,6 +28,7 @@ test("all migrations replay, canonical baseline is repeatable, and SQL authoriza
       "identity-verification",
       "identity-intake",
       "voice-connect",
+      "video-media",
     ]) {
       const results = await db.exec(
         await readFile(`tests/${suite}.rls.sql`, "utf8"),

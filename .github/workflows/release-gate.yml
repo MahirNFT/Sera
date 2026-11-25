@@ -27,7 +27,16 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
+      - name: Video worker and encoder checks
+        run: |
+          command -v ffmpeg
+          command -v ffprobe
+          node --check scripts/process-sera-videos.mjs
+          node --check scripts/video-worker-loop.mjs
+          node --check scripts/review-sera-video.mjs
       - name: Unit tests
+        env:
+          SERA_REQUIRE_FFMPEG_TEST: "true"
         run: npm test
       - name: Production build
         run: npm run build
