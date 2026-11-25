@@ -1,3 +1,6 @@
 # Sera 1.0.189 release gate
 
 Staged Android hybrid library uses current published-only RLS, local saves and resume, creator private preview and validation. No public uploads are enabled. Before production: integrate and validate PR #73 processing lifecycle, actual processing capacity and moderation, signed rendition delivery, resumable background upload, compression and adaptive variants, creator analytics and engagement, reporting, playlists, recommendations, learning, chapters, video jobs/CV and commerce. Live is infrastructure-dependent. Do not enable paid resources or bypass RLS. Version file stays unchanged until release acceptance. No Vercel deployment.
+
+
+Processing source, migrations, worker and review CLI integrated from PR #73. Android and web published playback use processed-only storage. Public uploads remain disabled until verified worker capacity, migration replay, two-account upload/review/playback tests and real moderation operations are verified. Remaining approved features are incomplete. Do not bump version or publish yet.

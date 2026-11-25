@@ -30,12 +30,12 @@ internal fun seraHubVideoFilter(own:Boolean,userId:String):String {
     return if(own)"author_id=eq.$userId&order=created_at.desc,id.desc" else "status=eq.published&order=published_at.desc,id.desc"
 }
 private fun hubRows(token:String,userId:String,own:Boolean,page:Int):List<SeraHubVideo>{
-    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,storage_path,caption,duration_seconds,status&"+seraHubVideoFilter(own,userId)+"&limit=20&offset="+page*20
+    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,processed_storage_path,caption,duration_seconds,status&"+seraHubVideoFilter(own,userId)+"&limit=20&offset="+page*20
     val request=Request.Builder().url(url).header("apikey",BuildConfig.SUPABASE_ANON_KEY).header("Authorization","Bearer $token").build()
     return SeraHttp.client.newCall(request).execute().use{response->
         check(response.isSuccessful)
         val rows=JSONArray(response.body?.string()?:error("Empty response"))
-        (0 until rows.length()).map{index->rows.getJSONObject(index).let{SeraHubVideo(it.getString("id"),it.getString("storage_path"),it.optString("caption"),it.optInt("duration_seconds"),it.getString("status"))}}
+        (0 until rows.length()).map{index->rows.getJSONObject(index).let{SeraHubVideo(it.getString("id"),it.optString("processed_storage_path").takeUnless{value->value=="null"}.orEmpty(),it.optString("caption"),it.optInt("duration_seconds"),it.getString("status"))}}
     }
 }
 private class VideoLocal(context:Context,userId:String){
@@ -92,10 +92,10 @@ private class VideoLocal(context:Context,userId:String){
                         Text(video.caption.ifBlank{stringResource(R.string.sera_nav_videos)},style=MaterialTheme.typography.titleMedium)
                         Text("${video.duration} s",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(tab==3)Text(video.status.replace('_',' '),style=MaterialTheme.typography.labelMedium)
-                        if(video.status=="published"){
+                        if(video.status=="published"&&video.path.isNotBlank()){
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 Button(onClick={opening=true;error=false;scope.launch{
-                                    val url=withContext(Dispatchers.IO){runCatching{signedPostImage(token,video.path,"sera-video-media")}.getOrNull()}
+                                    val url=withContext(Dispatchers.IO){runCatching{signedPostImage(token,video.path,"sera-video-processed")}.getOrNull()}
                                     opening=false;if(url.isNullOrBlank())error=true else selected=video to url
                                 }},enabled=!opening){Text(stringResource(R.string.sera_vh_play))}
                                 TextButton(onClick={saved=if(video.id in saved)saved-video.id else saved+video.id;local.save(saved)}){Text(stringResource(if(video.id in saved)R.string.sera_vh_remove else R.string.sera_vh_save))}
