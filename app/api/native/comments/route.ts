@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { moderationEnabled, screenSubmission } from "@/lib/moderation/screen";
 import { moderationWriter, securePublishingConfigured } from "@/lib/moderation/writer";
 import { uuid } from "@/lib/social/validation";
+import { COMMENT_ATTACHMENT_ERROR, validNativeTextCommentPayload } from "@/lib/social/comment-policy";
 
 export const runtime = "nodejs";
 
@@ -28,6 +29,8 @@ export async function POST(request: NextRequest) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload))
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const input = payload as Record<string, unknown>;
+  if (!validNativeTextCommentPayload(input))
+    return NextResponse.json({ error: COMMENT_ATTACHMENT_ERROR }, { status: 400 });
   const postId = input.post_id;
   const parentId = input.parent_id ?? null;
   const action=input.action??"create";

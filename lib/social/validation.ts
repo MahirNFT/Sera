@@ -1,3 +1,4 @@
+import { validWebTextCommentPayload } from "./comment-policy";
 export const postKinds = [
   "idea",
   "photos",
@@ -78,6 +79,7 @@ export function readPost(data: FormData) {
   };
 }
 export function readComment(data: FormData) {
+  if (!validWebTextCommentPayload(data)) return null;
   const post_id = data.get("post_id"),
     parent_id = data.get("parent_id") || null;
   const body =
