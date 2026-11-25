@@ -27,4 +27,6 @@
 <string name="sera_vr_support">ድጋፍ</string>
 <string name="sera_vr_choose">ምላሽ ይምረጡ</string>
 <string name="sera_vr_remove">ምላሽ ያስወግዱ</string>
+<string name="sera_vh_draft_saved">የግል ቪዲዮ ረቂቅ በዚህ መሣሪያ ተቀምጧል</string>
+<string name="sera_vh_draft_delete">የቪዲዮ ረቂቅ ሰርዝ</string>
 </resources>

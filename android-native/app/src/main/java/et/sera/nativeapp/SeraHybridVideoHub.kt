@@ -98,7 +98,7 @@ private class VideoLocal(context:Context,userId:String){
         if(error){Text(stringResource(R.string.sera_vh_error),color=MaterialTheme.colorScheme.error);TextButton(onClick={revision++}){Text(stringResource(R.string.retry))}}
         val visible=when(tab){1->rows.filter{it.id in saved};2->rows.filter{local.position(it.id)>0};else->rows}
         LazyColumn(state=listState,modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=10.dp)){
-            if(tab==3)item{SeraCreatorPreparation(local)}
+            if(tab==3&&userId.isNotBlank())item{SeraCreatorPreparation(local,userId)}
             if(!loading&&!error&&visible.isEmpty())item{Text(stringResource(if(tab==0)R.string.sera_nav_no_videos else R.string.sera_vh_empty),color=MaterialTheme.colorScheme.onSurfaceVariant)}
             items(visible,key={it.id}){video->
                 Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){
@@ -137,26 +137,23 @@ private class VideoLocal(context:Context,userId:String){
     }
 }
 internal fun seraCreatorVideoValid(mime:String,bytes:Long,durationMs:Long)=mime=="video/mp4"&&bytes in 1..40_000_000L&&durationMs in 1..120_000L
-@Composable private fun SeraCreatorPreparation(local:VideoLocal){
+@Composable private fun SeraCreatorPreparation(local:VideoLocal,userId:String){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
-    var uri by remember{mutableStateOf<Uri?>(null)}
-    var valid by remember{mutableStateOf(false)}
-    var checking by remember{mutableStateOf(false)}
+    val store=remember(userId){SeraVideoDraftStore(context.applicationContext,userId)}
+    var draft by remember(store){mutableStateOf<SeraVideoDraft?>(null)}
+    var checking by remember(store){mutableStateOf(true)}
+    var invalid by remember(store){mutableStateOf(false)}
     var caption by remember(local){mutableStateOf(local.draftCaption())}
-    var details by remember{mutableStateOf("")}
+    LaunchedEffect(store){draft=withContext(Dispatchers.IO){store.load()};checking=false}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){picked->
-        if(picked!=null){uri=picked;valid=false;checking=true;details=""
+        if(picked!=null&&!checking){
+            checking=true;invalid=false
             scope.launch{
-                val result=withContext(Dispatchers.IO){runCatching{
-                    val bytes=context.contentResolver.query(picked,arrayOf(OpenableColumns.SIZE),null,null,null)?.use{c->if(c.moveToFirst())c.getLong(0) else -1L}?:-1L
-                    val retriever=MediaMetadataRetriever()
-                    val duration=try{retriever.setDataSource(context,picked);retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0L}finally{retriever.release()}
-                    val mime=context.contentResolver.getType(picked).orEmpty()
-                    Triple(seraCreatorVideoValid(mime,bytes,duration),bytes,duration)
-                }}
-                result.onSuccess{valid=it.first;details="${it.second/1000000.0} MB · ${it.third/1000} s"}
-                checking=false
+                try{draft=withContext(Dispatchers.IO){store.import(picked)}}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}
+                catch(_:Exception){invalid=true}
+                finally{checking=false}
             }
         }
     }
@@ -166,11 +163,16 @@ internal fun seraCreatorVideoValid(mime:String,bytes:Long,durationMs:Long)=mime=
             Text(stringResource(R.string.sera_vh_gate),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick={picker.launch(arrayOf("video/mp4"))},enabled=!checking){Text(stringResource(R.string.sera_vh_choose))}
             if(checking)LinearProgressIndicator(Modifier.fillMaxWidth())
-            if(details.isNotBlank())Text(details,style=MaterialTheme.typography.bodySmall)
-            if(uri!=null&&!checking&&!valid)Text(stringResource(R.string.sera_vh_invalid),color=MaterialTheme.colorScheme.error)
-            if(valid){
+            if(invalid)Text(stringResource(R.string.sera_vh_invalid),color=MaterialTheme.colorScheme.error)
+            draft?.let{item->
+                Text(stringResource(R.string.sera_vh_draft_saved),style=MaterialTheme.typography.labelMedium)
+                Text("${item.file.length()/1000000.0} MB · ${item.durationMs/1000} s",style=MaterialTheme.typography.bodySmall)
                 OutlinedTextField(caption,{caption=it.take(2200);local.draftCaption(caption)},label={Text(stringResource(R.string.sera_vh_caption))},modifier=Modifier.fillMaxWidth(),maxLines=3)
-                SeraVideoPlayer(uri.toString(),Modifier.fillMaxWidth(),localPreview=true)
+                SeraVideoPlayer(item.preview(context).toString(),Modifier.fillMaxWidth(),localPreview=true)
+                TextButton(enabled=!checking,onClick={checking=true;scope.launch{
+                    withContext(Dispatchers.IO){store.clear()}
+                    draft=null;caption="";local.draftCaption("");checking=false
+                }}){Text(stringResource(R.string.sera_vh_draft_delete))}
             }
         }
     }

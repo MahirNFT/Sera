@@ -27,4 +27,6 @@
 <string name="sera_vr_support">Support</string>
 <string name="sera_vr_choose">Choose reaction</string>
 <string name="sera_vr_remove">Remove reaction</string>
+<string name="sera_vh_draft_saved">Private media draft saved on this device</string>
+<string name="sera_vh_draft_delete">Delete media draft</string>
 </resources>

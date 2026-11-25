@@ -18,3 +18,6 @@ Video reactions: single tap adds default heart or clears an existing reaction; l
 
 
 Web reaction parity staged: authenticated same-origin API, six-choice hold menu, single-tap heart/removal, keyboard menu access, persistent aggregate counts, narrow-screen layout and Android selection accessibility. No production deployment; browser gesture QA and new CI required.
+
+
+Native Creator Studio media persistence: bounded 40 MB copy into account-private internal storage, actual video/duration probe, atomic draft replacement, recovery when revisiting Studio, deletion and private FileProvider preview. Native signed TUS transport prepared with 6 MiB chunks, host validation, checkpoint callbacks, authoritative HEAD offset and cancellation checks. No scheduling or credential persistence is enabled yet: a verified reservation service and durable encrypted job state, background job integration, finish verification and two-account end-to-end tests remain mandatory. No paid service or dependency introduced. Existing reaction source retained.
