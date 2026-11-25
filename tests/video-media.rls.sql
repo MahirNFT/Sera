@@ -246,6 +246,14 @@ begin
  perform public.sera_media_text_reply_remove(reply);
  if jsonb_array_length(public.sera_comment_thread_page(null,vid,root,0,20))<>0 then raise exception 'Removed reply exposed';end if;
 end $media_text$;
+do $service_boundaries$
+begin
+ if has_function_privilege(current_user,'public.sera_comment_media_retire_reservation(uuid,text)','EXECUTE') or
+ has_function_privilege(current_user,'public.sera_text_report_queue()','EXECUTE') or
+ has_function_privilege(current_user,'public.sera_text_report_inspect(text,uuid)','EXECUTE') or
+ has_function_privilege(current_user,'public.sera_text_report_decide(text,uuid,text,bigint,text,text,text)','EXECUTE')
+ then raise exception 'Member can invoke operator functions';end if;
+end $service_boundaries$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
 set local role authenticated;

@@ -33,6 +33,11 @@ jobs:
           node --check scripts/video-worker-loop.mjs
           node --check scripts/prune-sera-video-sources.mjs
           node --check scripts/moderate-sera-video.mjs
+          node --check scripts/moderate-sera-comment-media.mjs
+          node --check scripts/moderate-sera-text-reports.mjs
+          node --check scripts/retire-sera-comment-reservations.mjs
+          node --check scripts/prune-sera-comment-media.mjs
+          node --check scripts/audit-sera-comment-media-orphans.mjs
       - name: TypeScript
         run: npm run typecheck
       - name: Lint

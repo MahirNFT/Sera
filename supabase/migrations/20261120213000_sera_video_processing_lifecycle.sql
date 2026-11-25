@@ -827,3 +827,86 @@ begin
   order by created_at desc,id desc,kind limit p_limit offset p_offset
  ) x),'[]'::jsonb);
 end;$$;
+
+
+-- Stale reservations are retired atomically before any storage deletion.
+-- Upload finalization already requires removed_at IS NULL.
+create or replace function public.sera_comment_media_retire_reservation(p_id uuid,p_path text)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+ update public.sera_comment_media_queue set removed_at=now()
+ where id=p_id and path=p_path and status='reserved' and removed_at is null
+ and created_at<now()-interval '7 days' and purged_at is null;
+ return found;
+end;$$;
+revoke all on function public.sera_comment_media_retire_reservation(uuid,text) from public,anon,authenticated;
+grant execute on function public.sera_comment_media_retire_reservation(uuid,text) to service_role;
+
+-- Decisions are immutable audit events. Dismissal acknowledges current reports;
+-- subsequent reports can reopen the queue without exposing reporter identities.
+create table if not exists private.sera_text_report_decisions(
+ id uuid primary key default gen_random_uuid(),
+ target_kind text not null check(target_kind in ('video_text','media_text')),
+ target_id uuid not null,
+ decision text not null check(decision in ('dismiss','remove')),
+ operator text not null check(char_length(btrim(operator)) between 1 and 120),
+ reason text not null check(char_length(btrim(reason)) between 1 and 500),
+ report_count bigint not null check(report_count>0),
+ reviewed_at timestamptz not null default clock_timestamp()
+);
+alter table private.sera_text_report_decisions enable row level security;
+revoke all on private.sera_text_report_decisions from public,anon,authenticated;
+create index if not exists sera_text_report_decision_lookup on private.sera_text_report_decisions(target_kind,target_id,reviewed_at desc);
+
+create or replace function public.sera_text_report_queue()
+returns jsonb language sql stable security definer set search_path='' as $$
+select coalesce(jsonb_agg(to_jsonb(q) order by q.first_report,q.target_id),'[]'::jsonb) from(
+ select * from (
+  select 'video_text'::text target_kind,c.id target_id,count(*) report_count,min(r.created_at) first_report
+  from private.sera_video_comment_reports r join private.sera_video_comments c on c.id=r.comment_id
+  where not c.hidden and r.created_at>coalesce((select max(d.reviewed_at) from private.sera_text_report_decisions d where d.target_kind='video_text' and d.target_id=c.id),'-infinity'::timestamptz)
+  group by c.id
+  union all
+  select 'media_text'::text,c.id,count(*),min(r.created_at)
+  from private.sera_media_text_reply_reports r join private.sera_media_text_replies c on c.id=r.reply_id
+  where not c.hidden and r.created_at>coalesce((select max(d.reviewed_at) from private.sera_text_report_decisions d where d.target_kind='media_text' and d.target_id=c.id),'-infinity'::timestamptz)
+  group by c.id
+ ) s order by first_report,target_id limit 50
+)q;
+$$;
+create or replace function public.sera_text_report_inspect(p_kind text,p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare result jsonb;
+begin
+ if p_kind='video_text' then
+  select jsonb_build_object('id',c.id,'body',c.body,'video_id',c.video_id,'parent_id',c.parent_id,'hidden',c.hidden,'report_count',(select count(*) from private.sera_video_comment_reports r where r.comment_id=c.id and r.created_at>coalesce((select max(d.reviewed_at) from private.sera_text_report_decisions d where d.target_kind=p_kind and d.target_id=p_id),'-infinity'::timestamptz)))
+  into result from private.sera_video_comments c where c.id=p_id and not c.hidden;
+ elsif p_kind='media_text' then
+  select jsonb_build_object('id',c.id,'body',c.body,'parent_id',c.parent_id,'hidden',c.hidden,'report_count',(select count(*) from private.sera_media_text_reply_reports r where r.reply_id=c.id and r.created_at>coalesce((select max(d.reviewed_at) from private.sera_text_report_decisions d where d.target_kind=p_kind and d.target_id=p_id),'-infinity'::timestamptz)))
+  into result from private.sera_media_text_replies c where c.id=p_id and not c.hidden;
+ else raise exception 'Invalid target type' using errcode='22023';end if;
+ return result;
+end;$$;
+create or replace function public.sera_text_report_decide(p_kind text,p_id uuid,p_body text,p_count bigint,p_decision text,p_operator text,p_reason text)
+returns void language plpgsql security definer set search_path='' as $$
+declare current_item jsonb;
+begin
+ if p_kind is null or p_kind not in ('video_text','media_text') or p_decision is null or p_decision not in ('dismiss','remove')
+ or p_operator is null or char_length(btrim(p_operator)) not between 1 and 120
+ or p_reason is null or char_length(btrim(p_reason)) not between 1 and 500
+ or p_count is null or p_count<1 then raise exception 'Invalid decision' using errcode='22023';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text,194));
+ if p_kind='video_text' then perform 1 from private.sera_video_comments where id=p_id and not hidden for update;
+ else perform 1 from private.sera_media_text_replies where id=p_id and not hidden for update;end if;
+ current_item:=public.sera_text_report_inspect(p_kind,p_id);
+ if current_item is null or current_item->>'body' is distinct from p_body or (current_item->>'report_count')::bigint is distinct from p_count
+ then raise exception 'Review state changed; inspect again' using errcode='40001';end if;
+ if p_decision='remove' then
+  if p_kind='video_text' then update private.sera_video_comments set hidden=true where id=p_id;
+  else update private.sera_media_text_replies set hidden=true where id=p_id;end if;
+ end if;
+ insert into private.sera_text_report_decisions(target_kind,target_id,decision,operator,reason,report_count)
+ values(p_kind,p_id,p_decision,btrim(p_operator),btrim(p_reason),p_count);
+end;$$;
+revoke all on function public.sera_text_report_queue(),public.sera_text_report_inspect(text,uuid),public.sera_text_report_decide(text,uuid,text,bigint,text,text,text) from public,anon,authenticated;
+grant execute on function public.sera_text_report_queue(),public.sera_text_report_inspect(text,uuid),public.sera_text_report_decide(text,uuid,text,bigint,text,text,text) to service_role;
