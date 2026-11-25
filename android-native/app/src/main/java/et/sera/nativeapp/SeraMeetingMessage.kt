@@ -1,4 +1,7 @@
 package et.sera.nativeapp
+import android.content.Intent
+import android.provider.CalendarContract
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,7 +40,15 @@ internal fun parseSeraMeeting(body:String):SeraMeeting?=runCatching{
         onAdd("Meeting proposal: "+title.trim()+"\nWhen: "+at+"\nDuration: "+minutes+" minutes")
     }){Text("Add to message")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}})
 }
+internal fun seraMeetingCalendarIntent(meeting:SeraMeeting):Intent =
+    Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI)
+        .putExtra(CalendarContract.Events.TITLE,meeting.title)
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,meeting.at.toEpochMilli())
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME,meeting.at.plusSeconds(meeting.minutes*60L).toEpochMilli())
+
 @Composable internal fun SeraMeetingCard(meeting:SeraMeeting,canReply:Boolean,onReply:()->Unit){
+    val context=LocalContext.current
+    var calendarError by remember(meeting){mutableStateOf(false)}
     val local=meeting.at.atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM yyyy · HH:mm z"))
     Column(Modifier.fillMaxWidth().padding(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text("Meeting proposal",style=MaterialTheme.typography.labelMedium)
@@ -45,5 +56,7 @@ internal fun parseSeraMeeting(body:String):SeraMeeting?=runCatching{
         Text(local,style=MaterialTheme.typography.bodySmall)
         Text("${meeting.minutes} minutes",style=MaterialTheme.typography.bodySmall)
         if(canReply)TextButton(onClick=onReply,contentPadding=PaddingValues(0.dp)){Text("Respond to proposal")}
+        TextButton(onClick={calendarError=runCatching{context.startActivity(seraMeetingCalendarIntent(meeting))}.isFailure},contentPadding=PaddingValues(horizontal=0.dp)){Text("Add to calendar")}
+        if(calendarError)Text("No compatible calendar app is available.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
     }
 }
