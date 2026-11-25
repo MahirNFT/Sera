@@ -5,6 +5,7 @@ import {CommentActions} from "./CommentActions";
 import type { SocialComment } from "@/lib/social/data";
 import { ActionForm, Submit } from "./forms";
 import { SeraReactionIcon } from "./SeraReactionIcon";
+import { CommentMediaComposer } from "./CommentMediaComposer";
 function CommentForm({
   postId,
   parentId,
@@ -13,6 +14,7 @@ function CommentForm({
   parentId?: string;
 }) {
   return (
+    <>
     <ActionForm
       action={addComment}
       fields={{ post_id: postId, ...(parentId ? { parent_id: parentId } : {}) }}
@@ -35,6 +37,8 @@ function CommentForm({
         {parentId ? "Reply" : "Post comment"}
       </Submit>
     </ActionForm>
+    <CommentMediaComposer postId={postId} parentId={parentId}/>
+    </>
   );
 }
 export function Comments({

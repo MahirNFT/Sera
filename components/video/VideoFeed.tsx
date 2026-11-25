@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Volume2, VolumeX, Play, Pause, Share2, BriefcaseBusiness, Clapperboard } from "lucide-react";
 import { MemberAvatar } from "@/components/activity/avatar";
 import { VideoReactionButton } from "./VideoReactionButton";
+import { CommentMediaComposer } from "@/components/social/CommentMediaComposer";
 
 export type VideoFeedItem = {
   id: string; authorId: string; name: string; photo: string | null;
@@ -70,6 +71,7 @@ export function VideoFeed({ videos }: { videos: VideoFeedItem[]; userId: string 
           {video.cvTitle&&<strong>Video CV · {video.cvTitle}</strong>}<p>{video.caption}</p><time dateTime={video.publishedAt}>{video.publishedAt ? new Date(video.publishedAt).toLocaleDateString() : ""}</time>
         </div>
       </div>
+      <CommentMediaComposer videoId={video.id}/>
     </article>)}
   </section><p className="sera-video-help" role="status" aria-live="polite">{message}</p></>;
 }

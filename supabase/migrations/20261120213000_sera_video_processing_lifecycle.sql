@@ -514,3 +514,22 @@ begin
 end;$$;
 revoke all on function public.sera_comment_media_reserve(uuid,uuid,uuid,uuid,uuid,text,text,text,text,integer) from public,anon,authenticated;
 grant execute on function public.sera_comment_media_reserve(uuid,uuid,uuid,uuid,uuid,text,text,text,text,integer) to service_role;
+
+
+-- Approval is an internal review outcome, not a published comment. No member
+-- can read this queue or its bucket until separate visibility delivery is ready.
+alter table public.sera_comment_media_queue add column if not exists content_sha256 text,
+ add column if not exists reviewed_at timestamptz,
+ add column if not exists reviewed_by text,
+ add column if not exists review_reason text;
+alter table public.sera_comment_media_queue drop constraint if exists sera_comment_media_queue_status_check;
+alter table public.sera_comment_media_queue add constraint sera_comment_media_queue_status_check
+ check(status in ('reserved','pending_review','approved','rejected'));
+alter table public.sera_comment_media_queue drop constraint if exists sera_comment_media_review_guard;
+alter table public.sera_comment_media_queue add constraint sera_comment_media_review_guard check(
+ (status='reserved' or (content_sha256 is not null and content_sha256 ~ '^[0-9a-f]{64}$'))
+ and (status not in ('approved','rejected') or (reviewed_at is not null
+ and nullif(btrim(reviewed_by),'') is not null and nullif(btrim(review_reason),'') is not null))
+);
+create index if not exists sera_comment_media_queue_owner_recent on public.sera_comment_media_queue(owner_id,created_at desc);
+create index if not exists sera_comment_media_pending on public.sera_comment_media_queue(created_at,id) where status='pending_review';
