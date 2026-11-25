@@ -6,3 +6,6 @@ Staged Android hybrid library uses current published-only RLS, local saves and r
 Processing source, migrations, worker and review CLI integrated from PR #73. Android and web published playback use processed-only storage. Public uploads remain disabled until verified worker capacity, migration replay, two-account upload/review/playback tests and real moderation operations are verified. Remaining approved features are incomplete. Do not bump version or publish yet.
 
 Database-level upload hold: restrictive RLS policies block authenticated reservations, processing transitions and source inserts until a separate reviewed activation migration. Existing private reads remain available. Do not remove the hold until a trusted worker, upload quotas and end-to-end review are operational.
+
+
+Hardening integrated: FFmpeg/FFprobe restricted to MOV/MP4 local input and local protocols, sanitized immutable attempt-specific output, moderator and cleanup path compatibility, updated encoder and path constraint fixtures. Saved/resume queries now request the bookmarked IDs directly in bounded pages and still require published status. Existing upload hold remains. No production migration or deployment. Worker host, real upload/review/playback QA and remaining creator/community features are still required.

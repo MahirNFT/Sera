@@ -57,7 +57,7 @@ async function transcode(video) {
     }
     await writeFile(sourceFile, new Uint8Array(await blob.arrayBuffer()));
     const { stdout } = await runTool(process.env.FFPROBE_BIN || "ffprobe", [
-      "-v", "error", "-show_streams", "-show_format", "-of", "json", sourceFile
+      "-v", "error", "-protocol_whitelist", "file,pipe", "-f", "mov", "-show_streams", "-show_format", "-of", "json", sourceFile
     ]);
     const info = JSON.parse(stdout);
     const duration = Number(info?.format?.duration);
@@ -70,11 +70,11 @@ async function transcode(video) {
 
     await runTool(process.env.FFMPEG_BIN || "ffmpeg", [
       "-hide_banner", "-nostdin", "-loglevel", "error", "-y",
-      "-i", sourceFile, "-map", "0:v:0", "-map", "0:a:0?",
+      "-protocol_whitelist", "file,pipe", "-f", "mov", "-i", sourceFile, "-map", "0:v:0", "-map", "0:a:0?",
       "-vf", "scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2",
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "29",
+      "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "29",
       "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k",
-      "-movflags", "+faststart", "-max_muxing_queue_size", "1024", encodedFile
+      "-movflags", "+faststart", "-map_metadata", "-1", "-map_chapters", "-1", "-max_muxing_queue_size", "1024", encodedFile
     ]);
     const result = await stat(encodedFile);
     if (result.size < 1 || result.size > MAX_BYTES) {
@@ -83,7 +83,7 @@ async function transcode(video) {
     // Never trust a successful FFmpeg exit alone. Probe the actual rendition
     // before accepting it as a playable, bounded H.264/AAC MP4.
     const { stdout: renditionProbe } = await runTool(process.env.FFPROBE_BIN || "ffprobe", [
-      "-v", "error", "-show_streams", "-show_format", "-of", "json", encodedFile
+      "-v", "error", "-protocol_whitelist", "file,pipe", "-f", "mov", "-show_streams", "-show_format", "-of", "json", encodedFile
     ]);
     const rendition = JSON.parse(renditionProbe);
     const encodedDuration = Number(rendition?.format?.duration);
@@ -103,25 +103,15 @@ async function transcode(video) {
     ) {
       throw new Error("Compressed video failed playback and media validation.");
     }
-    const videoStream = info.streams.find((s) => s.codec_type === "video");
-    const audioStreams = info.streams.filter((s) => s.codec_type === "audio");
-    // Reuse the original only when its codecs, dimensions and pixel format
-    // are already browser-safe. A small HEVC/HDR file must not bypass
-    // transcoding merely because it is smaller than the H.264 rendition.
-    const originalWebSafe =
-      videoStream?.codec_name === "h264" &&
-      videoStream?.pix_fmt === "yuv420p" &&
-      Number(videoStream.width) <= 720 &&
-      Number(videoStream.height) <= 1280 &&
-      audioStreams.every((s) => s.codec_name === "aac");
-    const useCompressed = result.size < blob.size || !originalWebSafe;
-    const finalFile = useCompressed ? encodedFile : sourceFile;
-    const finalSize = useCompressed ? result.size : blob.size;
-    const storagePath = video.author_id + "/" + video.id + "/" +
-      (useCompressed ? "720p.mp4" : "original.mp4");
+    // Always use the normalized rendition; never reuse the source in the published feed.
+    const finalFile = encodedFile;
+    const finalSize = result.size;
+    // A stale worker may finish late but must never overwrite another attempt.
+    const storagePath = video.author_id + "/" + video.id + "/attempt-" +
+      (Number(video.processing_attempts || 0) + 1) + ".mp4";
     const { error: uploadError } = await db.storage.from(OUTPUT).upload(
       storagePath, await readFile(finalFile),
-      { contentType: "video/mp4", cacheControl: "3600", upsert: true }
+      { contentType: "video/mp4", cacheControl: "3600", upsert: false }
     );
     if (uploadError) throw new Error("Processed media upload failed.");
     // Confirm that private storage actually contains the expected rendition.

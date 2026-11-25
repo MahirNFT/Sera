@@ -11,7 +11,7 @@ const {data:v,error}=await db.from("sera_videos").select("id,author_id,status,pr
 if(error||!v)throw Error("No review-ready record.");
 const prefix=v.author_id+"/"+v.id+"/";
 const path=v.processed_storage_path;
-if(!v.processed_at||typeof path!=="string"||!path.startsWith(prefix)||!["720p.mp4","480p.mp4","original.mp4"].includes(path.slice(prefix.length)))throw Error("Invalid processed rendition.");
+if(!v.processed_at||typeof path!=="string"||!path.startsWith(prefix)||!/^(?:720p|480p|original|attempt-[1-3])\.mp4$/.test(path.slice(prefix.length)))throw Error("Invalid processed rendition.");
 const bucket=db.storage.from("sera-video-processed");
 const {data:stored,error:storageError}=await bucket.info(path);
 if(storageError||!stored||Number(stored.size)!==Number(v.processed_byte_size))throw Error("Rendition missing or changed.");

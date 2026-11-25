@@ -24,7 +24,7 @@ insert into public.sera_videos (
 )
 select published_id,creator,creator::text||'/'||published_id::text||'.mp4',
   5000,'published',now(),
-  creator::text||'/'||published_id::text||'/720p.mp4',3000,now(),now(),'fixture-moderator','reviewed fixture'
+  creator::text||'/'||published_id::text||'/attempt-1.mp4',3000,now(),now(),'fixture-moderator','reviewed fixture'
 from video_privacy_fixture;
 
 -- Published rows must never be created without a processed rendition.
@@ -50,6 +50,16 @@ insert into storage.objects (bucket_id,name)
 insert into storage.objects (bucket_id,name)
   select 'sera-video-processed',processed_storage_path from public.sera_videos
   where id=(select published_id from video_privacy_fixture);
+
+-- A processed rendition path cannot escape the claimed author/video namespace.
+do $path$
+begin
+ begin
+  update public.sera_videos set processed_storage_path='other/attempt-4.mp4'
+    where id=(select published_id from video_privacy_fixture);
+  raise exception 'Invalid rendition path accepted';
+ exception when check_violation then null; end;
+end $path$;
 
 -- The creator can access original uploads and their own records.
 select set_config('request.jwt.claims',

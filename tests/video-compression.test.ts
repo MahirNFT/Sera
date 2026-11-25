@@ -33,11 +33,11 @@ test("FFmpeg produces a smaller, valid H.264/AAC rendition", {
     // Keep this command in sync with scripts/process-sera-videos.mjs.
     execFileSync("ffmpeg", [
       "-hide_banner", "-nostdin", "-loglevel", "error", "-y",
-      "-i", source, "-map", "0:v:0", "-map", "0:a:0?",
+      "-protocol_whitelist", "file,pipe", "-f", "mov", "-i", source, "-map", "0:v:0", "-map", "0:a:0?",
       "-vf", "scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2",
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "29",
+      "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "29",
       "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k",
-      "-movflags", "+faststart", "-max_muxing_queue_size", "1024", output,
+      "-movflags", "+faststart", "-map_metadata", "-1", "-map_chapters", "-1", "-max_muxing_queue_size", "1024", output,
     ], { timeout: 60_000 });
 
     assert.ok(statSync(output).size > 0, "produced a non-empty video");

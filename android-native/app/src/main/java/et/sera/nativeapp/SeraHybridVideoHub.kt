@@ -29,8 +29,14 @@ internal fun seraHubVideoFilter(own:Boolean,userId:String):String {
     if(own)require(Regex("^[0-9a-fA-F-]{36}$").matches(userId))
     return if(own)"author_id=eq.$userId&order=created_at.desc,id.desc" else "status=eq.published&order=published_at.desc,id.desc"
 }
-private fun hubRows(token:String,userId:String,own:Boolean,page:Int):List<SeraHubVideo>{
-    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,processed_storage_path,caption,duration_seconds,status&"+seraHubVideoFilter(own,userId)+"&limit=20&offset="+page*20
+internal fun seraVideoIdBatch(ids:Set<String>,page:Int):List<String> =
+    ids.filter{Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$").matches(it)}
+        .sorted().drop(page.coerceAtLeast(0)*20).take(20)
+private fun hubRows(token:String,userId:String,own:Boolean,page:Int,ids:List<String>?=null):List<SeraHubVideo>{
+    if(ids!=null&&ids.isEmpty())return emptyList()
+    val idFilter=ids?.let{"&id=in.("+it.joinToString(",")+")"}.orEmpty()
+    val offset=if(ids==null)page*20 else 0
+    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,processed_storage_path,caption,duration_seconds,status&"+seraHubVideoFilter(own,userId)+idFilter+"&limit=20&offset="+offset
     val request=Request.Builder().url(url).header("apikey",BuildConfig.SUPABASE_ANON_KEY).header("Authorization","Bearer $token").build()
     return SeraHttp.client.newCall(request).execute().use{response->
         check(response.isSuccessful)
@@ -43,6 +49,7 @@ private class VideoLocal(context:Context,userId:String){
     fun saved()=prefs.getStringSet("saved",emptySet()).orEmpty().toSet()
     fun save(ids:Set<String>){prefs.edit().putStringSet("saved",ids).apply()}
     fun position(id:String)=prefs.getLong("pos_"+id,0L)
+    fun unfinished()=prefs.all.filter{(key,value)->key.startsWith("pos_")&&(value as? Long ?: 0L)>0L}.keys.map{it.removePrefix("pos_")}.toSet()
     fun record(id:String,position:Long,duration:Long){if(position>0) prefs.edit().putLong("pos_"+id,if(duration>0&&position>=duration-1000)0 else position).apply()}
     fun saver()=prefs.getBoolean("data_saver",true)
     fun saver(value:Boolean){prefs.edit().putBoolean("data_saver",value).apply()}
@@ -63,10 +70,12 @@ private class VideoLocal(context:Context,userId:String){
     var opening by remember(token,userId){mutableStateOf(false)}
     val scope=rememberCoroutineScope()
     val listState=rememberLazyListState()
+    val libraryIds=remember(userId,tab){when(tab){1->local.saved();2->local.unfinished();else->null}}
     LaunchedEffect(token,userId,tab,page,revision){
         loading=true;error=false
-        val result=withContext(Dispatchers.IO){runCatching{hubRows(token,userId,tab==3,page)}}
-        result.onSuccess{rows=if(page==0)it else (rows+it).distinctBy{v->v.id};more=it.size==20}
+        val batch=libraryIds?.let{seraVideoIdBatch(it,page)}
+        val result=withContext(Dispatchers.IO){runCatching{hubRows(token,userId,tab==3,page,batch)}}
+        result.onSuccess{rows=if(page==0)it else (rows+it).distinctBy{v->v.id};more=if(libraryIds==null)it.size==20 else seraVideoIdBatch(libraryIds,page+1).isNotEmpty()}
             .onFailure{error=true}
         loading=false
     }

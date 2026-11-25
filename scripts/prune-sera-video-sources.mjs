@@ -33,7 +33,7 @@ for (const video of candidates || []) {
   if (
     video.storage_path !== sourcePath ||
     !video.processed_storage_path?.startsWith(processedPrefix) ||
-    !/\/(?:720p|480p|original)\.mp4$/.test(video.processed_storage_path) ||
+    !/\/(?:720p|480p|original|attempt-[1-3])\.mp4$/.test(video.processed_storage_path) ||
     !Number.isSafeInteger(Number(video.processed_byte_size)) ||
     Number(video.processed_byte_size) < 1
   ) {

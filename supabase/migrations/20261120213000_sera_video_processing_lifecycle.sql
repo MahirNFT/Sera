@@ -14,7 +14,7 @@ ALTER TABLE public.sera_videos
 ALTER TABLE public.sera_videos DROP CONSTRAINT IF EXISTS sera_videos_processed_path_check;
 ALTER TABLE public.sera_videos ADD CONSTRAINT sera_videos_processed_path_check
   CHECK (processed_storage_path IS NULL OR
-    (processed_storage_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/(720p|480p|original)\.mp4$'
+    (processed_storage_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/(720p|480p|original|attempt-[1-3])\.mp4$'
       AND split_part(processed_storage_path,'/',1) = author_id::text
       AND split_part(processed_storage_path,'/',2) = id::text));
 ALTER TABLE public.sera_videos DROP CONSTRAINT IF EXISTS sera_videos_processed_bytes_check;

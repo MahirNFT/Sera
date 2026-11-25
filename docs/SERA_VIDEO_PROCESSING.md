@@ -7,7 +7,7 @@
 1. Client uploads a short MP4 into the private `sera-video-media` bucket, not PostgreSQL.
 2. API verifies stored byte size, then moves the record from `reserved` to `processing`. A server-side readiness flag prevents accepting uploads before the processor is deployed.
 3. Private Node/FFmpeg worker claims the job, probes/decodes the source, checks the actual duration, and transcodes to H.264/AAC with an upper bound of 720×1280.
-4. The worker stores a browser-compatible MP4 in private `sera-video-processed`. It may reuse the original only when the original is smaller **and** already meets the H.264/AAC, pixel-format, and resolution requirements. The output is probed and the uploaded object size is verified before review.
+4. The worker stores a browser-compatible MP4 in private `sera-video-processed`. Every accepted rendition is normalized; originals are never reused. Attempt-specific immutable keys prevent stale workers from replacing another rendition. The output is probed and the uploaded object size is verified before review.
 5. The processed path, byte size and processing timestamp are recorded; the status becomes `pending_review`. This **does not approve or publish** the video.
 6. The web feed reads **only** `published` rows, signing URLs for processed media exclusively.
 
