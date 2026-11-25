@@ -61,6 +61,8 @@ begin
  exception when check_violation then null; end;
 end $path$;
 
+update public.sera_videos set duration_seconds=100 where id=(select published_id from video_privacy_fixture);
+
 -- The creator can access original uploads and their own records.
 select set_config('request.jwt.claims',
   json_build_object('sub',creator,'role','authenticated')::text,true)
@@ -111,6 +113,36 @@ begin
   exception when insufficient_privilege then null;
   end;
 end $viewer$;
+select public.sera_video_signal((select published_id from video_privacy_fixture),true,25);
+select public.sera_video_signal((select published_id from video_privacy_fixture),null,95);
+select public.sera_video_signal((select published_id from video_privacy_fixture),null,40);
+do $metrics$
+declare metrics jsonb;
+begin
+ metrics:=public.sera_video_metrics((select published_id from video_privacy_fixture));
+ if metrics->>'likes'<>'1' or metrics->>'liked_by_me'<>'true' or metrics ? 'reported_viewers' then
+   raise exception 'Viewer metrics privacy or reaction count failed';
+ end if;
+ begin
+  perform public.sera_video_signal((select draft_id from video_privacy_fixture),true,10);
+  raise exception 'Draft accepted reaction';
+ exception when insufficient_privilege then null; end;
+ begin
+  perform public.sera_video_signal((select published_id from video_privacy_fixture),null,101);
+  raise exception 'Invalid progress accepted';
+ exception when invalid_parameter_value then null; end;
+end $metrics$;
+reset role;
+select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
+set local role authenticated;
+do $owner_metrics$
+declare metrics jsonb;
+begin
+ metrics:=public.sera_video_metrics((select published_id from video_privacy_fixture));
+ if metrics->>'reported_viewers'<>'1' or metrics->>'reached_90_percent'<>'1' or metrics->>'liked_by_me'<>'false' then
+   raise exception 'Creator aggregate incorrect';
+ end if;
+end $owner_metrics$;
 reset role;
 
 select set_config('request.jwt.claims',

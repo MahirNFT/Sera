@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@supabase/supabase-js";
+import { transferVideo, videoTusEndpoint, type VideoCheckpoint } from "@/lib/video/resumable";
 import { Clapperboard, UploadCloud, ShieldCheck, ArrowLeft } from "lucide-react";
 import { VIDEO_BUCKET, VIDEO_MAX_BYTES, VIDEO_MAX_SECONDS, VIDEO_MIME, VIDEO_CAPTION_MAX } from "@/lib/video/validation";
 
@@ -15,6 +15,9 @@ export function VideoUpload() {
   const [success, setSuccess] = useState(false);
   const [trackedVideoId, setTrackedVideoId] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const claimRef = useRef<{id:string;path:string;token:string}|null>(null);
+  const checkpoint = useRef<VideoCheckpoint|undefined>(undefined);
+  const [progress,setProgress] = useState<number|null>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   useEffect(() => {
     if (!trackedVideoId) return;
@@ -65,6 +68,7 @@ export function VideoUpload() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [trackedVideoId]);
   const pick = (candidate?: File) => {
+    claimRef.current=null; checkpoint.current=undefined; setProgress(null);
     setTrackedVideoId(null); setSuccess(false); setStatus(""); setDuration(0); setFile(null); setPreview("");
     if (!candidate) return;
     if (candidate.type !== VIDEO_MIME || candidate.size < 1 || candidate.size > VIDEO_MAX_BYTES) {
@@ -79,21 +83,26 @@ export function VideoUpload() {
       setStatus("Choose an MP4 video up to 2 minutes long."); return;
     }
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!url || !key) { setStatus("Video storage is not yet configured."); return; }
+    if (!url) { setStatus("Video storage is not yet configured."); return; }
     setBusy(true); setStatus("Preparing your secure upload…");
     try {
-      const reserve = await fetch("/api/videos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reserve", size: file.size, mime: file.type }) });
-      const claim = await reserve.json() as { id?: string; path?: string; token?: string; error?: string };
-      if (!reserve.ok || !claim.path || !claim.token || !claim.id) throw new Error(claim.error || "Could not prepare upload.");
-      setStatus("Uploading your video securely… Please keep this screen open.");
-      const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-      const result = await db.storage.from(VIDEO_BUCKET).uploadToSignedUrl(claim.path, claim.token, file, { contentType: VIDEO_MIME });
-      if (result.error) throw new Error("Upload interrupted. Please choose the video again.");
+      let claim=claimRef.current;
+      if (!claim) {
+        const reserve = await fetch("/api/videos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reserve", size: file.size, mime: file.type }) });
+        const response = await reserve.json() as { id?: string; path?: string; token?: string; error?: string };
+        if (!reserve.ok || !response.path || !response.token || !response.id) throw new Error(response.error || "Could not prepare upload.");
+        claim={id:response.id,path:response.path,token:response.token};
+        claimRef.current=claim;
+      }
+      setStatus("Uploading your video securely… Keep this screen open.");
+      await transferVideo({endpoint:videoTusEndpoint(url),file,path:claim.path,signature:claim.token,
+        checkpoint:checkpoint.current,onCheckpoint:c=>{checkpoint.current=c},
+        onProgress:(sent,total)=>setProgress(Math.floor(sent*100/total))});
       setStatus("Queuing your video for compression…");
       const finish = await fetch("/api/videos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "finish", id: claim.id, path: claim.path, mime: file.type, size: file.size, duration, caption }) });
       const submitted = await finish.json() as { error?: string };
       if (!finish.ok) throw new Error(submitted.error || "Video submission failed.");
+      claimRef.current=null;checkpoint.current=undefined;setProgress(null);
       setSuccess(true); setFile(null); setPreview(""); setCaption(""); if (input.current) input.current.value = "";
       setStatus("Upload received. Sera will compress it first, then submit it for moderation. It stays private until approved.");
       setTrackedVideoId(claim.id);
@@ -109,10 +118,11 @@ export function VideoUpload() {
       </div>
       <div className="sera-video-upload-fields">
         <label className="sera-video-file-label"><UploadCloud size={20}/><span>{file ? "Replace video" : "Choose video"}</span><input ref={input} type="file" accept=".mp4,video/mp4" disabled={busy} onChange={e=>pick(e.target.files?.[0])}/></label>
-        <small>Maximum 40 MB per video. Wi-Fi recommended for large uploads. Resumable uploads are not yet available.</small>
+        <small>Maximum 40 MB per video. Wi-Fi recommended for large uploads. Interrupted transfers can resume while this page remains open. Keep this page open; background uploads are not yet supported.</small>
         <label className="sera-video-caption-label">Caption<textarea value={caption} maxLength={VIDEO_CAPTION_MAX} onChange={e=>setCaption(e.target.value)} placeholder="Tell your story, share an idea or showcase your skills…" rows={5} disabled={busy}/><small>{caption.length} / {VIDEO_CAPTION_MAX}</small></label>
         <div className="sera-video-review-note"><ShieldCheck size={21}/><div><strong>Safe, private by default</strong><p>Videos are compressed in private storage before moderation review. They never become public automatically. Profiles, messages and jobs remain unchanged.</p></div></div>
-        <button className="sera-video-upload-submit" type="submit" disabled={!file||busy||duration<1||duration>VIDEO_MAX_SECONDS}>{busy?"Uploading…":"Upload video securely"}</button>
+        <button className="sera-video-upload-submit" type="submit" disabled={!file||busy||duration<1||duration>VIDEO_MAX_SECONDS}>{busy?"Uploading…":progress!==null?"Resume upload":"Upload video securely"}</button>
+        {progress!==null&&<progress value={progress} max={100} aria-label="Confirmed upload progress">{progress}%</progress>}
         <p role="status" aria-live="polite" className={success?"sera-video-success":"sera-video-form-status"}>{status}</p>
         {success&&<Link href="/videos">Return to Sera Video</Link>}
       </div>

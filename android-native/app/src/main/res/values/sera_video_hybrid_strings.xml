@@ -14,4 +14,9 @@
 <string name="sera_vh_choose">Choose MP4</string>
 <string name="sera_vh_invalid">Choose an MP4 up to 40 MB and 120 seconds.</string>
 <string name="sera_vh_caption">Caption preview</string>
+<string name="sera_vh_reactions">Reactions</string>
+<string name="sera_vh_like_count">Like · %1$d</string>
+<string name="sera_vh_unlike_count">Unlike · %1$d</string>
+<string name="sera_vh_reported_viewers">Reported viewers: %1$d</string>
+<string name="sera_vh_reported_completion">Reported 90%% progress: %1$d</string>
 </resources>

@@ -22,6 +22,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import org.json.JSONArray
 
 internal data class SeraHubVideo(val id:String,val path:String,val caption:String,val duration:Int,val status:String)
@@ -51,6 +54,8 @@ private class VideoLocal(context:Context,userId:String){
     fun position(id:String)=prefs.getLong("pos_"+id,0L)
     fun unfinished()=prefs.all.filter{(key,value)->key.startsWith("pos_")&&(value as? Long ?: 0L)>0L}.keys.map{it.removePrefix("pos_")}.toSet()
     fun record(id:String,position:Long,duration:Long){if(position>0) prefs.edit().putLong("pos_"+id,if(duration>0&&position>=duration-1000)0 else position).apply()}
+    fun draftCaption()=prefs.getString("draft_caption","").orEmpty()
+    fun draftCaption(value:String){prefs.edit().putString("draft_caption",value).apply()}
     fun saver()=prefs.getBoolean("data_saver",true)
     fun saver(value:Boolean){prefs.edit().putBoolean("data_saver",value).apply()}
 }
@@ -93,7 +98,7 @@ private class VideoLocal(context:Context,userId:String){
         if(error){Text(stringResource(R.string.sera_vh_error),color=MaterialTheme.colorScheme.error);TextButton(onClick={revision++}){Text(stringResource(R.string.retry))}}
         val visible=when(tab){1->rows.filter{it.id in saved};2->rows.filter{local.position(it.id)>0};else->rows}
         LazyColumn(state=listState,modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=10.dp)){
-            if(tab==3)item{SeraCreatorPreparation()}
+            if(tab==3)item{SeraCreatorPreparation(local)}
             if(!loading&&!error&&visible.isEmpty())item{Text(stringResource(if(tab==0)R.string.sera_nav_no_videos else R.string.sera_vh_empty),color=MaterialTheme.colorScheme.onSurfaceVariant)}
             items(visible,key={it.id}){video->
                 Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){
@@ -110,6 +115,7 @@ private class VideoLocal(context:Context,userId:String){
                                 TextButton(onClick={saved=if(video.id in saved)saved-video.id else saved+video.id;local.save(saved)}){Text(stringResource(if(video.id in saved)R.string.sera_vh_remove else R.string.sera_vh_save))}
                             }
                             if(local.position(video.id)>0)Text(stringResource(R.string.sera_vh_continue),style=MaterialTheme.typography.labelSmall)
+                            SeraVideoCommunity(token,video.id,tab==3)
                         }
                     }
                 }
@@ -118,25 +124,26 @@ private class VideoLocal(context:Context,userId:String){
         }
     }
     selected?.let{(video,url)->
+        var reportedMilestone by remember(video.id){mutableIntStateOf(0)}
         androidx.compose.ui.window.Dialog(onDismissRequest={selected=null},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
             Surface(Modifier.fillMaxWidth().padding(12.dp),shape=RoundedCornerShape(20.dp)){
                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     TextButton(onClick={selected=null}){Text(stringResource(R.string.close))}
                     Text(video.caption,style=MaterialTheme.typography.titleMedium,maxLines=3)
-                    SeraVideoPlayer(url,Modifier.fillMaxWidth(),initialPosition=local.position(video.id),onPosition={p,d->local.record(video.id,p,d)},dataSaver=saver)
+                    SeraVideoPlayer(url,Modifier.fillMaxWidth(),initialPosition=local.position(video.id),onPosition={p,d->local.record(video.id,p,d);if(video.duration>=3&&p>=3000){val seconds=(p/1000).toInt().coerceAtMost(video.duration);if(seconds>=3&&reportedVideoMilestone(seconds,video.duration)>reportedMilestone){reportedMilestone=reportedVideoMilestone(seconds,video.duration);scope.launch{withContext(Dispatchers.IO){runCatching{videoSignal(token,video.id,null,seconds)}}}}}},dataSaver=saver)
                 }
             }
         }
     }
 }
 internal fun seraCreatorVideoValid(mime:String,bytes:Long,durationMs:Long)=mime=="video/mp4"&&bytes in 1..40_000_000L&&durationMs in 1..120_000L
-@Composable private fun SeraCreatorPreparation(){
+@Composable private fun SeraCreatorPreparation(local:VideoLocal){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     var uri by remember{mutableStateOf<Uri?>(null)}
     var valid by remember{mutableStateOf(false)}
     var checking by remember{mutableStateOf(false)}
-    var caption by remember{mutableStateOf("")}
+    var caption by remember(local){mutableStateOf(local.draftCaption())}
     var details by remember{mutableStateOf("")}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){picked->
         if(picked!=null){uri=picked;valid=false;checking=true;details=""
@@ -162,9 +169,67 @@ internal fun seraCreatorVideoValid(mime:String,bytes:Long,durationMs:Long)=mime=
             if(details.isNotBlank())Text(details,style=MaterialTheme.typography.bodySmall)
             if(uri!=null&&!checking&&!valid)Text(stringResource(R.string.sera_vh_invalid),color=MaterialTheme.colorScheme.error)
             if(valid){
-                OutlinedTextField(caption,{caption=it.take(2200)},label={Text(stringResource(R.string.sera_vh_caption))},modifier=Modifier.fillMaxWidth(),maxLines=3)
+                OutlinedTextField(caption,{caption=it.take(2200);local.draftCaption(caption)},label={Text(stringResource(R.string.sera_vh_caption))},modifier=Modifier.fillMaxWidth(),maxLines=3)
                 SeraVideoPlayer(uri.toString(),Modifier.fillMaxWidth(),localPreview=true)
             }
         }
+    }
+}
+
+internal fun reportedVideoMilestone(seconds:Int,duration:Int):Int=when{
+    seconds<3||duration<3->0
+    seconds*10>=duration*9->3
+    seconds*2>=duration->2
+    else->1
+}
+private fun videoRpc(token:String,method:String,body:JSONObject):String{
+    val request=Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/rpc/"+method)
+        .header("apikey",BuildConfig.SUPABASE_ANON_KEY).header("Authorization","Bearer $token")
+        .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+    return SeraHttp.client.newCall(request).execute().use{response->
+        check(response.isSuccessful)
+        response.body?.string().orEmpty()
+    }
+}
+private fun videoSignal(token:String,id:String,like:Boolean?,position:Int?){
+    val body=JSONObject().put("p_video",id)
+    if(like!=null)body.put("p_like",like)
+    if(position!=null)body.put("p_position",position)
+    videoRpc(token,"sera_video_signal",body)
+}
+@Composable private fun SeraVideoCommunity(token:String,id:String,creator:Boolean){
+    val scope=rememberCoroutineScope()
+    val context=LocalContext.current
+    var data by remember(token,id){mutableStateOf<JSONObject?>(null)}
+    var busy by remember(token,id){mutableStateOf(false)}
+    var failed by remember(token,id){mutableStateOf(false)}
+    fun refresh(like:Boolean?=null){
+        if(busy)return
+        busy=true;failed=false
+        scope.launch{
+            val result=withContext(Dispatchers.IO){runCatching{
+                if(like!=null)videoSignal(token,id,like,null)
+                JSONObject(videoRpc(token,"sera_video_metrics",JSONObject().put("p_video",id)))
+            }}
+            result.onSuccess{data=it}.onFailure{failed=true}
+            busy=false
+        }
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        TextButton(onClick={val current=data;if(current==null)refresh() else refresh(!current.optBoolean("liked_by_me"))},enabled=!busy){
+            val current=data
+            Text(if(current==null)stringResource(R.string.sera_vh_reactions) else stringResource(if(current.optBoolean("liked_by_me"))R.string.sera_vh_unlike_count else R.string.sera_vh_like_count,current.optLong("likes")))
+        }
+        TextButton(onClick={
+            val intent=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
+                type="text/plain";putExtra(android.content.Intent.EXTRA_TEXT,"https://sera.hisabtech.com/videos?clip="+Uri.encode(id))
+            }
+            runCatching{context.startActivity(android.content.Intent.createChooser(intent,null))}
+        }){Text(stringResource(R.string.share))}
+    }
+    if(failed)Text(stringResource(R.string.sera_vh_error),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
+    if(creator&&data?.has("reported_viewers")==true){
+        Text(stringResource(R.string.sera_vh_reported_viewers,data?.optLong("reported_viewers")?:0L),style=MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.sera_vh_reported_completion,data?.optLong("reached_90_percent")?:0L),style=MaterialTheme.typography.bodySmall)
     }
 }

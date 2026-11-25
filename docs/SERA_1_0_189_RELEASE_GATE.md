@@ -9,3 +9,6 @@ Database-level upload hold: restrictive RLS policies block authenticated reserva
 
 
 Hardening integrated: FFmpeg/FFprobe restricted to MOV/MP4 local input and local protocols, sanitized immutable attempt-specific output, moderator and cleanup path compatibility, updated encoder and path constraint fixtures. Saved/resume queries now request the bookmarked IDs directly in bounded pages and still require published status. Existing upload hold remains. No production migration or deployment. Worker host, real upload/review/playback QA and remaining creator/community features are still required.
+
+
+Staged creator/community layer: account-local caption draft, Android share links, private per-member reactions and client-reported progress milestones with creator-only aggregate statistics, and web signed TUS resumable transfer (6 MiB chunks, same-page in-memory checkpoint, confirmed offset progress). No new service or dependency. Existing database hold stays closed. This is not process-death/background resumption or verified watch time; native upload transport, creator drafts with media persistence, moderation staffing, production migration, reports/comments, adaptive renditions, recommendations and remaining approved features still need work. All new tests require CI.

@@ -14,4 +14,9 @@
 <string name="sera_vh_choose">MP4 ይምረጡ</string>
 <string name="sera_vh_invalid">እስከ 40 MB እና 120 ሰከንድ MP4 ይምረጡ።</string>
 <string name="sera_vh_caption">መግለጫ</string>
+<string name="sera_vh_reactions">ምላሾች</string>
+<string name="sera_vh_like_count">ወድጄዋለሁ · %1$d</string>
+<string name="sera_vh_unlike_count">አስወግድ · %1$d</string>
+<string name="sera_vh_reported_viewers">የተመዘገቡ ተመልካቾች፦ %1$d</string>
+<string name="sera_vh_reported_completion">90%% የደረሱ፦ %1$d</string>
 </resources>

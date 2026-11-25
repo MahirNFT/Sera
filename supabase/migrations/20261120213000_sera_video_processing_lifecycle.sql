@@ -75,3 +75,66 @@ DROP POLICY IF EXISTS sera_videos_upload_hold_update ON public.sera_videos;
 CREATE POLICY sera_videos_upload_hold_update ON public.sera_videos AS RESTRICTIVE FOR UPDATE TO authenticated USING (false) WITH CHECK (false);
 DROP POLICY IF EXISTS sera_video_source_upload_hold ON storage.objects;
 CREATE POLICY sera_video_source_upload_hold ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (bucket_id <> 'sera-video-media');
+
+
+-- Video interaction foundation. No direct access to viewer-level records.
+create table if not exists private.sera_video_signals(
+ video_id uuid not null references public.sera_videos(id) on delete cascade,
+ viewer_id uuid not null references auth.users(id) on delete cascade,
+ liked boolean not null default false,
+ max_position_seconds integer not null default 0 check(max_position_seconds between 0 and 120),
+ primary key(video_id,viewer_id)
+);
+alter table private.sera_video_signals enable row level security;
+revoke all on private.sera_video_signals from public,anon,authenticated;
+
+-- Authenticated members may only modify their own signal on a published clip.
+-- Watch position is client-reported, not independently verified watch time.
+create or replace function public.sera_video_signal(p_video uuid,p_like boolean default null,p_position integer default null)
+returns void language plpgsql security definer set search_path='' as $$
+declare viewer uuid := auth.uid();
+declare duration integer;
+begin
+ if viewer is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ select duration_seconds into duration from public.sera_videos where id=p_video and status='published';
+ if not found then raise exception 'Video unavailable' using errcode='42501'; end if;
+ if p_like is null and p_position is null then return; end if;
+ if p_position is not null and (duration is null or p_position < 3 or p_position > duration) then
+   raise exception 'Invalid playback position' using errcode='22023';
+ end if;
+ insert into private.sera_video_signals(video_id,viewer_id,liked,max_position_seconds)
+ values(p_video,viewer,coalesce(p_like,false),coalesce(p_position,0))
+ on conflict(video_id,viewer_id) do update
+ set liked=coalesce(p_like,private.sera_video_signals.liked),
+ max_position_seconds=greatest(coalesce(p_position,0),private.sera_video_signals.max_position_seconds);
+end;
+$$;
+revoke all on function public.sera_video_signal(uuid,boolean,integer) from public,anon;
+grant execute on function public.sera_video_signal(uuid,boolean,integer) to authenticated;
+
+-- Public-to-members aggregate reactions; creator-only progress aggregate.
+-- Never return viewer identifiers or individual playback histories.
+create or replace function public.sera_video_metrics(p_video uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare viewer uuid := auth.uid();
+declare author uuid;
+declare duration integer;
+declare result jsonb;
+begin
+ if viewer is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ select author_id,duration_seconds into author,duration from public.sera_videos where id=p_video and status='published';
+ if not found then raise exception 'Video unavailable' using errcode='42501'; end if;
+ select jsonb_build_object('likes',count(*) filter(where liked),
+  'liked_by_me',coalesce(bool_or(liked) filter(where viewer_id=viewer),false))
+ into result from private.sera_video_signals where video_id=p_video;
+ if author=viewer then
+  select result || jsonb_build_object(
+   'reported_viewers',count(*) filter(where max_position_seconds>=3),
+   'reached_90_percent',count(*) filter(where duration>0 and max_position_seconds>=3 and max_position_seconds*10>=duration*9))
+  into result from private.sera_video_signals where video_id=p_video;
+ end if;
+ return result;
+end;
+$$;
+revoke all on function public.sera_video_metrics(uuid) from public,anon;
+grant execute on function public.sera_video_metrics(uuid) to authenticated;

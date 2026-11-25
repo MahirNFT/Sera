@@ -14,4 +14,9 @@
 <string name="sera_vh_choose">MP4 filadhu</string>
 <string name="sera_vh_invalid">MP4 hanga 40 MB fi sekondii 120 filadhu.</string>
 <string name="sera_vh_caption">Ibsa</string>
+<string name="sera_vh_reactions">Deebii</string>
+<string name="sera_vh_like_count">Jaalladhu · %1$d</string>
+<string name="sera_vh_unlike_count">Haqi · %1$d</string>
+<string name="sera_vh_reported_viewers">Ilaaltota galmaa\'an: %1$d</string>
+<string name="sera_vh_reported_completion">90%% ga\'an: %1$d</string>
 </resources>

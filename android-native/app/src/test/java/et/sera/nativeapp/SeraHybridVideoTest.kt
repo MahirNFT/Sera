@@ -9,5 +9,6 @@ class SeraHybridVideoTest{
   assertEquals(5,seraVideoIdBatch(ids,1).size)
   assertTrue(seraVideoIdBatch(ids,2).isEmpty())
  }
+ @Test fun reportedProgressMilestones(){assertEquals(0,reportedVideoMilestone(2,100));assertEquals(1,reportedVideoMilestone(3,100));assertEquals(2,reportedVideoMilestone(50,100));assertEquals(3,reportedVideoMilestone(90,100))}
  @Test fun uploadBoundaries(){assertTrue(seraCreatorVideoValid("video/mp4",40_000_000,120_000));assertFalse(seraCreatorVideoValid("video/mp4",40_000_001,120_000));assertFalse(seraCreatorVideoValid("video/mp4",100,120_001));assertFalse(seraCreatorVideoValid("video/webm",100,1000))}
 }
