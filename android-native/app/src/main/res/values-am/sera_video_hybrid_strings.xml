@@ -57,4 +57,10 @@
 <string name="sera_vh_advanced">ከፍተኛ</string>
 <string name="sera_vh_chapter_help">በእያንዳንዱ መስመር ሰከንድ | ርዕስ። ከ0 ይጀምሩ። ከመታተሙ በፊት ይገመገማል።</string>
 <string name="sera_vh_learning_progress">የተመዘገበ ሂደት፦ %1$d%%</string>
+<string name="sera_vh_video_cv">የቪዲዮ ሲቪ</string>
+<string name="sera_vh_cv_edit">የቪዲዮ ሲቪ ያርትዑ</string>
+<string name="sera_vh_cv_remove">የቪዲዮ ሲቪ መለያ አስወግድ</string>
+<string name="sera_vh_cv_title">የሙያ ርዕስ</string>
+<string name="sera_vh_cv_visibility">ከግምገማ በኋላ ለገቡ የሴራ አባላት ይታያል። የግል መረጃ አያካትቱ።</string>
+<string name="sera_vh_cv_remove_notice">መለያውን ማስወገድ ቪዲዮውን አይሰርዝም።</string>
 </resources>

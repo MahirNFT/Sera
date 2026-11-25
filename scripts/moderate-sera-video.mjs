@@ -7,7 +7,7 @@ if (!["inspect","approve","reject"].includes(action) || !uuid.test(id || "")) th
 if (!operator || operator.length>120 || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw Error("Trusted operator identity and private credentials required.");
 if (action!=="inspect" && (!reason?.trim() || reason.length>500 || process.env.SERA_VIDEO_CONFIRM_REVIEW!==id)) throw Error("Provide review reason and confirm exact UUID using SERA_VIDEO_CONFIRM_REVIEW.");
 const db=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
-const {data:v,error}=await db.from("sera_videos").select("id,author_id,status,processed_storage_path,processed_byte_size,processed_at,economy_storage_path,economy_byte_size,chapters,learning_topic,learning_level,metadata_revision").eq("id",id).eq("status","pending_review").maybeSingle();
+const {data:v,error}=await db.from("sera_videos").select("id,author_id,status,processed_storage_path,processed_byte_size,processed_at,economy_storage_path,economy_byte_size,chapters,learning_topic,learning_level,metadata_revision,video_cv_title").eq("id",id).eq("status","pending_review").maybeSingle();
 if(error||!v)throw Error("No review-ready record.");
 const prefix=v.author_id+"/"+v.id+"/";
 const path=v.processed_storage_path;
@@ -21,7 +21,7 @@ if(v.economy_storage_path){
  if(error||Number(copy?.size)!==Number(v.economy_byte_size))throw Error("Economy rendition missing or changed.");
 }
 if(action==="inspect"){
- console.log("Review chapter and lesson metadata:",JSON.stringify({chapters:v.chapters,topic:v.learning_topic,level:v.learning_level,revision:v.metadata_revision}));
+ console.log("Review chapter and lesson metadata:",JSON.stringify({chapters:v.chapters,topic:v.learning_topic,level:v.learning_level,revision:v.metadata_revision,videoCV:v.video_cv_title}));
  const {data,error}=await bucket.createSignedUrl(path,300);
  if(error||!data?.signedUrl)throw Error("Cannot create private review URL.");
  console.log("Private 5-minute review URL (do not share):",data.signedUrl);

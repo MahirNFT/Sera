@@ -190,6 +190,15 @@ begin
  begin perform public.sera_video_metadata_set((select published_id from video_privacy_fixture),'[]'::jsonb,'changed','advanced');raise exception 'Unauthorized metadata change';
  exception when insufficient_privilege then null;end;
 end $learning$;
+do $cv_and_media$
+begin
+ begin perform public.sera_video_cv_set((select published_id from video_privacy_fixture),'Other profile');raise exception 'Foreign Video CV change';
+ exception when insufficient_privilege then null;end;
+ if public.sera_video_media_comment_target((select draft_id from video_privacy_fixture),null) then raise exception 'Draft media target exposed';end if;
+ if not public.sera_video_media_comment_target((select published_id from video_privacy_fixture),null) then raise exception 'Published media target missing';end if;
+ begin perform * from public.sera_comment_media_queue;raise exception 'Private media queue exposed';
+ exception when insufficient_privilege then null;end;
+end $cv_and_media$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
 set local role authenticated;

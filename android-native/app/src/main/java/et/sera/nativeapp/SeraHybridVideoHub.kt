@@ -27,7 +27,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import org.json.JSONArray
 
-internal data class SeraHubVideo(val id:String,val path:String,val caption:String,val duration:Int,val status:String,val economyPath:String="",val topic:String="",val level:String="",val reportedProgress:Int=0,val chapters:List<SeraVideoChapter> = emptyList())
+internal data class SeraHubVideo(val id:String,val path:String,val caption:String,val duration:Int,val status:String,val economyPath:String="",val topic:String="",val level:String="",val reportedProgress:Int=0,val chapters:List<SeraVideoChapter> = emptyList(),val cvTitle:String="")
 internal fun seraHubVideoFilter(own:Boolean,userId:String):String {
     if(own)require(Regex("^[0-9a-fA-F-]{36}$").matches(userId))
     return if(own)"author_id=eq.$userId&order=created_at.desc,id.desc" else "status=eq.published&order=published_at.desc,id.desc"
@@ -39,12 +39,12 @@ private fun hubRows(token:String,userId:String,own:Boolean,page:Int,ids:List<Str
     if(ids!=null&&ids.isEmpty())return emptyList()
     val idFilter=ids?.let{"&id=in.("+it.joinToString(",")+")"}.orEmpty()
     val offset=if(ids==null)page*20 else 0
-    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,processed_storage_path,economy_storage_path,caption,duration_seconds,status,chapters,learning_topic,learning_level&"+seraHubVideoFilter(own,userId)+idFilter+"&limit=20&offset="+offset
+    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,processed_storage_path,economy_storage_path,caption,duration_seconds,status,chapters,learning_topic,learning_level,video_cv_title&"+seraHubVideoFilter(own,userId)+idFilter+"&limit=20&offset="+offset
     val request=Request.Builder().url(url).header("apikey",BuildConfig.SUPABASE_ANON_KEY).header("Authorization","Bearer $token").build()
     return SeraHttp.client.newCall(request).execute().use{response->
         check(response.isSuccessful)
         val rows=JSONArray(response.body?.string()?:error("Empty response"))
-        (0 until rows.length()).map{index->rows.getJSONObject(index).let{SeraHubVideo(it.getString("id"),it.optString("processed_storage_path").takeUnless{value->value=="null"}.orEmpty(),it.optString("caption"),it.optInt("duration_seconds"),it.getString("status"),it.optString("economy_storage_path").takeUnless{value->value=="null"}.orEmpty(),it.optString("learning_topic").takeUnless{value->value=="null"}.orEmpty(),it.optString("learning_level").takeUnless{value->value=="null"}.orEmpty(),0,readSeraChapters(it.optJSONArray("chapters")))}}
+        (0 until rows.length()).map{index->rows.getJSONObject(index).let{SeraHubVideo(it.getString("id"),it.optString("processed_storage_path").takeUnless{value->value=="null"}.orEmpty(),it.optString("caption"),it.optInt("duration_seconds"),it.getString("status"),it.optString("economy_storage_path").takeUnless{value->value=="null"}.orEmpty(),it.optString("learning_topic").takeUnless{value->value=="null"}.orEmpty(),it.optString("learning_level").takeUnless{value->value=="null"}.orEmpty(),0,readSeraChapters(it.optJSONArray("chapters")),it.optString("video_cv_title").takeUnless{value->value=="null"}.orEmpty())}}
     }
 }
 private class VideoLocal(context:Context,userId:String){
@@ -109,6 +109,8 @@ private class VideoLocal(context:Context,userId:String){
                         Text("${video.duration} s",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(tab==3)Text(video.status.replace('_',' '),style=MaterialTheme.typography.labelMedium)
                         if(tab==3&&video.status=="pending_review")SeraLessonEditor(token,video){revision++}
+                        if(tab==3&&(video.status=="pending_review"||video.status=="published"&&video.cvTitle.isNotBlank()))SeraVideoCvEditor(token,video){revision++}
+                        if(video.cvTitle.isNotBlank())Text(stringResource(R.string.sera_vh_video_cv)+" · "+video.cvTitle,style=MaterialTheme.typography.labelLarge)
                         if(tab==6&&video.topic.isNotBlank()){
                             Text(video.topic,style=MaterialTheme.typography.labelLarge)
                             val levelLabel=when(video.level){"advanced"->R.string.sera_vh_advanced;"intermediate"->R.string.sera_vh_intermediate;else->R.string.sera_vh_beginner}

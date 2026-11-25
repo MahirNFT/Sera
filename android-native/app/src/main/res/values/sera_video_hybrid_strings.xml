@@ -57,4 +57,10 @@
 <string name="sera_vh_advanced">Advanced</string>
 <string name="sera_vh_chapter_help">One chapter per line: seconds | title. Start at 0; leave blank for no chapters. Metadata is reviewed before publication.</string>
 <string name="sera_vh_learning_progress">Reported progress: %1$d%%</string>
+<string name="sera_vh_video_cv">Video CV</string>
+<string name="sera_vh_cv_edit">Edit Video CV</string>
+<string name="sera_vh_cv_remove">Remove Video CV label</string>
+<string name="sera_vh_cv_title">Professional title (optional)</string>
+<string name="sera_vh_cv_visibility">A Video CV is visible to signed-in Sera members after review. Do not include private contact or identity details.</string>
+<string name="sera_vh_cv_remove_notice">Removing the label does not delete the published video.</string>
 </resources>
