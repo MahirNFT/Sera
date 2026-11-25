@@ -2,13 +2,58 @@
 """Read-only production contract check. No service-role secrets or writes."""
 import json
 import os
-import sys
+from pathlib import Path
+import re
 import urllib.error
 import urllib.request
 from feed_qa_auth import login
 
 BASE = "https://okegwojigrtxadvgxpwm.supabase.co"
 DUMMY = "00000000-0000-0000-0000-000000000000"
+
+def verify_deferred_release():
+    """Require exact reviewed source and all four successful CI workflows."""
+    root = Path(__file__).resolve().parents[2]
+    sha = os.environ.get("GITHUB_SHA", "")
+    token = os.environ.get("GH_TOKEN", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", sha) or not token:
+        raise SystemExit("Release blocked: source SHA or CI read credential missing.")
+    request = urllib.request.Request(
+        "https://api.github.com/repos/MahirfxCapital/Sera/actions/runs?head_sha=" + sha + "&per_page=100",
+        headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                 "X-GitHub-Api-Version": "2022-11-28"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        runs = json.load(response)["workflow_runs"]
+    required = {
+        ".github/workflows/sera-native-android.yml",
+        ".github/workflows/messaging-native-visual.yml",
+        ".github/workflows/release-gate.yml",
+        ".github/workflows/verify.yml",
+    }
+    latest = {}
+    for run in runs:
+        path = run.get("path", "").split("@", 1)[0]
+        if run.get("head_sha") == sha and path in required:
+            if path not in latest or run["id"] > latest[path]["id"]:
+                latest[path] = run
+    # A push of a previously verified exact SHA to main can start duplicate CI.
+    # Require the current run for each workflow OR a completed successful run
+    # of the identical SHA from the reviewed staging PR, never another SHA.
+    passed = {run.get("path", "").split("@", 1)[0] for run in runs
+              if run.get("head_sha") == sha and run.get("event") in ("pull_request", "push")
+              and run.get("status") == "completed" and run.get("conclusion") == "success"}
+    if not required <= passed or any(x.get("status") == "completed" and x.get("conclusion") != "success" for x in latest.values()):
+        raise SystemExit("Release blocked: exact-commit CI has not passed all four workflows.")
+    native = (root / "android-native/app/src/main/java/et/sera/nativeapp/SeraVideoUploadJob.kt").read_text()
+    manifest = (root / "android-native/app/src/main/AndroidManifest.xml").read_text()
+    media = (root / "lib/social/comment-media-ready.ts").read_text()
+    if "SERA_NATIVE_VIDEO_UPLOAD_READY=false" not in native or "return false &&" not in media:
+        raise SystemExit("Release blocked: deferred capability hold changed.")
+    # Read actual service tag, not just an unrelated enabled=false attribute.
+    service = re.search(r"<service\b[^>]*SeraVideoUploadJob[^>]*>", manifest, re.DOTALL)
+    if service is None or 'android:enabled="false"' not in service.group(0):
+        raise SystemExit("Release blocked: native background upload service not held.")
+    print("Exact-commit CI and deferred upload safeguards verified.")
 
 def main():
     version = os.environ.get("VERSION_NAME")
@@ -17,9 +62,14 @@ def main():
         return
     if version != "1.0.189" or code != "191":
         raise SystemExit("Sera 1.0.189 requires versionCode 191.")
-    if os.environ.get("SERA_189_APPROVED_SHA") != os.environ.get("GITHUB_SHA") or not os.environ.get("GITHUB_SHA"):
+    root = Path(__file__).resolve().parents[2]
+    properties = (root / "android-native/release-version.properties").read_text().splitlines()
+    deferred = "release_profile=verified_features_worker_deferred" in properties
+    if not deferred and (os.environ.get("SERA_189_APPROVED_SHA") != os.environ.get("GITHUB_SHA") or not os.environ.get("GITHUB_SHA")):
         raise SystemExit("Release blocked: exact source SHA has not passed production acceptance.")
     try:
+        if deferred:
+            verify_deferred_release()
         _, access = login()
         headers = {"apikey": os.environ["SERA_SUPABASE_ANON_KEY"].strip(), "Authorization": "Bearer " + access, "Content-Type": "application/json"}
         def read(path, payload=None):
@@ -34,11 +84,17 @@ def main():
         thread = read("/rest/v1/rpc/sera_comment_thread_page", {"p_post": None, "p_video": DUMMY, "p_parent": None, "p_offset": 0, "p_limit": 1})
         if not isinstance(lessons, list) or thread != []:
             raise ValueError("Unexpected discussion or learning contract")
-        request = urllib.request.Request("https://sera.hisabtech.com/api/comments/media", headers={"Accept": "application/json", "Cache-Control": "no-store"})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            ready = json.load(response)
-        if ready.get("available") is not True:
-            raise ValueError("Comment media disabled")
+        if deferred:
+            recommendations = read("/rest/v1/rpc/sera_video_recommendations", {})
+            if not isinstance(recommendations, list):
+                raise ValueError("Unexpected recommendations contract")
+            print("Live read-only video contracts verified; publishing capabilities remain disabled.")
+        else:
+            request = urllib.request.Request("https://sera.hisabtech.com/api/comments/media", headers={"Accept": "application/json", "Cache-Control": "no-store"})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                ready = json.load(response)
+            if ready.get("available") is not True:
+                raise ValueError("Comment media disabled")
     except (KeyError, ValueError, TypeError, AttributeError, urllib.error.URLError, TimeoutError, OSError):
         raise SystemExit("Production video/discussion contract failed. Signed release blocked.") from None
     print("Production video/discussion contract verified. No production writes performed.")

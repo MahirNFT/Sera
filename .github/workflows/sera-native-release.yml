@@ -53,6 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -105,6 +106,7 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
       - name: Require production acceptance for Video Signature
         env:
+          GH_TOKEN: ${{ github.token }}
           SERA_189_APPROVED_SHA: ${{ vars.SERA_189_APPROVED_SHA }}
           SERA_E2E_OWNER_EMAIL: ${{ secrets.SERA_E2E_OWNER_EMAIL }}
           SERA_E2E_OWNER_PASSWORD: ${{ secrets.SERA_E2E_OWNER_PASSWORD }}

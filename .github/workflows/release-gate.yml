@@ -40,6 +40,8 @@ jobs:
           node --check scripts/audit-sera-comment-media-orphans.mjs
           node --check scripts/check-sera-video-worker.mjs
           node scripts/check-sera-video-worker.mjs
+      - name: Validate signed release preflight syntax
+        run: python3 -m py_compile android-native/scripts/video_release_preflight.py
       - name: TypeScript
         run: npm run typecheck
       - name: Lint
