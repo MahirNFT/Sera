@@ -7,7 +7,7 @@ import { VideoReactionButton } from "./VideoReactionButton";
 
 export type VideoFeedItem = {
   id: string; authorId: string; name: string; photo: string | null;
-  caption: string; src: string; publishedAt: string;
+  caption: string; src: string; publishedAt: string; cvTitle?: string | null;
 };
 export function VideoFeed({ videos }: { videos: VideoFeedItem[]; userId: string }) {
   const [active, setActive] = useState(0);
@@ -67,7 +67,7 @@ export function VideoFeed({ videos }: { videos: VideoFeedItem[]; userId: string 
         </div>
         <div className="sera-video-caption">
           <Link className="sera-video-author" href={"/members/"+video.authorId}><MemberAvatar name={video.name} photo={video.photo} size={36}/><strong>{video.name}</strong></Link>
-          <p>{video.caption}</p><time dateTime={video.publishedAt}>{video.publishedAt ? new Date(video.publishedAt).toLocaleDateString() : ""}</time>
+          {video.cvTitle&&<strong>Video CV · {video.cvTitle}</strong>}<p>{video.caption}</p><time dateTime={video.publishedAt}>{video.publishedAt ? new Date(video.publishedAt).toLocaleDateString() : ""}</time>
         </div>
       </div>
     </article>)}

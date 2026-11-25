@@ -57,4 +57,10 @@
 <string name="sera_vh_advanced">Sadarkaa olaanaa</string>
 <string name="sera_vh_chapter_help">Sarara tokkoof sekondii | mata duree. 0 irraa jalqabi. Maxxansaan dura ni sakatta\'ama.</string>
 <string name="sera_vh_learning_progress">Guddina galmaa\'e: %1$d%%</string>
+<string name="sera_vh_video_cv">CV viidiyoo</string>
+<string name="sera_vh_cv_edit">CV viidiyoo gulaali</string>
+<string name="sera_vh_cv_remove">Mallattoo CV haqi</string>
+<string name="sera_vh_cv_title">Mata duree ogummaa</string>
+<string name="sera_vh_cv_visibility">CV viidiyoo erga sakatta\'amee miseensota Sera seensaniif mul\'ata. Odeeffannoo dhuunfaa hin dabaliin.</string>
+<string name="sera_vh_cv_remove_notice">Mallattoo haquun viidiyoo hin haqu.</string>
 </resources>

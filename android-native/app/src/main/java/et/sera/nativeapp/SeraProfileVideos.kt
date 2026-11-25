@@ -13,16 +13,16 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONArray
 
-private data class ProfileVideo(val id:String,val path:String,val caption:String,val duration:Int)
+private data class ProfileVideo(val id:String,val path:String,val caption:String,val duration:Int,val cvTitle:String="")
 private fun loadProfileVideos(token:String,userId:String?,page:Int):List<ProfileVideo>{
     require(userId==null || Regex("^[0-9a-fA-F-]{36}$").matches(userId))
     val authorFilter=userId?.let{"&author_id=eq.$it"}.orEmpty()
-    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,processed_storage_path,caption,duration_seconds${authorFilter}&status=eq.published&processed_storage_path=not.is.null&order=published_at.desc,id.desc&limit=20&offset=${page*20}"
+    val url=BuildConfig.SUPABASE_URL.trimEnd('/')+"/rest/v1/sera_videos?select=id,processed_storage_path,caption,duration_seconds,video_cv_title${authorFilter}&status=eq.published&processed_storage_path=not.is.null&order=published_at.desc,id.desc&limit=20&offset=${page*20}"
     val request=Request.Builder().url(url).header("apikey",BuildConfig.SUPABASE_ANON_KEY).header("Authorization","Bearer $token").build()
     return SeraHttp.client.newCall(request).execute().use{response->
         check(response.isSuccessful)
         val rows=JSONArray(response.body?.string()?:error("Empty video response"))
-        (0 until rows.length()).map{index->rows.getJSONObject(index).let{ProfileVideo(it.getString("id"),it.getString("processed_storage_path"),it.optString("caption"),it.optInt("duration_seconds"))}}
+        (0 until rows.length()).map{index->rows.getJSONObject(index).let{ProfileVideo(it.getString("id"),it.getString("processed_storage_path"),it.optString("caption"),it.optInt("duration_seconds"),it.optString("video_cv_title").takeUnless{v->v=="null"}.orEmpty())}}
     }
 }
 
@@ -49,6 +49,7 @@ private fun loadProfileVideos(token:String,userId:String?,page:Int):List<Profile
     items.forEach{video->
         Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){
             Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                if(video.cvTitle.isNotBlank())Text(stringResource(R.string.sera_vh_video_cv)+" · "+video.cvTitle,style=MaterialTheme.typography.labelLarge)
                 Text(video.caption.ifBlank{"Video"},style=MaterialTheme.typography.titleSmall)
                 Text("${video.duration.coerceAtLeast(0)} seconds",style=MaterialTheme.typography.labelSmall)
                 TextButton(enabled=!opening,onClick={

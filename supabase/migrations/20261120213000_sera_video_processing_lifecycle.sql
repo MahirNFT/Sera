@@ -438,3 +438,79 @@ begin
 end;$$;
 revoke all on function public.sera_learning_feed(integer) from public,anon;
 grant execute on function public.sera_learning_feed(integer) to authenticated;
+
+
+-- Video CV is an optional professional designation on a reviewed member-visible
+-- video. It is not an identity verification or a private application attachment.
+alter table public.sera_videos add column if not exists video_cv_title text;
+alter table public.sera_videos drop constraint if exists sera_video_cv_title_guard;
+alter table public.sera_videos add constraint sera_video_cv_title_guard check(video_cv_title is null or char_length(btrim(video_cv_title)) between 1 and 100);
+create index if not exists sera_video_cv_feed on public.sera_videos(published_at desc,id desc) where status='published' and video_cv_title is not null;
+create or replace function public.sera_video_cv_set(p_video uuid,p_title text)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not private.account_verified() then raise exception 'Authentication required' using errcode='42501';end if;
+ if p_title is not null and char_length(btrim(p_title)) not between 1 and 100 then raise exception 'Invalid professional title' using errcode='22023';end if;
+ update public.sera_videos set video_cv_title=btrim(p_title),metadata_revision=metadata_revision+1
+ where id=p_video and author_id=auth.uid() and (status='pending_review' or (status='published' and p_title is null));
+ if not found then raise exception 'Video CV unavailable for editing' using errcode='42501';end if;
+end;$$;
+revoke all on function public.sera_video_cv_set(uuid,text) from public,anon;
+grant execute on function public.sera_video_cv_set(uuid,text) to authenticated;
+
+-- Media comments are quarantined, not published by the upload route.
+-- Separate review and visibility integration is required before activation.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('sera-comment-media-private','sera-comment-media-private',false,2000000,array['image/webp','image/gif'])
+on conflict(id) do update set public=false,file_size_limit=2000000,allowed_mime_types=array['image/webp','image/gif'];
+drop policy if exists sera_comment_media_hold on storage.objects;
+create policy sera_comment_media_hold on storage.objects as restrictive for all to authenticated
+using(bucket_id<>'sera-comment-media-private') with check(bucket_id<>'sera-comment-media-private');
+drop policy if exists sera_comment_media_anon_hold on storage.objects;
+create policy sera_comment_media_anon_hold on storage.objects as restrictive for all to anon
+using(bucket_id<>'sera-comment-media-private') with check(bucket_id<>'sera-comment-media-private');
+create table if not exists public.sera_comment_media_queue(
+ id uuid primary key default gen_random_uuid(),
+ owner_id uuid not null references auth.users(id) on delete cascade,
+ post_id uuid references public.posts(id) on delete cascade,
+ video_id uuid references public.sera_videos(id) on delete cascade,
+ parent_id uuid,
+ body text not null default '' check(char_length(body)<=1000),
+ kind text not null check(kind in ('image','sticker','gif')),
+ path text not null unique,
+ mime_type text not null check(mime_type in ('image/webp','image/gif')),
+ bytes integer not null check(bytes between 1 and 2000000),
+ status text not null default 'reserved' check(status in ('reserved','pending_review','rejected')),
+ created_at timestamptz not null default now(),
+ check((post_id is null)<>(video_id is null)),
+ check((kind='gif' and mime_type='image/gif') or (kind in ('image','sticker') and mime_type='image/webp')),
+ check(path=owner_id::text||'/'||id::text||case when mime_type='image/gif' then '.gif' else '.webp' end)
+);
+alter table public.sera_comment_media_queue enable row level security;
+revoke all on public.sera_comment_media_queue from public,anon,authenticated;
+grant select,insert,update,delete on public.sera_comment_media_queue to service_role;
+
+-- Used only with a member token, for video replies whose parent is private.
+create or replace function public.sera_video_media_comment_target(p_video uuid,p_parent uuid default null)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+begin
+ return auth.uid() is not null and private.account_verified()
+ and exists(select 1 from public.sera_videos where id=p_video and status='published')
+ and (p_parent is null or exists(select 1 from private.sera_video_comments c
+ where c.id=p_parent and c.video_id=p_video and c.parent_id is null and not c.hidden));
+end;$$;
+revoke all on function public.sera_video_media_comment_target(uuid,uuid) from public,anon;
+grant execute on function public.sera_video_media_comment_target(uuid,uuid) to authenticated;
+
+-- Service-only reservation serializes per-owner quota enforcement.
+create or replace function public.sera_comment_media_reserve(p_id uuid,p_owner uuid,p_post uuid,p_video uuid,p_parent uuid,p_body text,p_kind text,p_path text,p_mime text,p_bytes integer)
+returns void language plpgsql security invoker set search_path='' as $$
+begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_owner::text,192));
+ if (select count(*) from public.sera_comment_media_queue where owner_id=p_owner and created_at>now()-interval '1 day')>=10 then
+  raise exception 'Daily media comment limit' using errcode='22023';end if;
+ insert into public.sera_comment_media_queue(id,owner_id,post_id,video_id,parent_id,body,kind,path,mime_type,bytes)
+ values(p_id,p_owner,p_post,p_video,p_parent,p_body,p_kind,p_path,p_mime,p_bytes);
+end;$$;
+revoke all on function public.sera_comment_media_reserve(uuid,uuid,uuid,uuid,uuid,text,text,text,text,integer) from public,anon,authenticated;
+grant execute on function public.sera_comment_media_reserve(uuid,uuid,uuid,uuid,uuid,text,text,text,text,integer) to service_role;
