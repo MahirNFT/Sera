@@ -45,11 +45,11 @@ export async function POST(request:NextRequest){
  try{
   const result=await bucket.upload(path,media.bytes,{contentType:media.mime,upsert:false});if(result.error)throw Error("Upload failed");
   const stored=await bucket.info(path);if(stored.error||Number(stored.data?.size)!==media.bytes.length)throw Error("Storage verification failed");
-  const updated=await writer.from("sera_comment_media_queue").update({status:"pending_review",content_sha256:createHash("sha256").update(media.bytes).digest("hex")}).eq("id",id).eq("owner_id",user.id).eq("status","reserved").select("id").single();
+  const updated=await writer.from("sera_comment_media_queue").update({status:"pending_review",content_sha256:createHash("sha256").update(media.bytes).digest("hex")}).eq("id",id).eq("owner_id",user.id).eq("status","reserved").is("removed_at",null).select("id").single();
   if(updated.error||!updated.data)throw Error("Review queue failed");
   return NextResponse.json({id,status:"pending_review"},{status:202,headers:{"Cache-Control":"no-store"}});
  }catch{
-  const removed=await bucket.remove([path]);if(!removed.error)await writer.from("sera_comment_media_queue").delete().eq("id",id).eq("status","reserved");
+  // Ambiguous finalization must not delete potentially approved bytes. Leave private row/object for offline reconciliation.
   return fail("Attachment submission failed. Nothing was published.",503);
  }
 }

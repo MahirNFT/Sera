@@ -236,6 +236,16 @@ begin
  if public.sera_comment_media_reply_target(null,(select draft_id from video_privacy_fixture),root) then raise exception 'Foreign media parent accepted';end if;
  if jsonb_array_length(public.sera_comment_thread_page(null,vid,root,0,20))<>0 then raise exception 'Unexpected reply rows';end if;
 end $media_root$;
+do $media_text$
+declare vid uuid:=(select published_id from video_privacy_fixture);root uuid;reply uuid;
+begin
+ select (x->>'id')::uuid into root from jsonb_array_elements(public.sera_comment_thread_page(null,vid,null,0,20)) x where x->>'kind'='image' limit 1;
+ reply:=public.sera_media_text_reply_add(null,vid,root,'Text reply to approved image');
+ if not exists(select 1 from jsonb_array_elements(public.sera_comment_thread_page(null,vid,root,0,20)) x where x->>'id'=reply::text and x->>'kind'='text') then raise exception 'Text reply missing';end if;
+ begin perform public.sera_media_text_reply_add(null,vid,reply,'Nested');raise exception 'Nested reply accepted';exception when insufficient_privilege then null;end;
+ perform public.sera_media_text_reply_remove(reply);
+ if jsonb_array_length(public.sera_comment_thread_page(null,vid,root,0,20))<>0 then raise exception 'Removed reply exposed';end if;
+end $media_text$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
 set local role authenticated;

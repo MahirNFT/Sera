@@ -745,3 +745,85 @@ begin
   order by created_at desc,id desc,kind limit p_limit offset p_offset
  ) x),'[]'::jsonb);
 end;$$;
+
+-- Private one-level text replies to approved attachment roots.
+create table if not exists private.sera_media_text_replies(
+ id uuid primary key default gen_random_uuid(),
+ parent_id uuid not null references public.sera_comment_media_queue(id) on delete cascade,
+ author_id uuid not null references auth.users(id) on delete cascade,
+ body text not null check(char_length(btrim(body)) between 1 and 1000),
+ created_at timestamptz not null default now(),hidden boolean not null default false
+);
+create index if not exists sera_media_text_reply_page on private.sera_media_text_replies(parent_id,created_at desc,id desc);
+create index if not exists sera_media_text_reply_author on private.sera_media_text_replies(author_id,created_at desc);
+alter table private.sera_media_text_replies enable row level security;
+revoke all on private.sera_media_text_replies from public,anon,authenticated;
+create table if not exists private.sera_media_text_reply_reports(
+ reply_id uuid not null references private.sera_media_text_replies(id) on delete cascade,
+ reporter_id uuid not null references auth.users(id) on delete cascade,
+ created_at timestamptz not null default now(),primary key(reply_id,reporter_id)
+);
+alter table private.sera_media_text_reply_reports enable row level security;
+revoke all on private.sera_media_text_reply_reports from public,anon,authenticated;
+create or replace function public.sera_media_text_reply_add(p_post uuid,p_video uuid,p_parent uuid,p_body text)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare viewer uuid:=auth.uid();declare result uuid;
+begin
+ if viewer is null or not private.account_verified() or (p_post is null)=(p_video is null)
+ or not private.sera_comment_media_root_visible(p_post,p_video,p_parent) then raise exception 'Reply target unavailable' using errcode='42501';end if;
+ if p_body is null or char_length(btrim(p_body)) not between 1 and 1000 then raise exception 'Invalid reply' using errcode='22023';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(viewer::text,193));
+ if (select count(*) from private.sera_media_text_replies where author_id=viewer and created_at>now()-interval '1 minute')>=5 then raise exception 'Reply rate limit' using errcode='22023';end if;
+ insert into private.sera_media_text_replies(parent_id,author_id,body) values(p_parent,viewer,btrim(p_body)) returning id into result;
+ return result;
+end;$$;
+create or replace function public.sera_media_text_reply_remove(p_reply uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501';end if;
+ update private.sera_media_text_replies set hidden=true where id=p_reply and author_id=auth.uid() and not hidden;
+ if not found then raise exception 'Reply unavailable' using errcode='42501';end if;
+end;$$;
+create or replace function public.sera_media_text_reply_report(p_reply uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from private.sera_media_text_replies r join public.sera_comment_media_queue q on q.id=r.parent_id
+ where r.id=p_reply and not r.hidden and private.sera_social_visible(auth.uid(),r.author_id)
+ and private.sera_comment_media_root_visible(q.post_id,q.video_id,q.id)) then raise exception 'Reply unavailable' using errcode='42501';end if;
+ insert into private.sera_media_text_reply_reports(reply_id,reporter_id) values(p_reply,auth.uid()) on conflict do nothing;
+end;$$;
+revoke all on function public.sera_media_text_reply_add(uuid,uuid,uuid,text),public.sera_media_text_reply_remove(uuid),public.sera_media_text_reply_report(uuid) from public,anon;
+grant execute on function public.sera_media_text_reply_add(uuid,uuid,uuid,text),public.sera_media_text_reply_remove(uuid),public.sera_media_text_reply_report(uuid) to authenticated;
+
+create or replace function public.sera_comment_thread_page(p_post uuid,p_video uuid,p_parent uuid,p_offset integer default 0,p_limit integer default 20)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare viewer uuid:=auth.uid();
+begin
+ if viewer is null then raise exception 'Authentication required' using errcode='42501';end if;
+ if (p_post is null)=(p_video is null) or p_offset is null or p_offset not between 0 and 1000 or p_limit is null or p_limit not between 1 and 51 then raise exception 'Invalid page' using errcode='22023';end if;
+ if p_post is not null and not exists(select 1 from public.posts p where p.id=p_post and p.status='published' and private.can_read_post(p.id)) then return '[]'::jsonb;end if;
+ if p_video is not null and not exists(select 1 from public.sera_videos v where v.id=p_video and v.status='published' and private.sera_social_visible(viewer,v.author_id)) then return '[]'::jsonb;end if;
+ if p_parent is not null and not (
+  private.sera_comment_media_root_visible(p_post,p_video,p_parent) or (p_post is not null and exists(select 1 from public.post_comments c where c.id=p_parent and c.post_id=p_post and c.parent_id is null and private.sera_social_visible(viewer,c.author_id)))
+  or (p_video is not null and exists(select 1 from private.sera_video_comments c where c.id=p_parent and c.video_id=p_video and c.parent_id is null and not c.hidden and private.sera_social_visible(viewer,c.author_id)))
+ ) then return '[]'::jsonb;end if;
+ return coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc,x.id desc,x.kind) from(
+  select * from (
+   select c.id,c.author_id,c.parent_id,c.body,c.created_at,'text'::text as kind,c.author_id=viewer as mine
+    from public.post_comments c where p_post is not null and c.post_id=p_post and c.parent_id is not distinct from p_parent and private.sera_social_visible(viewer,c.author_id)
+   union all
+   select c.id,c.author_id,c.parent_id,c.body,c.created_at,'text'::text,c.author_id=viewer
+    from private.sera_video_comments c where p_video is not null and c.video_id=p_video and c.parent_id is not distinct from p_parent and not c.hidden and private.sera_social_visible(viewer,c.author_id)
+   union all
+   select q.id,q.owner_id,q.parent_id,q.body,q.created_at,q.kind,q.owner_id=viewer
+    from public.sera_comment_media_queue q where ((p_post is not null and q.post_id=p_post) or (p_video is not null and q.video_id=p_video)) and q.parent_id is not distinct from p_parent and private.sera_comment_media_visible(q)
+   union all
+   select r.id,r.author_id,r.parent_id,r.body,r.created_at,'text'::text,r.author_id=viewer
+   from private.sera_media_text_replies r
+   where p_parent is not null and r.parent_id=p_parent and not r.hidden
+   and private.sera_social_visible(viewer,r.author_id)
+   and private.sera_comment_media_root_visible(p_post,p_video,p_parent)
+  ) unified
+  order by created_at desc,id desc,kind limit p_limit offset p_offset
+ ) x),'[]'::jsonb);
+end;$$;
