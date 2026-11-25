@@ -47,4 +47,14 @@
 <string name="sera_vh_playlist_empty">በመጀመሪያ ስብስብ ፍጠር</string>
 <string name="sera_vh_quality_economy">ዳታ ቆጣቢ ጥራት</string>
 <string name="sera_vh_quality_standard">መደበኛ ጥራት</string>
+<string name="sera_vh_chapters">ምዕራፎች</string>
+<string name="sera_vh_choose_chapter">ምዕራፍ ይምረጡ</string>
+<string name="sera_vh_learning">ትምህርት</string>
+<string name="sera_vh_edit_lesson">ትምህርትና ምዕራፎችን ያርትዑ</string>
+<string name="sera_vh_topic">የትምህርት ርዕስ</string>
+<string name="sera_vh_beginner">ጀማሪ</string>
+<string name="sera_vh_intermediate">መካከለኛ</string>
+<string name="sera_vh_advanced">ከፍተኛ</string>
+<string name="sera_vh_chapter_help">በእያንዳንዱ መስመር ሰከንድ | ርዕስ። ከ0 ይጀምሩ። ከመታተሙ በፊት ይገመገማል።</string>
+<string name="sera_vh_learning_progress">የተመዘገበ ሂደት፦ %1$d%%</string>
 </resources>

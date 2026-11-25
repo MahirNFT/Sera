@@ -61,7 +61,7 @@ begin
  exception when check_violation then null; end;
 end $path$;
 
-update public.sera_videos set duration_seconds=100 where id=(select published_id from video_privacy_fixture);
+update public.sera_videos set duration_seconds=100,learning_topic='QA lesson',learning_level='beginner',chapters='[{"start":0,"title":"Intro"}]'::jsonb where id=(select published_id from video_privacy_fixture);
 
 -- The creator can access original uploads and their own records.
 select set_config('request.jwt.claims',
@@ -182,6 +182,14 @@ begin
  perform public.sera_video_playlist_delete(list);
  if jsonb_array_length(public.sera_video_playlist_list())<>0 then raise exception 'Deletion failed';end if;
 end $playlist$;
+do $learning$
+declare lessons jsonb;
+begin
+ lessons:=public.sera_learning_feed(0);
+ if jsonb_array_length(lessons)<>1 or lessons->0->>'reported_progress' is distinct from '95' then raise exception 'Learning visibility or progress incorrect';end if;
+ begin perform public.sera_video_metadata_set((select published_id from video_privacy_fixture),'[]'::jsonb,'changed','advanced');raise exception 'Unauthorized metadata change';
+ exception when insufficient_privilege then null;end;
+end $learning$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
 set local role authenticated;

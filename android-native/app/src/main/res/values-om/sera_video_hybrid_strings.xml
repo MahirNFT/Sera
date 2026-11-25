@@ -47,4 +47,14 @@
 <string name="sera_vh_playlist_empty">Dura tarree uumi</string>
 <string name="sera_vh_quality_economy">Qulqullina daataa qusatu</string>
 <string name="sera_vh_quality_standard">Qulqullina idilee</string>
+<string name="sera_vh_chapters">Boqonnaawwan</string>
+<string name="sera_vh_choose_chapter">Boqonnaa filadhu</string>
+<string name="sera_vh_learning">Barnoota</string>
+<string name="sera_vh_edit_lesson">Barnootaa fi boqonnaa gulaali</string>
+<string name="sera_vh_topic">Mata duree barnootaa</string>
+<string name="sera_vh_beginner">Jalqabaa</string>
+<string name="sera_vh_intermediate">Giddugaleessa</string>
+<string name="sera_vh_advanced">Sadarkaa olaanaa</string>
+<string name="sera_vh_chapter_help">Sarara tokkoof sekondii | mata duree. 0 irraa jalqabi. Maxxansaan dura ni sakatta\'ama.</string>
+<string name="sera_vh_learning_progress">Guddina galmaa\'e: %1$d%%</string>
 </resources>

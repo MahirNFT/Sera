@@ -47,4 +47,14 @@
 <string name="sera_vh_playlist_empty">Create a playlist in the Playlists tab first</string>
 <string name="sera_vh_quality_economy">Economy quality</string>
 <string name="sera_vh_quality_standard">Standard quality</string>
+<string name="sera_vh_chapters">Chapters</string>
+<string name="sera_vh_choose_chapter">Choose chapter</string>
+<string name="sera_vh_learning">Learning</string>
+<string name="sera_vh_edit_lesson">Edit lesson and chapters</string>
+<string name="sera_vh_topic">Learning topic (optional)</string>
+<string name="sera_vh_beginner">Beginner</string>
+<string name="sera_vh_intermediate">Intermediate</string>
+<string name="sera_vh_advanced">Advanced</string>
+<string name="sera_vh_chapter_help">One chapter per line: seconds | title. Start at 0; leave blank for no chapters. Metadata is reviewed before publication.</string>
+<string name="sera_vh_learning_progress">Reported progress: %1$d%%</string>
 </resources>

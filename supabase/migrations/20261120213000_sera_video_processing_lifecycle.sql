@@ -201,8 +201,8 @@ begin
  if p_offset is null or p_offset not between 0 and 1000 then raise exception 'Invalid page' using errcode='22023';end if;
  return coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at desc,c.id desc) from(
   select id,parent_id,body,created_at,author_id=viewer as mine
-  from private.sera_video_comments where video_id=p_video and not hidden
-  and (parent_id is null or exists(select 1 from private.sera_video_comments root where root.id=parent_id and not root.hidden))
+  from private.sera_video_comments c0 where c0.video_id=p_video and not c0.hidden
+  and (c0.parent_id is null or exists(select 1 from private.sera_video_comments root where root.id=c0.parent_id and not root.hidden))
   order by created_at desc,id desc limit 20 offset p_offset
  ) c),'[]'::jsonb);
 end;
@@ -376,3 +376,65 @@ begin
 end;$$;
 revoke all on function public.sera_video_playlist_list(),public.sera_video_playlist_create(text),public.sera_video_playlist_set(uuid,uuid,boolean),public.sera_video_playlist_items(uuid),public.sera_video_playlist_delete(uuid) from public,anon;
 grant execute on function public.sera_video_playlist_list(),public.sera_video_playlist_create(text),public.sera_video_playlist_set(uuid,uuid,boolean),public.sera_video_playlist_items(uuid),public.sera_video_playlist_delete(uuid) to authenticated;
+
+
+-- Learning metadata is reviewed with the video. Existing clients cannot write
+-- these columns directly. Published lessons cannot be relabeled by their author.
+alter table public.sera_videos add column if not exists chapters jsonb not null default '[]'::jsonb,
+ add column if not exists learning_topic text,
+ add column if not exists learning_level text,
+ add column if not exists metadata_revision bigint not null default 0;
+alter table public.sera_videos drop constraint if exists sera_video_learning_fields;
+alter table public.sera_videos add constraint sera_video_learning_fields check (
+ (learning_topic is null and learning_level is null) or
+ (learning_topic is not null and char_length(btrim(learning_topic)) between 1 and 80
+ and learning_level is not null and learning_level in ('beginner','intermediate','advanced'))
+);
+create index if not exists sera_video_learning_feed on public.sera_videos(published_at desc,id desc) where status='published' and learning_topic is not null;
+create or replace function public.sera_video_metadata_set(p_video uuid,p_chapters jsonb,p_topic text,p_level text)
+returns bigint language plpgsql security definer set search_path='' as $$
+declare viewer uuid:=auth.uid();declare duration integer;declare item jsonb;
+declare previous integer:=-1;declare stamp integer;declare rev bigint;
+begin
+ if viewer is null or not private.account_verified() then raise exception 'Authentication required' using errcode='42501';end if;
+ select duration_seconds into duration from public.sera_videos
+ where id=p_video and author_id=viewer and status='pending_review' for update;
+ if not found or duration is null then raise exception 'Video unavailable for metadata editing' using errcode='42501';end if;
+ if p_chapters is null or jsonb_typeof(p_chapters)<>'array' then raise exception 'Invalid chapters' using errcode='22023';end if;
+ if jsonb_array_length(p_chapters)>12 then raise exception 'Too many chapters' using errcode='22023';end if;
+ for item in select value from jsonb_array_elements(p_chapters) loop
+  if jsonb_typeof(item)<>'object' or jsonb_typeof(item->'start') is distinct from 'number'
+   or jsonb_typeof(item->'title') is distinct from 'string' or (item->>'start') !~ '^[0-9]{1,3}$'
+   or char_length(btrim(item->>'title')) not between 1 and 80
+   or (item-'start'-'title')<>'{}'::jsonb then raise exception 'Invalid chapter' using errcode='22023';end if;
+  stamp:=(item->>'start')::integer;
+  if stamp<=previous or stamp>=duration or (previous=-1 and stamp<>0) then raise exception 'Chapters must start at zero and increase within duration' using errcode='22023';end if;
+  previous:=stamp;
+ end loop;
+ if (p_topic is null)<>(p_level is null) or
+ (p_topic is not null and (char_length(btrim(p_topic)) not between 1 and 80 or p_level not in ('beginner','intermediate','advanced'))) then
+  raise exception 'Invalid learning metadata' using errcode='22023';end if;
+ update public.sera_videos set chapters=p_chapters,learning_topic=btrim(p_topic),learning_level=p_level,metadata_revision=metadata_revision+1
+ where id=p_video and author_id=viewer and status='pending_review' returning metadata_revision into rev;
+ return rev;
+end;$$;
+revoke all on function public.sera_video_metadata_set(uuid,jsonb,text,text) from public,anon;
+grant execute on function public.sera_video_metadata_set(uuid,jsonb,text,text) to authenticated;
+
+-- Learning feed returns only published lessons and the caller's reported progress.
+create or replace function public.sera_learning_feed(p_offset integer default 0)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare viewer uuid:=auth.uid();
+begin
+ if viewer is null then raise exception 'Authentication required' using errcode='42501';end if;
+ if p_offset is null or p_offset not between 0 and 1000 then raise exception 'Invalid page' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(v) order by v.published_at desc,v.id desc) from(
+  select x.id,x.caption,x.processed_storage_path,x.economy_storage_path,x.duration_seconds,x.status,x.published_at,
+   x.chapters,x.learning_topic,x.learning_level,coalesce(s.max_position_seconds,0) as reported_progress
+  from public.sera_videos x left join private.sera_video_signals s on s.video_id=x.id and s.viewer_id=viewer
+  where x.status='published' and x.learning_topic is not null and x.processed_storage_path is not null
+  order by x.published_at desc,x.id desc limit 20 offset p_offset
+ )v),'[]'::jsonb);
+end;$$;
+revoke all on function public.sera_learning_feed(integer) from public,anon;
+grant execute on function public.sera_learning_feed(integer) to authenticated;

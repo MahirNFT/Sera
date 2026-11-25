@@ -28,7 +28,7 @@ import androidx.media3.ui.PlayerView
  * Only pass server-authorized HTTPS media URLs.
  */
 @Composable
-fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Boolean = false, initialPosition:Long=0L, onPosition:(Long,Long)->Unit={_,_->}, dataSaver:Boolean=false) {
+fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Boolean = false, initialPosition:Long=0L, onPosition:(Long,Long)->Unit={_,_->}, dataSaver:Boolean=false, chapters:List<SeraVideoChapter> = emptyList()) {
     val context = LocalContext.current
     val allowed = remember(url, localPreview) {
         runCatching { val uri = Uri.parse(url); (uri.scheme == "https" && !uri.host.isNullOrBlank()) || (localPreview && uri.scheme == "content") }.getOrDefault(false)
@@ -119,6 +119,22 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
             update = { it.player = player },onReset=null,onRelease={it.player=null},
             modifier = Modifier.fillMaxWidth().height(260.dp)
         )
+        if(chapters.isNotEmpty()){
+            Text(androidx.compose.ui.res.stringResource(R.string.sera_vh_chapters),style=MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                var chapterMenu by remember(url){mutableStateOf(false)}
+                Box{
+                    OutlinedButton(onClick={chapterMenu=true}){Text(androidx.compose.ui.res.stringResource(R.string.sera_vh_choose_chapter))}
+                    DropdownMenu(expanded=chapterMenu,onDismissRequest={chapterMenu=false}){
+                        chapters.forEach{chapter->
+                            DropdownMenuItem(text={Text(formatSeraChapterTime(chapter.start)+" · "+chapter.title)},onClick={
+                                chapterMenu=false;player.seekTo(chapter.start*1000L)
+                            })
+                        }
+                    }
+                }
+            }
+        }
         TextButton(onClick = { fullscreen = true }) { Text("Fullscreen video") }
         Text("Playback starts when you press Play.", style = MaterialTheme.typography.bodySmall)
     }
