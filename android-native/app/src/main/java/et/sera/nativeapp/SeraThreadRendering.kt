@@ -147,23 +147,28 @@ import java.net.URL
             val scrollScope=rememberCoroutineScope()
             val showNew by remember(messageListState){derivedStateOf{val layout=messageListState.layoutInfo;layout.totalItemsCount>0&&layout.visibleItemsInfo.lastOrNull()?.index?.let{it<layout.totalItemsCount-2}==true}}
             val latestSeenId=remember(messages,userId){seraLatestSeenMessageId(messages,userId)}
+            val zone=java.time.ZoneId.systemDefault()
+            val timeline=remember(messages,callEvents,messageSearch){
+                val filteredMessages=messages.filter{messageSearch.isBlank()||it.body.contains(messageSearch,ignoreCase=true)}
+                (filteredMessages.map{SeraTimelineItem(it.createdAt,it,null)}+callEvents.filter{messageSearch.isBlank()||"voice call".contains(messageSearch,true)}.map{SeraTimelineItem(it.createdAt,null,it)}).sortedBy{runCatching{java.time.Instant.parse(it.at).toEpochMilli()}.getOrDefault(0)}
+            }
+            val dates=remember(timeline,zone){timeline.map{runCatching{java.time.Instant.parse(it.at).atZone(zone).toLocalDate()}.getOrNull()}}
+            val replyIndex=remember(messages){messages.associateBy{it.id}}
             Box(modifier){
             LazyColumn(Modifier.fillMaxSize(), state = messageListState, verticalArrangement = Arrangement.spacedBy(7.dp,Alignment.Bottom),
                 contentPadding = PaddingValues(vertical = 12.dp)) {
                 if(messages.size>=historyLimit && historyLimit<1000)item(key="sera_load_earlier"){TextButton(onClick=onLoadEarlier){Text(stringResource(R.string.load_earlier))}}
-                val filteredMessages=messages.filter{messageSearch.isBlank()||it.body.contains(messageSearch,ignoreCase=true)}
-                val timeline=(filteredMessages.map{SeraTimelineItem(it.createdAt,it,null)}+callEvents.filter{messageSearch.isBlank()||"voice call".contains(messageSearch,true)}.map{SeraTimelineItem(it.createdAt,null,it)}).sortedBy{runCatching{java.time.Instant.parse(it.at).toEpochMilli()}.getOrDefault(0)}
                 itemsIndexed(timeline,key={_,item->item.message?.let(::messageTimelineKey)?:"call-"+item.event?.id}) { index,item ->
                     Column(Modifier.animateItem(fadeInSpec=tween(220),placementSpec=null,fadeOutSpec=tween(120))){
-                    val date=runCatching{java.time.Instant.parse(item.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}.getOrNull()
-                    val previousDate=timeline.getOrNull(index-1)?.let{runCatching{java.time.Instant.parse(it.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}.getOrNull()}
+                    val date=dates[index]
+                    val previousDate=dates.getOrNull(index-1)
                     if(date!=null&&date!=previousDate)Box(Modifier.fillMaxWidth().padding(vertical=8.dp),contentAlignment=Alignment.Center){Surface(color=inboxSoft,shape=CircleShape){Text(date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")),fontSize=11.sp,color=muted,modifier=Modifier.padding(horizontal=12.dp,vertical=5.dp))}}
                     if(item.message?.id==unreadBoundary&&messageSearch.isBlank())Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){HorizontalDivider(Modifier.weight(1f),color=accent.copy(alpha=.35f));Text(stringResource(R.string.new_messages),fontSize=11.sp,color=accent,fontWeight=FontWeight.SemiBold);HorizontalDivider(Modifier.weight(1f),color=accent.copy(alpha=.35f))}
                     val message=item.message
                     val next=timeline.getOrNull(index+1)
                     val nextMessage=next?.message
-                    val showPeerAvatar=message!=null&&message.senderId!=userId&&!message.unsent&&(nextMessage==null||nextMessage.senderId!=message.senderId||nextMessage.unsent||date!=runCatching{java.time.Instant.parse(nextMessage.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}.getOrNull())
-                    if(message==null){item.event?.let{SeraCallTimelineRow(it,userId,inboxSoft,inboxInk,muted,accent)}}else SeraNativeMessageRow(message=message,originalMessage=messages.firstOrNull{it.id==message.replyId},userId=userId,peerName=peerName,token=token,playback=playback,maxBubbleWidth=maxBubbleWidth,inboxInk=inboxInk,inboxSoft=inboxSoft,chatSurface=chatSurface,muted=muted,accent=accent,outgoing=outgoing,incoming=incoming,menuOpen=menu==message.id,onMenu={onMenu(if(it)message.id else null)},onReply={onReply(message)},onReact={onReact(message)},onForward={onForward(message)},onCopy={onCopy(message)},onUnsend={onUnsend(message)},onReaction={onReaction(message,it)},onImage=onImage,onError=onError,conversationId=conversationId,onLibraryChanged=onLibraryChanged,onQuote=onQuote,highlighted=message.id==highlightedId,selectionMode=selectedIds.isNotEmpty(),selected=message.id in selectedIds,onSelect={onSelectMessage(message.id)},peerPhoto=peerPhoto,showPeerAvatar=showPeerAvatar,reservePeerAvatar=true,onMeetingResponse=onMeetingResponse)
+                    val showPeerAvatar=message!=null&&message.senderId!=userId&&!message.unsent&&(nextMessage==null||nextMessage.senderId!=message.senderId||nextMessage.unsent||date!=dates.getOrNull(index+1))
+                    if(message==null){item.event?.let{SeraCallTimelineRow(it,userId,inboxSoft,inboxInk,muted,accent)}}else SeraNativeMessageRow(message=message,originalMessage=replyIndex[message.replyId],userId=userId,peerName=peerName,token=token,playback=playback,maxBubbleWidth=maxBubbleWidth,inboxInk=inboxInk,inboxSoft=inboxSoft,chatSurface=chatSurface,muted=muted,accent=accent,outgoing=outgoing,incoming=incoming,menuOpen=menu==message.id,onMenu={onMenu(if(it)message.id else null)},onReply={onReply(message)},onReact={onReact(message)},onForward={onForward(message)},onCopy={onCopy(message)},onUnsend={onUnsend(message)},onReaction={onReaction(message,it)},onImage=onImage,onError=onError,conversationId=conversationId,onLibraryChanged=onLibraryChanged,onQuote=onQuote,highlighted=message.id==highlightedId,selectionMode=selectedIds.isNotEmpty(),selected=message.id in selectedIds,onSelect={onSelectMessage(message.id)},peerPhoto=peerPhoto,showPeerAvatar=showPeerAvatar,reservePeerAvatar=true,onMeetingResponse=onMeetingResponse)
                     if(message!=null&&message.id==latestSeenId&&messageSearch.isBlank()&&selectedIds.isEmpty()){
                         Text(stringResource(R.string.seen),modifier=Modifier.align(Alignment.End).padding(end=8.dp,top=3.dp).testTag("sera_seen_"+message.id),style=MaterialTheme.typography.labelSmall,color=seraChatColors().read,fontWeight=FontWeight.Medium)
                     }

@@ -1,0 +1,68 @@
+name: Sera Sequential CI Queue
+on:
+  workflow_run:
+    workflows: ["SERA Native Android", "Verify Sera frontend", "SERA pre-release gate", "SERA Native Messaging Visual Regression"]
+    types: [completed]
+    branches: [sera-social-signature-190-staging]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sera-sequential-ci.yml'
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: sera-signature-190-ci-queue
+  cancel-in-progress: false
+jobs:
+  release-next:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BASE_BRANCH: sera-social-signature-190-staging
+      QUEUE_BRANCH: sera-social-signature-190-next
+    steps:
+      - name: Verify exact predecessor gates and dispatch prepared candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE_BRANCH" --jq '.object.sha')
+          # An absent queue branch means there is nothing prepared.
+          if ! queued=$(gh api "repos/$GH_REPO/git/ref/heads/$QUEUE_BRANCH" --jq '.object.sha'); then
+            echo "No readable queued candidate; no dispatch." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ "$base" == "$queued" ]]; then
+            echo "No new candidate." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Accept only a strict descendant of the current staging head.
+          comparison=$(gh api "repos/$GH_REPO/compare/$base...$queued" --jq '.status')
+          if [[ "$comparison" != ahead ]]; then
+            echo "Queued candidate needs reconciliation; refusing dispatch." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          workflows=(sera-native-android.yml verify.yml release-gate.yml messaging-native-visual.yml)
+          for workflow in "${workflows[@]}"; do
+            result=$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" -f branch="$BASE_BRANCH" -f head_sha="$base" -F per_page=100 --jq '.workflow_runs | sort_by(.created_at,.id) | last | .conclusion // "pending"')
+            if [[ "$result" != success ]]; then
+              echo "Blocked: $workflow ($result) for $base" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          # Do not sign, publish, merge, or modify any branch. Validate only.
+          # Recheck heads before each dispatch; do not certify an older SHA.
+          for workflow in "${workflows[@]}"; do
+            [[ "$(gh api "repos/$GH_REPO/git/ref/heads/$BASE_BRANCH" --jq '.object.sha')" == "$base" ]] || exit 1
+            [[ "$(gh api "repos/$GH_REPO/git/ref/heads/$QUEUE_BRANCH" --jq '.object.sha')" == "$queued" ]] || exit 1
+            existing=$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" -f branch="$QUEUE_BRANCH" -f head_sha="$queued" -F per_page=100 --jq '.total_count')
+            if [[ "$existing" != 0 ]]; then
+              echo "$workflow already requested for $queued; no duplicate." >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            gh workflow run "$workflow" --ref "$QUEUE_BRANCH"
+            echo "Dispatched $workflow for queued candidate $queued." >> "$GITHUB_STEP_SUMMARY"
+          done
