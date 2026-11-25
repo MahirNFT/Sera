@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,useSyncExternalStore} from "react";
 import {Download,Share,PlusSquare} from "lucide-react";
 type InstallEvent=Event&{prompt:()=>Promise<void>;userChoice:Promise<{outcome:"accepted"|"dismissed"}>};
 const copy={
@@ -7,21 +7,30 @@ const copy={
  am:{title:"Sera ን ጫን",note:"Sera ን ከመነሻ ማያ ገጽዎ ይክፈቱ።",ios:"Share ን ይጫኑ፣ Add to Home Screen ይምረጡ፣ Open as Web App ካለ ያብሩ፣ Add ይጫኑ።",other:"የአሳሽዎን ምናሌ ከፍተው Install app ወይም Add to Home screen ይምረጡ።",close:"ዝጋ"},
  om:{title:"Sera fe'i",note:"Sera kallattiin iskiriinii jalqabaa irraa bani.",ios:"Share tuqi, Add to Home Screen filadhu, Open as Web App yoo mul'ate bani, Add tuqi.",other:"Menuu biraawzarii bani; Install app ykn Add to Home screen filadhu.",close:"Cufi"}
 };
+const serverFalse=()=>false;
+function readStandalone(){return window.matchMedia("(display-mode: standalone)").matches||(navigator as Navigator&{standalone?:boolean}).standalone===true;}
+function subscribeStandalone(notify:()=>void){
+ const media=window.matchMedia("(display-mode: standalone)");
+ media.addEventListener("change",notify);
+ window.addEventListener("pageshow",notify);
+ return()=>{media.removeEventListener("change",notify);window.removeEventListener("pageshow",notify);};
+}
+function readIos(){return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
+const subscribePlatform=()=>()=>{};
 export function SeraInstallControl({locale,placement}:{locale:string;placement:"drawer"|"landing"|"entry"}){
  const [event,setEvent]=useState<InstallEvent|null>(null);
- const [installed,setInstalled]=useState(false);
+ const [installationAccepted,setInstallationAccepted]=useState(false);
+ const standalone=useSyncExternalStore(subscribeStandalone,readStandalone,serverFalse);
+ const installed=standalone||installationAccepted;
  const [guide,setGuide]=useState(false);
- const [ios,setIos]=useState(false);
+ const ios=useSyncExternalStore(subscribePlatform,readIos,serverFalse);
  const t=copy[locale as keyof typeof copy]||copy.en;
  useEffect(()=>{
-  const standalone=matchMedia("(display-mode: standalone)");
-  const refresh=()=>setInstalled(standalone.matches||(navigator as Navigator&{standalone?:boolean}).standalone===true);
   const capture=(e:Event)=>{e.preventDefault();setEvent(e as InstallEvent);};
-  const done=()=>{setInstalled(true);setEvent(null);setGuide(false);};
-  refresh();setIos(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1));
-  window.addEventListener("beforeinstallprompt",capture);window.addEventListener("appinstalled",done);standalone.addEventListener("change",refresh);
+  const done=()=>{setInstallationAccepted(true);setEvent(null);setGuide(false);};
+  window.addEventListener("beforeinstallprompt",capture);window.addEventListener("appinstalled",done);
   if(window.isSecureContext&&"serviceWorker" in navigator)void navigator.serviceWorker.register("/sera-firebase-sw.js",{scope:"/"}).catch(()=>{});
-  return()=>{window.removeEventListener("beforeinstallprompt",capture);window.removeEventListener("appinstalled",done);standalone.removeEventListener("change",refresh);};
+  return()=>{window.removeEventListener("beforeinstallprompt",capture);window.removeEventListener("appinstalled",done);};
  },[]);
  async function install(){if(event){try{await event.prompt();const choice=await event.userChoice;if(choice.outcome==="accepted")setGuide(false);}catch{setGuide(true);}finally{setEvent(null);}}else setGuide(v=>!v);}
  if(installed)return null;
