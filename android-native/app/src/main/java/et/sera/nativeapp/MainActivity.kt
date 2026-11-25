@@ -540,7 +540,7 @@ internal fun SeraApp(
         typography = SeraTypography,
         shapes = SeraShapes
     ) {
-        SeraLinkNavigation(accessToken,authenticatedUserId,onSection={section->navigateTo(when(section){"feed"->"Home";"jobs"->"Jobs";"discover"->"Search";"connections"->"Network";"settings"->"Settings";"workspace"->"Workspace";"notifications"->"Notifications";"saved"->"Saved";"messages"->"Inbox";else->"Profile"})}){
+        SeraLinkNavigation(accessToken,authenticatedUserId,onSection={section->navigateTo(when(section){"feed"->"Home";"jobs"->"Jobs";"videos"->"Videos";"marketplace"->"Marketplace";"discover"->"Search";"connections"->"Network";"settings"->"Settings";"workspace"->"Workspace";"notifications"->"Notifications";"saved"->"Saved";"messages"->"Inbox";else->"Profile"})}){
         Surface(modifier = Modifier.fillMaxSize(), color = appColors.background) {
             Box(Modifier.fillMaxSize()) {
             if (restoring) {
@@ -598,7 +598,7 @@ internal fun SeraApp(
                     val standaloneThread = tab=="Inbox"
                     val baseTab = if(standaloneThread)tabHistory.lastOrNull{it!="Inbox"}?:"Home" else tab
                     val darkSystem = androidx.compose.foundation.isSystemInDarkTheme()
-                    val sections = remember { listOf("Home", "Network", "Explore", "Jobs", "Inbox", "Profile") }
+                    val sections = seraPrimaryDestinations
                     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -621,7 +621,7 @@ internal fun SeraApp(
                                 available: Offset,
                                 source: NestedScrollSource
                             ): Offset {
-                                if (baseTab != "Home" || source != NestedScrollSource.UserInput) return Offset.Zero
+                                if (baseTab !in listOf("Home","Videos","Explore","Marketplace","Jobs") || source != NestedScrollSource.UserInput) return Offset.Zero
                                 val delta = consumed.y
                                 if (delta == 0f) {
                                     if (available.y > 5f) chromeVisible.value = true
@@ -682,8 +682,8 @@ internal fun SeraApp(
                             if (expanded) NavigationRail {
                                 sections.forEach { item ->
                                     NavigationRailItem(
-                                        selected = baseTab == item, onClick = { navigateTo(item) },
-                                        icon = { Text(sectionSymbol(item), fontSize = 20.sp) },
+                                        selected = baseTab == item || (item=="Marketplace"&&baseTab=="Jobs"), onClick = { navigateTo(item) },
+                                        icon = { SeraDockGlyph(item,MaterialTheme.colorScheme.onSurfaceVariant) },
                                         label = { Text(sectionLabel(item)) }
                                     )
                                 }
@@ -728,6 +728,8 @@ internal fun SeraApp(
                                         "Settings" -> SeraContentSettings(accessToken ?: "",pageModifier,lockEnabled=appLockEnabled,onSecurityLockChanged={enabled->appLockEnabled=enabled;securityPreferences.edit().putBoolean("app_lock_enabled",enabled).apply();if(!enabled)appLocked=false},storageContent={SeraCacheSettings(authenticatedUserId,onClear={feedSession?.invalidatePreview();refresh++})}){navigateTo("Profile")}
                                         "Search" -> SeraUniversalSearch(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Explore" -> SeraExplore(accessToken ?: "", authenticatedUserId, pageModifier)
+                                        "Videos" -> SeraVideoDestination(accessToken ?: "",pageModifier)
+                                        "Marketplace" -> SeraMarketplaceDestination(accessToken ?: "",authenticatedUserId,pageModifier)
                                         "Notifications" -> if(notificationSpace!=null){SeraCollaboration(accessToken ?: "",authenticatedUserId,pageModifier,initialSpace=notificationSpace,initialChat=true){notificationSpace=null}}else SeraNativeNotifications(accessToken ?: "", authenticatedUserId, pageModifier,onOpenConversation={thread->val token=accessToken; if(token!=null)scope.launch{val peer=withContext(Dispatchers.IO){resolveNativeMessagePeer(token,authenticatedUserId,thread)};if(peer!=null&&accessToken==token){openCompanyInbox=false;callThread=thread;callPeer=peer;navigateTo("Inbox")}}})
                                         "Jobs" -> SeraNativeJobs(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Network" -> SeraNativeNetwork(
@@ -750,7 +752,7 @@ internal fun SeraApp(
                                 SeraChromeOverlays(
                                     notificationCount=unreadActivity.first,
                                     inboxCount=unreadActivity.second,
-                                    visible = (baseTab != "Home" || chromeVisible.value) && (!keyboardOpen || standaloneThread),
+                                    visible = chromeVisible.value && (!keyboardOpen || standaloneThread),
                                     expanded = expanded,
                                     selected = baseTab,
                                     sections = sections,
@@ -825,7 +827,8 @@ private fun BoxScope.SeraChromeOverlays(
             canCompose = canCompose,
             onCompose = onCompose,
             showCreate = expanded,
-            showMessaging = expanded,
+            showMessaging = false,
+            onHome={onNavigate("Home")},
             onMessaging = { onNavigate("Inbox") },
             onSearch = { onNavigate("Search") },
             onNotifications = { onNavigate("Notifications") },
@@ -844,7 +847,7 @@ private fun BoxScope.SeraChromeOverlays(
     ) {
         SeraFloatingDock(
             selected = selected,
-            sections = listOf("Home", "Search", "Explore", "Notifications", "Inbox"),
+            sections = seraPrimaryDestinations,
             onNavigate = onNavigate,
             canCompose = canCompose,
             profileAvatarUrl = profileAvatarUrl,
@@ -924,7 +927,10 @@ private fun sectionLabel(section: String): String = when (section) {
     "Home" -> stringResource(R.string.home)
     "Network" -> stringResource(R.string.network)
     "Jobs" -> stringResource(R.string.jobs)
-    "Inbox" -> stringResource(R.string.inbox)
+    "Inbox" -> stringResource(R.string.messages)
+    "Videos" -> stringResource(R.string.sera_nav_videos)
+    "Explore" -> stringResource(R.string.explore_title)
+    "Marketplace" -> stringResource(R.string.sera_nav_marketplace)
     "Profile" -> stringResource(R.string.profile)
     else -> section
 }

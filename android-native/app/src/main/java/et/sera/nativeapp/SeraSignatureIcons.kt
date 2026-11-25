@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 private val signaturePaths=mapOf(
     "Home" to listOf("M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8","M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"),
     "PeopleOutline" to listOf("M18 21a8 8 0 0 0-16 0","M15 8a5 5 0 1 1-10 0a5 5 0 1 1 10 0","M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"),
+    "VideoPlay" to listOf("M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z","m10 8 6 4-6 4z"),
+    "Storefront" to listOf("M3 9l2-5h14l2 5v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z","M5 14v7h14v-7","M9 21v-5h6v5"),
     "Explore" to listOf("m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z","M22 12a10 10 0 1 1-20 0a10 10 0 0 1 20 0"),
     "WorkOutline" to listOf("M12 12h.01","M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2","M22 13a18.15 18.15 0 0 1-20 0","M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"),
     "ChatBubbleOutline" to listOf("M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-2.9-.4-4.2-1.1L3 21l1.3-5A8.5 8.5 0 1 1 20.5 11.5Z","M8 11.5h8"),

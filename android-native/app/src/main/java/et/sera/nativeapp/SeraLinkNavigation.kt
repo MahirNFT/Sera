@@ -34,7 +34,7 @@ internal fun seraLinkDestination(raw:String):SeraLinkDestination? {
     if(parts.isEmpty()||(parts.size==1&&parts[0] in listOf("privacy","terms","help","about","contact","guides","education","how-it-works")))
         return SeraLinkDestination("public","https://sera.hisabtech.com/"+parts.joinToString("/"))
     if(parts==listOf("network","messages"))return SeraLinkDestination("section","messages")
-    if(parts.size==1&&parts[0] in listOf("feed","jobs","discover","connections","settings","workspace","notifications","saved","profile","messages"))
+    if(parts.size==1&&parts[0] in listOf("feed","jobs","discover","connections","settings","workspace","notifications","saved","profile","messages","videos","marketplace"))
         return SeraLinkDestination("section",parts[0])
     return SeraLinkDestination("unsupported",u.toString())
 }

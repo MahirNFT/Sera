@@ -1,0 +1,10 @@
+<resources>
+    <string name="sera_nav_search">Barbaadi</string>
+    <string name="sera_nav_menu">Baafata navigeeshinii bani</string>
+    <string name="sera_nav_unread_notifications">Beeksisawwan %1$d hin dubbifamne</string>
+    <string name="sera_nav_videos">Viidiyoo</string>
+    <string name="sera_nav_marketplace">Bakka gabaa</string>
+    <string name="sera_nav_no_videos">Viidiyoon maxxanfame hin jiru.</string>
+    <string name="sera_nav_jobs_desc">Carraa hojii fi qacarrii ilaali</string>
+    <string name="sera_nav_opportunities_desc">Carraa ogummaa barbaadi</string>
+</resources>

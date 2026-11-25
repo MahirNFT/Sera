@@ -2,6 +2,7 @@ package et.sera.nativeapp
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -12,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -37,8 +39,8 @@ import androidx.compose.ui.unit.sp
 
 /** Shared signature geometry; footer destinations retain their exact existing shapes. */
 @Composable internal fun SeraDockGlyph(section:String,tint:Color,modifier:Modifier=Modifier){
-    val key=when(section){"Home"->"Home";"Search"->"Search";"Explore"->"Explore";"Notifications"->"NotificationsNone";"Inbox"->"Inbox";"Network"->"PeopleOutline";"Jobs"->"WorkOutline";else->"AccountCircle"}
-    SeraSignatureGlyph(key,tint,modifier,size=23.dp)
+    val key=when(section){"Home"->"Home";"Videos"->"VideoPlay";"Search"->"Search";"Explore"->"Explore";"Marketplace"->"Storefront";"Notifications"->"NotificationsNone";"Inbox"->"Inbox";"Network"->"PeopleOutline";"Jobs"->"WorkOutline";else->"AccountCircle"}
+    SeraSignatureGlyph(key,tint,modifier,size=25.dp)
 }
 
 /** Full-width, pinned navigation dock inspired by Sera's approved social-feed reference. */
@@ -57,11 +59,11 @@ internal fun SeraFloatingDock(
     val purple = colors.tertiary
     Column(
         Modifier.fillMaxWidth().testTag("sera_dock_root")
-            .background(colors.surface.copy(alpha = .90f))
+            .background(Color.Transparent)
     ) {
         Column(
-            Modifier.fillMaxWidth().height(58.dp)
-                .clip(RoundedCornerShape(topStart=18.dp,topEnd=18.dp))
+            Modifier.fillMaxWidth().height(64.dp)
+                .clip(RoundedCornerShape(topStart=24.dp,topEnd=24.dp))
                 .background(colors.surface.copy(alpha = .94f))
                 .drawBehind {
                     drawLine(
@@ -79,9 +81,12 @@ internal fun SeraFloatingDock(
             verticalAlignment = Alignment.CenterVertically
         ) {
             sections.forEach { section ->
-                val active = selected == section
+                val active = selected == section || (section=="Marketplace" && selected=="Jobs")
                 val description = when (section) {
-                    "Explore" -> androidx.compose.ui.res.stringResource(R.string.explore_title)
+                    "Home" -> stringResource(R.string.home)
+                    "Videos" -> stringResource(R.string.sera_nav_videos)
+                    "Marketplace" -> stringResource(R.string.sera_nav_marketplace)
+                    "Explore" -> stringResource(R.string.explore_title)
                     "Inbox" -> if (inboxCount > 0) "Messages, $inboxCount unread" else "Messages"
                     "Notifications" -> if (notificationCount > 0) "Notifications, $notificationCount unread" else "Notifications"
                     else -> section
@@ -93,10 +98,10 @@ internal fun SeraFloatingDock(
                 }
                 val tint by animateColorAsState(
                     targetValue = if (active) colors.primary else colors.onSurfaceVariant,
-                    animationSpec = spring(),
+                    animationSpec = tween(200),
                     label = "dock tint"
                 )
-                val scale by animateFloatAsState(if (active) 1.04f else 1f, spring(dampingRatio = 1f), label = "dock icon scale")
+                val scale by animateFloatAsState(if (active) 1.04f else 1f, tween(200), label = "dock icon scale")
                 Column(
                     modifier = Modifier.weight(1f).fillMaxHeight()
                         .clip(CircleShape)
@@ -120,12 +125,14 @@ internal fun SeraFloatingDock(
                             contentColor = colors.onTertiary
                         ) { Text(if (count > 99) "99+" else count.toString(), fontSize = 9.sp, fontWeight = FontWeight.Bold) }
                     }) {
-                        SeraDockGlyph(section, tint, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(24.dp))
+                        SeraDockGlyph(section, tint, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(25.dp))
                     }
+                    Spacer(Modifier.height(5.dp))
+                    Box(Modifier.width(16.dp).height(2.dp).clip(RoundedCornerShape(2.dp)).background(if(active)colors.primary else Color.Transparent))
                 }
             }
         }
         }
-        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        Spacer(Modifier.fillMaxWidth().background(colors.surface.copy(alpha=.94f)).windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }

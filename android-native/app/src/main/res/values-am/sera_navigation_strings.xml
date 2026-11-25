@@ -1,0 +1,10 @@
+<resources>
+    <string name="sera_nav_search">ፈልግ</string>
+    <string name="sera_nav_menu">የአሰሳ ምናሌ ክፈት</string>
+    <string name="sera_nav_unread_notifications">%1$d ያልተነበቡ ማሳወቂያዎች</string>
+    <string name="sera_nav_videos">ቪዲዮዎች</string>
+    <string name="sera_nav_marketplace">የገበያ ቦታ</string>
+    <string name="sera_nav_no_videos">የታተሙ ቪዲዮዎች ገና የሉም።</string>
+    <string name="sera_nav_jobs_desc">የሥራ እና የቅጥር ዕድሎችን ያስሱ</string>
+    <string name="sera_nav_opportunities_desc">የሙያ ዕድሎችን ያግኙ</string>
+</resources>

@@ -97,7 +97,7 @@ internal fun SeraNavigationDrawer(
                 }
             }
             HorizontalDivider(Modifier.padding(vertical=8.dp))
-            listOf("Home", "Network", "Search", "Jobs", "Inbox", "Saved", "Workspace").forEach { section ->
+            listOf("Network", "Saved", "Workspace").forEach { section ->
                 NavigationDrawerItem(
                     label = { Text(stringResource(when(section){"Home"->R.string.home;"Network"->R.string.network;"Search"->R.string.discover;"Jobs"->R.string.jobs;"Inbox"->R.string.messages;"Saved"->R.string.saved;else->R.string.workspace}), fontWeight = if (section == selected) FontWeight.Bold else FontWeight.Medium) },
                     selected = section == selected,

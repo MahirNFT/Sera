@@ -1,0 +1,10 @@
+<resources>
+    <string name="sera_nav_search">Search</string>
+    <string name="sera_nav_menu">Open navigation menu</string>
+    <string name="sera_nav_unread_notifications">%1$d unread notifications</string>
+    <string name="sera_nav_videos">Videos</string>
+    <string name="sera_nav_marketplace">Marketplace</string>
+    <string name="sera_nav_no_videos">No published videos yet.</string>
+    <string name="sera_nav_jobs_desc">Browse jobs and hiring opportunities</string>
+    <string name="sera_nav_opportunities_desc">Find professional opportunities</string>
+</resources>
