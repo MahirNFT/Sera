@@ -103,6 +103,13 @@ jobs:
           fi
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+      - name: Require production acceptance for Video Signature
+        env:
+          SERA_189_APPROVED_SHA: ${{ vars.SERA_189_APPROVED_SHA }}
+          SERA_E2E_OWNER_EMAIL: ${{ secrets.SERA_E2E_OWNER_EMAIL }}
+          SERA_E2E_OWNER_PASSWORD: ${{ secrets.SERA_E2E_OWNER_PASSWORD }}
+          SERA_SUPABASE_ANON_KEY: ${{ secrets.SERA_SUPABASE_ANON_KEY }}
+        run: python3 android-native/scripts/video_release_preflight.py
       - name: Validate three-language Android resources
         run: python3 android-native/scripts/check_locales.py
       - name: Verify original SERA signature logo is identical in all native assets

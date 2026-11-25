@@ -277,5 +277,37 @@ begin
   then raise exception 'Anonymous user can read private video storage'; end if;
 end $anonymous$;
 reset role;
+
+-- Exercise actual maintenance decisions, not only member permission boundaries.
+do $operator_checks$
+declare owner uuid:=(select creator from video_privacy_fixture); reporter uuid:=(select viewer from video_privacy_fixture);
+declare vid uuid:=(select published_id from video_privacy_fixture); stale uuid:=gen_random_uuid(); fresh uuid:=gen_random_uuid();
+declare target uuid:=gen_random_uuid(); stale_path text:=owner::text||'/'||stale::text||'.webp';
+declare fresh_path text:=owner::text||'/'||fresh::text||'.webp'; snapshot jsonb;
+begin
+ insert into public.sera_comment_media_queue(id,owner_id,video_id,kind,path,mime_type,bytes,status,created_at)
+ values(stale,owner,vid,'image',stale_path,'image/webp',20,'reserved',now()-interval '8 days'),
+       (fresh,owner,vid,'image',fresh_path,'image/webp',20,'reserved',now());
+ if public.sera_comment_media_retire_reservation(fresh,fresh_path) then raise exception 'Fresh reservation retired';end if;
+ if public.sera_comment_media_retire_reservation(stale,fresh_path) then raise exception 'Wrong path retired';end if;
+ if not public.sera_comment_media_retire_reservation(stale,stale_path) then raise exception 'Stale retirement failed';end if;
+ if public.sera_comment_media_retire_reservation(stale,stale_path) then raise exception 'Reservation retired twice';end if;
+ if not exists(select 1 from public.sera_comment_media_queue where id=stale and removed_at is not null and purged_at is null and status='reserved') then raise exception 'Retirement did not preserve audit row';end if;
+ update public.sera_comment_media_queue set status='pending_review',content_sha256=repeat('a',64) where id=stale and status='reserved' and removed_at is null;
+ if found then raise exception 'Retired reservation finalized';end if;
+ insert into private.sera_video_comments(id,video_id,author_id,body) values(target,vid,owner,'Report review fixture');
+ insert into private.sera_video_comment_reports(comment_id,reporter_id) values(target,reporter);
+ snapshot:=public.sera_text_report_inspect('video_text',target);
+ if snapshot->>'report_count' is distinct from '1' then raise exception 'Report snapshot missing';end if;
+ if not exists(select 1 from jsonb_array_elements(public.sera_text_report_queue()) x where x->>'target_id'=target::text) then raise exception 'Report queue missing';end if;
+ begin perform public.sera_text_report_decide('video_text',target,'Wrong body',1,'remove','QA','Test');raise exception 'Stale review accepted';exception when serialization_failure then null;end;
+ perform public.sera_text_report_decide('video_text',target,'Report review fixture',1,'dismiss','QA','Dismiss fixture');
+ if exists(select 1 from jsonb_array_elements(public.sera_text_report_queue()) x where x->>'target_id'=target::text) then raise exception 'Dismissed report still queued';end if;
+ -- A distinct reporter after the first decision reopens the item.
+ insert into private.sera_video_comment_reports(comment_id,reporter_id,created_at) values(target,owner,clock_timestamp()+interval '1 second');
+ perform public.sera_text_report_decide('video_text',target,'Report review fixture',1,'remove','QA','Remove fixture');
+ if not exists(select 1 from private.sera_video_comments where id=target and hidden) then raise exception 'Removal failed';end if;
+ if (select count(*) from private.sera_text_report_decisions where target_id=target)<>2 then raise exception 'Audit events missing';end if;
+end $operator_checks$;
 rollback;
 select 'PASS: video originals remain owner-only, reviewed renditions are readable, and publishing requires processing' as result;
