@@ -7,6 +7,7 @@ import { ActionForm, Submit } from "./forms";
 import { SeraReactionIcon } from "./SeraReactionIcon";
 import { CommentMediaComposer } from "./CommentMediaComposer";
 import { CommentAttachment } from "./CommentAttachment";
+import { MoreCommentReplies } from "./MoreCommentReplies";
 function CommentForm({
   postId,
   parentId,
@@ -87,8 +88,9 @@ export function Comments({
           <div className="social-thread" key={c.id} id={"comment-" + c.id}>
             {render(c)}
             <div className="social-replies">
+              {c.repliesTruncated&&<MoreCommentReplies postId={postId} parentId={c.id}/>}
               {comments.filter((r) => r.parent_id === c.id).map(render)}
-              {c.repliesTruncated&&<small>Showing the latest 50 replies.</small>}
+              {c.mediaKind&&<MoreCommentReplies postId={postId} parentId={c.id} initialOffset={0} mediaRoot/>}
             </div>
             {!c.mediaKind&&<details>
               <summary>Reply to {c.author}</summary>

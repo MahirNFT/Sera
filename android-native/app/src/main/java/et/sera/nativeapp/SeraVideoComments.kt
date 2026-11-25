@@ -70,6 +70,8 @@ private fun readComments(token:String,video:String,offset:Int,unified:Boolean):L
                     if(comment.parent!=null)Text(stringResource(R.string.sera_vh_reply),style=MaterialTheme.typography.labelSmall)
                     Text(comment.body,style=MaterialTheme.typography.bodyMedium)
                     if(comment.kind!="text")ApprovedImage(token,ApprovedMedia(comment.id,comment.body,comment.kind,comment.mine,comment.parent!=null))
+                    if(unified&&comment.parent==null&&comment.kind!="text")SeraMoreCommentReplies(token,videoId=video,parentId=comment.id,initialOffset=0,mediaRoot=true)
+                    if(unified&&comment.parent==null&&comment.kind=="text"&&rows.count{it.parent==comment.id}>=50)SeraMoreCommentReplies(token,videoId=video,parentId=comment.id)
                     Row{
                         if(comment.parent==null&&comment.kind=="text")TextButton(enabled=!busy,onClick={parent=comment}){Text(stringResource(R.string.sera_vh_reply))}
                         if(comment.kind!="text")TextButton(enabled=!busy,onClick={busy=true;scope.launch{val ok=withContext(Dispatchers.IO){runCatching{approvedAction(token,comment.id,comment.mine)}.getOrDefault(false)};busy=false;if(ok){if(comment.mine)rows=rows.filter{it.id!=comment.id}else reported=true}else error=true}}){Text(stringResource(if(comment.mine)R.string.sera_vh_remove else R.string.sera_vh_report))}

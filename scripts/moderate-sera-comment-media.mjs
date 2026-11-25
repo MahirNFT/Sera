@@ -32,12 +32,8 @@ if(action==="reports"){
  }else{
   if(!reason?.trim()||reason.length>500||process.env.SERA_COMMENT_CONFIRM_ID!==id||process.env.SERA_COMMENT_CONFIRM_SHA256!==digest)throw Error("Confirm exact ID, inspected SHA-256 and reason.");
   if(action==="approve"){
-   const {data:target,error}=row.post_id?await db.from("posts").select("id").eq("id",row.post_id).eq("status","published").maybeSingle():await db.from("sera_videos").select("id").eq("id",row.video_id).eq("status","published").maybeSingle();
-   if(error||!target)throw Error("Target unavailable.");
-   if(row.parent_id&&row.post_id){
-    const {data:p,error}=await db.from("post_comments").select("id").eq("id",row.parent_id).eq("post_id",row.post_id).maybeSingle();
-    if(error||!p)throw Error("Parent unavailable.");
-   }
+   const target=await db.rpc("sera_comment_media_review_target",{p_id:id});
+   if(target.error||target.data!==true)throw Error("Target or parent unavailable.");
   }
   const now=new Date().toISOString();
   const changes=action==="remove-reported"?{removed_at:now,reviewed_at:now,reviewed_by:operator,review_reason:reason.trim()}:{status:action==="approve"?"approved":"rejected",reviewed_at:now,reviewed_by:operator,review_reason:reason.trim()};

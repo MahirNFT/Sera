@@ -10,6 +10,7 @@ import { addComment,editComment,deleteComment,likeComment } from "@/lib/social/a
 import { SeraReactionIcon } from "./SeraReactionIcon";
 import { SignatureSheetHandle } from "./SignatureSheetHandle";
 import { CommentAttachment } from "./CommentAttachment";
+import { MoreCommentReplies } from "./MoreCommentReplies";
 import { CommentMediaComposer } from "./CommentMediaComposer";
 
 type ConversationComment = {
@@ -228,10 +229,11 @@ export function SeraConversationSheet({
               roots.length ? <div className="sera-conversation-threads">
                 {roots.map(root => <div className="sera-conversation-thread" key={root.id}>
                   {renderComment(root, root)}
+                  {root.repliesTruncated&&<MoreCommentReplies postId={postId} parentId={root.id}/>}
                   {comments.filter(reply => reply.parent_id === root.id).map(reply =>
                     <div className="sera-conversation-reply" key={reply.id}>{renderComment(reply, root)}</div>
                   )}
-                  {root.repliesTruncated&&<small>Showing the latest 50 replies.</small>}
+                  {root.mediaKind&&<MoreCommentReplies postId={postId} parentId={root.id} initialOffset={0} mediaRoot/>}
                 </div>)}
               </div> : <p className="sera-conversation-state">Start a thoughtful conversation.</p>}
             {!loading && !loadError && (page > 1 || hasMore) && <nav className="sera-conversation-pages" aria-label="Conversation pages">

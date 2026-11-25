@@ -197,6 +197,8 @@ fun SeraCommentsSheet(token: String, postId: String, onDismiss: () -> Unit, onCh
                             comment = root,
                             onReply = { replyTarget = root;editing=null },onLike={like(root)},onEdit=if(root.authorId==currentUser){{editing=root;replyTarget=null;draft=root.body}}else null,onDelete=if(root.authorId==currentUser){{removing=root}}else null
                         )
+                        if(unified&&root.mediaKind!=null)SeraMoreCommentReplies(token,postId=postId,parentId=root.id,initialOffset=0,mediaRoot=true)
+                        if(unified&&root.mediaKind==null&&repliesByParent[root.id].orEmpty().size>=50)SeraMoreCommentReplies(token,postId=postId,parentId=root.id)
                         repliesByParent[root.id].orEmpty().forEach { reply ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(start = 30.dp),

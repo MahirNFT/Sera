@@ -662,3 +662,86 @@ begin
 end;$$;
 revoke all on function public.sera_comment_thread_page(uuid,uuid,uuid,integer,integer) from public,anon;
 grant execute on function public.sera_comment_thread_page(uuid,uuid,uuid,integer,integer) to authenticated;
+
+create or replace function private.sera_comment_media_root_visible(p_post uuid,p_video uuid,p_parent uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+select auth.uid() is not null and exists(
+ select 1 from public.sera_comment_media_queue root
+ where root.id=p_parent and root.parent_id is null and root.post_id is not distinct from p_post and root.video_id is not distinct from p_video
+ and root.status='approved' and root.removed_at is null and root.purged_at is null
+ and private.sera_social_visible(auth.uid(),root.owner_id)
+ and ((p_post is not null and private.can_read_post(p_post) and exists(select 1 from public.posts p where p.id=p_post and p.status='published'))
+ or (p_video is not null and exists(select 1 from public.sera_videos v where v.id=p_video and v.status='published' and private.sera_social_visible(auth.uid(),v.author_id))))
+);
+$$;
+revoke all on function private.sera_comment_media_root_visible(uuid,uuid,uuid) from public,anon,authenticated;
+
+create or replace function public.sera_comment_media_reply_target(p_post uuid,p_video uuid,p_parent uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+select auth.uid() is not null and private.account_verified() and ((p_post is null)<>(p_video is null))
+ and ((p_post is not null and private.can_read_post(p_post) and exists(select 1 from public.posts p where p.id=p_post and p.status='published'))
+ or (p_video is not null and exists(select 1 from public.sera_videos v where v.id=p_video and v.status='published' and private.sera_social_visible(auth.uid(),v.author_id))))
+ and (p_parent is null or private.sera_comment_media_root_visible(p_post,p_video,p_parent)
+ or (p_post is not null and exists(select 1 from public.post_comments c where c.id=p_parent and c.post_id=p_post and c.parent_id is null and private.sera_social_visible(auth.uid(),c.author_id)))
+ or (p_video is not null and exists(select 1 from private.sera_video_comments c where c.id=p_parent and c.video_id=p_video and c.parent_id is null and not c.hidden and private.sera_social_visible(auth.uid(),c.author_id))));
+$$;
+revoke all on function public.sera_comment_media_reply_target(uuid,uuid,uuid) from public,anon;
+grant execute on function public.sera_comment_media_reply_target(uuid,uuid,uuid) to authenticated;
+
+-- Service-side approval checks actual target and submitting author's block relations.
+create or replace function public.sera_comment_media_review_target(p_id uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+select exists(select 1 from public.sera_comment_media_queue q
+ where q.id=p_id and q.status='pending_review' and q.removed_at is null
+ and ((q.post_id is not null and exists(select 1 from public.posts p where p.id=q.post_id and p.status='published' and private.sera_social_visible(q.owner_id,p.author_id)))
+ or (q.video_id is not null and exists(select 1 from public.sera_videos v where v.id=q.video_id and v.status='published' and private.sera_social_visible(q.owner_id,v.author_id))))
+ and (q.parent_id is null
+ or exists(select 1 from public.sera_comment_media_queue root where root.id=q.parent_id and root.parent_id is null and root.post_id is not distinct from q.post_id and root.video_id is not distinct from q.video_id and root.status='approved' and root.removed_at is null and root.purged_at is null and private.sera_social_visible(q.owner_id,root.owner_id))
+ or exists(select 1 from public.post_comments c where c.id=q.parent_id and c.post_id=q.post_id and c.parent_id is null and private.sera_social_visible(q.owner_id,c.author_id))
+ or exists(select 1 from private.sera_video_comments c where c.id=q.parent_id and c.video_id=q.video_id and c.parent_id is null and not c.hidden and private.sera_social_visible(q.owner_id,c.author_id))));
+$$;
+revoke all on function public.sera_comment_media_review_target(uuid) from public,anon,authenticated;
+grant execute on function public.sera_comment_media_review_target(uuid) to service_role;
+
+create or replace function private.sera_comment_media_visible(q public.sera_comment_media_queue)
+returns boolean language sql stable security definer set search_path='' as $$
+select auth.uid() is not null and q.status='approved' and q.removed_at is null and q.purged_at is null
+ and private.sera_social_visible(auth.uid(),q.owner_id)
+ and (
+ (q.post_id is not null and private.can_read_post(q.post_id)
+ and exists(select 1 from public.posts p where p.id=q.post_id and p.status='published')
+ and (q.parent_id is null or private.sera_comment_media_root_visible(q.post_id,q.video_id,q.parent_id) or exists(select 1 from public.post_comments c
+ where c.id=q.parent_id and c.post_id=q.post_id and c.parent_id is null and private.sera_social_visible(auth.uid(),c.author_id))))
+ or
+ (q.video_id is not null and exists(select 1 from public.sera_videos v where v.id=q.video_id and v.status='published' and private.sera_social_visible(auth.uid(),v.author_id))
+ and (q.parent_id is null or private.sera_comment_media_root_visible(q.post_id,q.video_id,q.parent_id) or exists(select 1 from private.sera_video_comments c
+ where c.id=q.parent_id and c.video_id=q.video_id and c.parent_id is null and not c.hidden and private.sera_social_visible(auth.uid(),c.author_id))))
+ );
+$$;
+
+create or replace function public.sera_comment_thread_page(p_post uuid,p_video uuid,p_parent uuid,p_offset integer default 0,p_limit integer default 20)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare viewer uuid:=auth.uid();
+begin
+ if viewer is null then raise exception 'Authentication required' using errcode='42501';end if;
+ if (p_post is null)=(p_video is null) or p_offset is null or p_offset not between 0 and 1000 or p_limit is null or p_limit not between 1 and 51 then raise exception 'Invalid page' using errcode='22023';end if;
+ if p_post is not null and not exists(select 1 from public.posts p where p.id=p_post and p.status='published' and private.can_read_post(p.id)) then return '[]'::jsonb;end if;
+ if p_video is not null and not exists(select 1 from public.sera_videos v where v.id=p_video and v.status='published' and private.sera_social_visible(viewer,v.author_id)) then return '[]'::jsonb;end if;
+ if p_parent is not null and not (
+  private.sera_comment_media_root_visible(p_post,p_video,p_parent) or (p_post is not null and exists(select 1 from public.post_comments c where c.id=p_parent and c.post_id=p_post and c.parent_id is null and private.sera_social_visible(viewer,c.author_id)))
+  or (p_video is not null and exists(select 1 from private.sera_video_comments c where c.id=p_parent and c.video_id=p_video and c.parent_id is null and not c.hidden and private.sera_social_visible(viewer,c.author_id)))
+ ) then return '[]'::jsonb;end if;
+ return coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc,x.id desc,x.kind) from(
+  select * from (
+   select c.id,c.author_id,c.parent_id,c.body,c.created_at,'text'::text as kind,c.author_id=viewer as mine
+    from public.post_comments c where p_post is not null and c.post_id=p_post and c.parent_id is not distinct from p_parent and private.sera_social_visible(viewer,c.author_id)
+   union all
+   select c.id,c.author_id,c.parent_id,c.body,c.created_at,'text'::text,c.author_id=viewer
+    from private.sera_video_comments c where p_video is not null and c.video_id=p_video and c.parent_id is not distinct from p_parent and not c.hidden and private.sera_social_visible(viewer,c.author_id)
+   union all
+   select q.id,q.owner_id,q.parent_id,q.body,q.created_at,q.kind,q.owner_id=viewer
+    from public.sera_comment_media_queue q where ((p_post is not null and q.post_id=p_post) or (p_video is not null and q.video_id=p_video)) and q.parent_id is not distinct from p_parent and private.sera_comment_media_visible(q)
+  ) unified
+  order by created_at desc,id desc,kind limit p_limit offset p_offset
+ ) x),'[]'::jsonb);
+end;$$;

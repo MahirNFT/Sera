@@ -34,12 +34,8 @@ export async function POST(request:NextRequest){
  const seen=new Set<string>();for(const [field] of form.entries()){if(!allowed.has(field)||seen.has(field))return fail("Invalid attachment fields.",400);seen.add(field);}
  const post=form.get("post_id"),video=form.get("video_id"),parent=form.get("parent_id")||null,kind=form.get("kind"),file=form.get("media"),body=form.get("body")??"";
  if((post===null)===(video===null)||(post!==null&&!uuid(post))||(video!==null&&!uuid(video))||(parent!==null&&!uuid(parent))||!isCommentMediaKind(kind)||!(file instanceof File)||typeof body!=="string"||body.length>1000||file.size>COMMENT_MEDIA_MAX)return fail("Choose one valid image, sticker or GIF.",400);
- if(post){
-  const target=await client.from("posts").select("id").eq("id",post).eq("status","published").maybeSingle();if(target.error||!target.data)return fail("Post unavailable.",404);
-  if(parent){const p=await client.from("post_comments").select("id").eq("id",parent).eq("post_id",post).maybeSingle();if(p.error||!p.data)return fail("Reply unavailable.",404);}
- }else{
-  const target=await client.rpc("sera_video_media_comment_target",{p_video:video,p_parent:parent});if(target.error||target.data!==true)return fail("Video or reply unavailable.",404);
- }
+ const target=await client.rpc("sera_comment_media_reply_target",{p_post:post,p_video:video,p_parent:parent});
+ if(target.error||target.data!==true)return fail("Comment target unavailable.",404);
  let media:Awaited<ReturnType<typeof normalizeCommentMedia>>;
  try{media=await normalizeCommentMedia(Buffer.from(await file.arrayBuffer()),kind,file.type);}catch{return fail("Unsupported or unsafe attachment. Video and other files are not permitted.",422);}
  const id=randomUUID(),path=user.id+"/"+id+"."+media.extension;
