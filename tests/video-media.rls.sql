@@ -65,6 +65,15 @@ begin
       and name in (select storage_path from public.sera_videos
         where id in (select draft_id from video_privacy_fixture union all select published_id from video_privacy_fixture)))<>2
   then raise exception 'Creator cannot read their original video uploads'; end if;
+  begin
+    insert into public.sera_videos(id,author_id,storage_path,byte_size)
+      select new_id,creator,creator::text||'/'||new_id::text||'.mp4',1000
+      from video_privacy_fixture cross join lateral (select gen_random_uuid() as new_id) generated;
+    raise exception 'Client bypassed upload hold';
+  exception when insufficient_privilege then null;
+  end;
+  update public.sera_videos set status='processing' where id=(select draft_id from video_privacy_fixture);
+  if found then raise exception 'Client bypassed processing hold'; end if;
 end $creator$;
 reset role;
 

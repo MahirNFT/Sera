@@ -66,3 +66,12 @@ ALTER TABLE public.sera_videos ADD CONSTRAINT sera_videos_moderation_guard CHECK
   status <> 'published' OR (reviewed_at IS NOT NULL AND nullif(btrim(reviewed_by),'') IS NOT NULL AND nullif(btrim(review_reason),'') IS NOT NULL)
 );
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.sera_videos TO service_role;
+
+-- Fail closed until a separate, reviewed activation migration opens verified uploads.
+-- This blocks direct REST requests even when a client bypasses the web readiness flag.
+DROP POLICY IF EXISTS sera_videos_upload_hold_insert ON public.sera_videos;
+CREATE POLICY sera_videos_upload_hold_insert ON public.sera_videos AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (false);
+DROP POLICY IF EXISTS sera_videos_upload_hold_update ON public.sera_videos;
+CREATE POLICY sera_videos_upload_hold_update ON public.sera_videos AS RESTRICTIVE FOR UPDATE TO authenticated USING (false) WITH CHECK (false);
+DROP POLICY IF EXISTS sera_video_source_upload_hold ON storage.objects;
+CREATE POLICY sera_video_source_upload_hold ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (bucket_id <> 'sera-video-media');
