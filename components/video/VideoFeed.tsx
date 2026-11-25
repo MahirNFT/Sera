@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Volume2, VolumeX, Play, Pause, Share2, BriefcaseBusiness, Clapperboard } from "lucide-react";
 import { MemberAvatar } from "@/components/activity/avatar";
+import { VideoReactionButton } from "./VideoReactionButton";
 
 export type VideoFeedItem = {
   id: string; authorId: string; name: string; photo: string | null;
@@ -58,6 +59,7 @@ export function VideoFeed({ videos }: { videos: VideoFeedItem[]; userId: string 
         <div className="sera-video-gradient" aria-hidden="true" />
         <div className="sera-video-chrome-top"><span className="sera-video-live-mark">Sera Video</span><span>{index+1} / {videos.length}</span></div>
         <div className="sera-video-rail">
+          <VideoReactionButton id={video.id}/>
           <button type="button" onClick={() => setMuted(v => !v)} aria-label={muted ? "Unmute video" : "Mute video"}>{muted?<VolumeX/>:<Volume2/>}<span>Sound</span></button>
           <button type="button" onClick={() => setPaused(v => !v)} aria-label={paused && index === active ? "Play" : "Pause"}>{paused && index === active?<Play/>:<Pause/>}<span>{paused && index === active?"Play":"Pause"}</span></button>
           <button type="button" onClick={() => void share(video)} aria-label="Share video"><Share2/><span>Share</span></button>

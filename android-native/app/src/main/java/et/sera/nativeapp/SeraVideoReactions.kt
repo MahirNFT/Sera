@@ -16,6 +16,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -46,7 +49,7 @@ internal fun seraVideoTapReaction(current:String?):String?=if(current==null)"lov
                 seraVideoReactionKeys.forEachIndexed{i,key->
                     val name=stringResource(labels[i])
                     Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.width(44.dp)){
-                        IconButton(onClick={expanded=false;haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove);onReaction(key)},modifier=Modifier.size(44.dp).testTag("sera_video_reaction_"+key)){
+                        IconButton(onClick={expanded=false;haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove);onReaction(key)},modifier=Modifier.size(44.dp).semantics{contentDescription=name;selected=index==i}.testTag("sera_video_reaction_"+key)){
                             Text(emojis[i],fontSize=24.sp)
                         }
                         Text(name,style=MaterialTheme.typography.labelSmall,maxLines=1)

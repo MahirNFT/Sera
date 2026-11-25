@@ -54,3 +54,13 @@
 .sera-video-form-status{color:#b25f22;font-size:13px;min-height:20px}
 @media(max-width:650px){.sera-video-page{padding-top:14px}.sera-video-feed{height:calc(100dvh - 210px);min-height:420px;border-radius:18px}.sera-video-heading h1{font-size:34px}.sera-video-feed-intro span{display:none}.sera-video-upload-form{grid-template-columns:1fr}.sera-video-upload-preview{max-width:320px;margin:auto;width:100%}.sera-video-upload-title h1{font-size:37px}}
 @media(prefers-reduced-motion:reduce){.sera-video-feed{scroll-behavior:auto}}
+
+.sera-video-reaction{position:relative;display:flex;flex-direction:column;align-items:center;max-width:48px}
+.sera-video-reaction>button{min-height:44px;min-width:44px;touch-action:pan-y;user-select:none;-webkit-touch-callout:none}
+.sera-video-reaction-picker{position:absolute;right:0;bottom:calc(100% + 8px);z-index:10;display:grid;grid-template-columns:repeat(6,minmax(36px,1fr));gap:2px;padding:6px;background:#1c1d22;border:1px solid #525663;border-radius:24px;box-shadow:0 10px 30px #0006;width:min(272px,calc(100vw - 72px));}
+.sera-video-reaction-picker button{min-height:48px;min-width:0;padding:3px;border-radius:14px}
+.sera-video-reaction-picker button[aria-pressed=true]{background:#30333d}
+.sera-video-rail .sera-video-reaction-emoji{font-size:24px;line-height:1.2;text-shadow:none}
+.sera-video-reaction-error{position:absolute;right:0;top:100%;width:130px;text-align:right;color:#fff}
+.sera-video-reaction button:focus-visible{outline:2px solid #d5d7e1;outline-offset:2px}
+@media(max-width:350px){.sera-video-reaction-picker{grid-template-columns:repeat(3,minmax(36px,1fr));width:160px}}

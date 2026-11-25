@@ -15,3 +15,6 @@ Staged creator/community layer: account-local caption draft, Android share links
 
 
 Video reactions: single tap adds default heart or clears an existing reaction; long press opens Love, Clap, Like, Fire, Wow and Support. One reaction per member/video with explicit desired-state writes, published-only authorization and counts by kind; playback signals preserve chosen reactions. Added Android and isolated database regression tests. Web reaction parity remains outstanding. No production migration or release.
+
+
+Web reaction parity staged: authenticated same-origin API, six-choice hold menu, single-tap heart/removal, keyboard menu access, persistent aggregate counts, narrow-screen layout and Android selection accessibility. No production deployment; browser gesture QA and new CI required.
