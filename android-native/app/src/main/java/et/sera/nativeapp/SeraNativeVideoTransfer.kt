@@ -31,7 +31,7 @@ internal fun seraNativeTusOffset(raw:String?,size:Long):Long{
  */
 internal class SeraNativeVideoTransfer(private val endpoint:HttpUrl,network:android.net.Network?=null){
     private val client=SeraHttp.client.newBuilder().dispatcher(okhttp3.Dispatcher()).apply{
-        if(network!=null){socketFactory(network.socketFactory);dns{host->network.getAllByName(host).toList()}}
+        if(network!=null){socketFactory(network.socketFactory);dns(object:okhttp3.Dns{override fun lookup(hostname:String):List<java.net.InetAddress> = network.getAllByName(hostname).toList()})}
     }.readTimeout(60,TimeUnit.SECONDS)
         .writeTimeout(60,TimeUnit.SECONDS).callTimeout(90,TimeUnit.SECONDS).build()
     fun cancel(){client.dispatcher.cancelAll()}
