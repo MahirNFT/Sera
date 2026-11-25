@@ -63,6 +63,10 @@ end $path$;
 
 update public.sera_videos set duration_seconds=100,learning_topic='QA lesson',learning_level='beginner',chapters='[{"start":0,"title":"Intro"}]'::jsonb where id=(select published_id from video_privacy_fixture);
 
+-- Approved media fixture and quarantine fixture. Neither grants direct bucket reads.
+insert into public.sera_comment_media_queue(id,owner_id,video_id,kind,path,mime_type,bytes,status,content_sha256,reviewed_at,reviewed_by,review_reason)
+select ids.id,f.creator,f.published_id,'image',f.creator::text||'/'||ids.id::text||'.webp','image/webp',20,ids.status,repeat('a',64),now(),'fixture','reviewed'
+from video_privacy_fixture f cross join lateral (values(gen_random_uuid(),'approved'),(gen_random_uuid(),'pending_review')) ids(id,status);
 -- The creator can access original uploads and their own records.
 select set_config('request.jwt.claims',
   json_build_object('sub',creator,'role','authenticated')::text,true)
@@ -199,6 +203,18 @@ begin
  begin perform * from public.sera_comment_media_queue;raise exception 'Private media queue exposed';
  exception when insufficient_privilege then null;end;
 end $cv_and_media$;
+do $approved_media$
+declare rows jsonb; id uuid;
+begin
+ rows:=public.sera_comment_media_list(null,(select published_id from video_privacy_fixture),0);
+ if jsonb_array_length(rows)<>1 then raise exception 'Approved media visibility failed';end if;
+ id:=(rows->0->>'id')::uuid;
+ if public.sera_comment_media_access(id) is null then raise exception 'Approved attachment inaccessible';end if;
+ begin perform public.sera_comment_media_remove(id);raise exception 'Foreign attachment removal allowed';
+ exception when insufficient_privilege then null;end;
+ perform public.sera_comment_media_report(id);
+ if jsonb_array_length(public.sera_comment_media_list(null,(select draft_id from video_privacy_fixture),0))<>0 then raise exception 'Draft attachment exposed';end if;
+end $approved_media$;
 reset role;
 select set_config('request.jwt.claims',json_build_object('sub',creator,'role','authenticated')::text,true) from video_privacy_fixture;
 set local role authenticated;

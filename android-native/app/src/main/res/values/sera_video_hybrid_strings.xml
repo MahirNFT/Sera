@@ -70,4 +70,7 @@
 <string name="sera_cm_submit">Submit for review</string>
 <string name="sera_cm_pending">Submitted for review. Not published yet.</string>
 <string name="sera_cm_failed">Could not submit attachment. Try again.</string>
+<string name="sera_cm_view">View media comments</string>
+<string name="sera_cm_action_done">Action recorded</string>
+<string name="sera_cm_confirm_remove">Remove this attachment?</string>
 </resources>

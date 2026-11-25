@@ -5,10 +5,10 @@ import {moderationWriter} from "@/lib/moderation/writer";
 import {randomUUID,createHash} from "node:crypto";
 import {uuid} from "@/lib/social/validation";
 import {normalizeCommentMedia,isCommentMediaKind,COMMENT_MEDIA_MAX} from "@/lib/social/comment-media";
+import {commentMediaReady as ready} from "@/lib/social/comment-media-ready";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 // Hard gate remains closed until reviewed attachments can be delivered using target RLS.
-function ready(){return false && process.env.SERA_COMMENT_MEDIA_REVIEW_READY==="true";}
 export async function GET(){return NextResponse.json({available:ready()},{headers:{"Cache-Control":"no-store"}});}
 const fail=(error:string,status:number)=>NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 export async function POST(request:NextRequest){
