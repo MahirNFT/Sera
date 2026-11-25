@@ -17,7 +17,7 @@ export default async function Videos({ searchParams }: { searchParams: Promise<{
     .select("id,author_id,caption,processed_storage_path,published_at,video_cv_title")
     .eq("status", "published").not("processed_storage_path", "is", null);
   if (selectedClip) query = query.eq("id", selectedClip);
-  if (kind === "cv") query = query.not("video_cv_title", "is", null);
+  if (kind === "cv") query = query.filter("video_cv_title", "not.is", "null");
   const result = await query
     .order("published_at", { ascending: false })
     .order("id", { ascending: false }).limit(20);
