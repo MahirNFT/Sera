@@ -40,15 +40,37 @@ internal class SeraChatPlayback(private val context:Context){
     private fun abandon(){focus?.let{runCatching{manager.abandonAudioFocusRequest(it)}};focus=null}
     private fun start(p:MediaPlayer):Boolean{
         abandon()
-        val request=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).setOnAudioFocusChangeListener{if(it<0)pause()}.build()
+        val requestGeneration=generation
+        val request=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attributes)
+            .setOnAudioFocusChangeListener{change->
+                if(change<0&&requestGeneration==generation&&player===p&&focus!=null)pause()
+            }.build()
         if(manager.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)return false
         focus=request
         return runCatching{p.start();runCatching{p.playbackParams=p.playbackParams.setSpeed(speed)};playing=true;true}.getOrElse{abandon();false}
     }
-    fun pause(){runCatching{player?.pause()};playing=false;abandon()}
+    fun pause(){
+        // A call or another media player may interrupt us before prepareAsync completes.
+        // Cancel the pending load so the old prepared callback cannot start audio later.
+        if(loading){stop();return}
+        runCatching{
+            player?.let{p->
+                position=p.currentPosition.coerceIn(0,duration.coerceAtLeast(0))
+                if(p.isPlaying)p.pause()
+            }
+        }
+        playing=false
+        abandon()
+    }
     fun stop(){generation++;runCatching{player?.release()};player=null;temporary?.delete();temporary=null;abandon();activeId=null;playing=false;loading=false;position=0;duration=0}
     fun tick(){if(playing)runCatching{position=player?.currentPosition?:position}}
-    fun seek(ms:Int){if(duration>0&&!loading)runCatching{player?.seekTo(ms.coerceIn(0,duration));position=ms.coerceIn(0,duration)}}
+    fun seek(ms:Int){
+        if(duration<=0||loading)return
+        val p=player?:return
+        val target=ms.coerceIn(0,duration)
+        runCatching{p.seekTo(target);position=target}
+    }
     suspend fun toggle(id:String,mime:String,load:()->ByteArray,onError:(String)->Unit){
         if(activeId==id){if(loading){stop();return};if(playing){pause();return};val p=player;if(p!=null){if(position>=duration&&duration>0)seek(0);if(!start(p))onError("Audio focus is unavailable.");return}}
         stop();val request=generation;activeId=id;loading=true
@@ -59,9 +81,9 @@ internal class SeraChatPlayback(private val context:Context){
             if(request!=generation){f.delete();return}
             temporary=f
             val p=MediaPlayer();player=p;p.setAudioAttributes(attributes);p.setDataSource(f.absolutePath)
-            p.setOnPreparedListener{if(request==generation){duration=it.duration.coerceAtLeast(0);loading=false;if(!start(it))onError("Audio focus is unavailable.")}}
-            p.setOnCompletionListener{if(request==generation){playing=false;position=duration;abandon()}}
-            p.setOnErrorListener{_,_,_->if(request==generation){stop();onError("Audio unavailable. Please retry.")};true}
+            p.setOnPreparedListener{if(request==generation&&player===it){duration=it.duration.coerceAtLeast(0);loading=false;if(!start(it))onError("Audio focus is unavailable.")}}
+            p.setOnCompletionListener{if(request==generation&&player===it){playing=false;position=duration;abandon()}}
+            p.setOnErrorListener{failed,_,_->if(request==generation&&player===failed){stop();onError("Audio unavailable. Please retry.")};true}
             p.prepareAsync()
         }catch(e:CancellationException){created?.delete();if(request==generation)stop();throw e}
         catch(_:Exception){created?.delete();if(request==generation){stop();onError("Audio unavailable. Please retry.")}}
