@@ -34,7 +34,7 @@ jobs:
       - name: Initialize adapter in disposable runner
         run: npx --yes vinext@1.4.6 init --help
       - name: Prepare experimental adapter
-        run: npx --yes vinext@1.4.6 init --platform=cloudflare
+        run: npx --yes vinext@1.4.6 init --platform=cloudflare --cdn-cache=none --data-cache=none --image-optimization=none
         env:
           CI: 'true'
       - name: Compile experimental application
