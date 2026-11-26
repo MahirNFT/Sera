@@ -1,0 +1,42 @@
+/* Titanium web parity: keep the writing canvas broad and touch controls accessible. */
+.sera-premium-composer .sera-premium-editor{width:100%;max-width:none;padding-inline:0}
+.sera-premium-composer .sera-premium-editor textarea{width:100%;box-sizing:border-box;min-height:184px;padding:8px 0;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--sera-ink,#414b60);font-size:18px;line-height:1.5;letter-spacing:normal;resize:vertical}
+.sera-premium-composer .sera-premium-editor textarea:focus-visible,.sera-conversation-composer textarea:focus-visible{outline:2px solid #8292ad;outline-offset:3px}
+.sera-premium-composer .sera-premium-toolbar button{min-height:48px;border-radius:12px;box-shadow:none;background:transparent}
+.sera-conversation-composer textarea{width:100%;max-width:none;box-sizing:border-box;font-size:16px;line-height:1.5;min-height:58px;background:transparent;border:0;border-radius:0}
+.social-caption .social-body[data-copy-size=short]{font-size:24px;line-height:1.4;font-weight:400}
+.social-caption .social-body[data-copy-size=medium]{font-size:18px;line-height:1.5}
+.social-caption .social-body[data-copy-size=long]{font-size:16px;line-height:1.5}
+.sera-pwa-install{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px;color:#414b60;background:#f2f4f7;border:1px solid #8292ad;border-radius:16px}
+.sera-pwa-install>div:first-child{flex:1;min-width:140px}.sera-pwa-install small{display:block;margin-top:4px;font-size:13px}
+.sera-pwa-install button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:0;padding:10px 16px;background:#414b60;color:white;border-radius:24px;font:inherit;cursor:pointer}
+.sera-pwa-guide{display:flex;align-items:center;gap:10px;width:100%;flex-wrap:wrap}.sera-pwa-guide p{flex:1;min-width:140px;margin:0;line-height:1.5}
+.sera-pwa-landing{max-width:980px;margin:24px auto;padding:20px}.sera-pwa-entry{margin:12px auto;max-width:720px}.sera-pwa-drawer{margin:12px 0}
+html[data-sera-theme=dark] .sera-pwa-install{background:#20242c;color:#f2f4f7}html[data-sera-theme=dark] .sera-pwa-install button{background:#b8c5dc;color:#101216}html[data-sera-theme=dark] .sera-premium-composer .sera-premium-editor textarea{color:#f2f4f7}
+@media(display-mode:standalone){.sera-pwa-install{display:none}.sera-mobile-dock{padding-bottom:max(8px,env(safe-area-inset-bottom))}}
+@media(max-width:700px){.sera-pwa-landing{margin:16px}.sera-pwa-entry{margin:12px}.sera-compose-dialog-content{padding-inline:16px}}
+@media(prefers-reduced-motion:reduce){.sera-pwa-install *{transition:none!important;animation:none!important}}
+
+/* Final Titanium role overrides: older visual CSS must not overwrite the approved palette. */
+:root{--sera-bg:#F2F4F7;--sera-surface:#FFFFFF;--sera-surface-soft:#F2F4F7;--sera-border:#D6DCE5;--sera-text:#101216;--sera-text-secondary:#52627C;--sera-accent:#414B60;--sera-accent-hover:#30394B;--sera-focus:#52627C;--sera-selected:#E4E9F1;--sera-selected-ink:#414B60;--sera-activity-badge:#52627C;--sera-activity-ink:#52627C;--sera-activity-soft:#E4E9F1;--sera-call:#414B60;--sera-header-glass:rgb(255 255 255 / 96%);--sera-dock-glass:rgb(255 255 255 / 94%);--sera-sheet-surface:#FFFFFF;--sera-sheet-ink:#101216;--sera-sheet-muted:#52627C;--sera-sheet-line:#D6DCE5;--sera-sheet-grip:#8292AD}
+html[data-sera-theme=dark]{--sera-bg:#101216;--sera-surface:#20242C;--sera-surface-soft:#292E38;--sera-border:#3B4350;--sera-text:#F2F4F7;--sera-text-secondary:#B8C5DC;--sera-accent:#B8C5DC;--sera-accent-hover:#D7E0F0;--sera-focus:#B8C5DC;--sera-selected:#30394B;--sera-selected-ink:#F2F4F7;--sera-activity-badge:#52627C;--sera-activity-ink:#C7D2E5;--sera-activity-soft:#30394B;--sera-call:#B8C5DC;--sera-header-glass:rgb(32 36 44 / 96%);--sera-dock-glass:rgb(32 36 44 / 94%);--sera-sheet-surface:#20242C;--sera-sheet-ink:#F2F4F7;--sera-sheet-muted:#B8C5DC;--sera-sheet-line:#3B4350;--sera-sheet-grip:#8292AD}
+html .sera-social-composer-dialog,html[data-sera-theme=dark] .sera-social-composer-dialog{--composer-paper:var(--sera-sheet-surface);--composer-ink:var(--sera-sheet-ink);--composer-muted:var(--sera-sheet-muted);--composer-line:var(--sera-sheet-line);--composer-soft:var(--sera-surface-soft);--composer-accent:var(--sera-accent)}
+html .sera-premium-composer .sera-premium-editor{min-width:0;min-height:184px;border:0;border-radius:0;box-shadow:none;background:transparent}
+html .sera-premium-composer .sera-premium-editor textarea{min-height:184px;padding:8px 0 34px;color:var(--sera-sheet-ink);resize:none;overflow-wrap:anywhere}
+html .sera-premium-composer .sera-premium-editor:focus-within{box-shadow:none}
+.sera-pwa-install,.sera-pwa-install>div,.sera-pwa-guide p,.social-caption,.sera-compose-dialog-content{min-width:0;overflow-wrap:anywhere}
+.sera-pwa-install button{max-width:100%;white-space:normal}
+@media(max-width:760px){
+ .sera-mobile-dock{bottom:0;left:0;right:0;width:100%;max-width:none;box-sizing:border-box;transform:none;border-radius:24px 24px 0 0;border-width:1px 0 0;padding:4px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-shadow:0 -4px 18px rgb(16 18 22 / 8%)}
+ .sera-main:has(+ .sera-mobile-dock){padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+ .sera-social-composer-dialog .sera-compose-dialog-content{padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+ .sera-premium-composer :is(textarea,input:not([type=file]),select),.sera-conversation-composer textarea{font-size:16px}
+ .sera-premium-composer .sera-premium-editor textarea{font-size:18px}
+ .sera-compose-dialog-head>button,.sera-conversation-header button{min-width:44px;min-height:44px}
+ .sera-pwa-landing,.sera-pwa-entry{max-width:calc(100% - 24px);box-sizing:border-box;margin-inline:12px}
+}
+@media(max-height:500px){
+ html .sera-premium-composer .sera-premium-editor,html .sera-premium-composer .sera-premium-editor textarea{min-height:96px}
+}
+@media(max-width:360px){.sera-pwa-install{padding:12px}.sera-pwa-install>button{width:100%}}
+@media(prefers-reduced-motion:reduce){.sera-mobile-dock,.sera-compose-dialog,.sera-conversation-sheet{transition:none!important;animation:none!important}}

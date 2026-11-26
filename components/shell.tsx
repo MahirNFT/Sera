@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { SeraInstallControl } from "./sera-install-control";
 import { IdentityBadge } from "@/components/identity/badge";
 import { signOut } from "@/lib/auth/actions";
 import { MemberAvatar } from "./activity/avatar";
@@ -32,6 +33,7 @@ import {
   Settings,
   UsersRound,
   Pencil,
+  Clapperboard,
   ArrowLeft,
 } from "lucide-react";
 import { useSera } from "./store";
@@ -57,6 +59,7 @@ export function Shell({
     authenticated &&
     [
       "/discover",
+      "/videos",
       "/feed",
       "/posts",
       "/members",
@@ -244,7 +247,7 @@ export function Shell({
             {t("navigation")}
           </p>
           <nav className="grouped-navigation" aria-label={t("navigation")}>
-            {authenticated?groups.map(group=><section className="sera-drawer-section" key={group.id}><h3>{t(group.title)}</h3><div className="drawer-group-links">{group.items.map(item=>{const Icon=icons[item.icon];return <Link key={item.href} href={item.href} onClick={close} aria-current={navIsActive(pathname,item.href)?"page":undefined} className={navIsActive(pathname,item.href)?"active":""}><Icon size={19}/><span>{t(item.key)}</span></Link>;})}{group.id==="preferences"&&<LanguageSelector compact onNavigate={close}/>}</div></section>):groups.map((group) => {
+            {authenticated?groups.map(group=><section className="sera-drawer-section" key={group.id}><h3>{t(group.title)}</h3><div className="drawer-group-links">{group.items.map(item=>{const Icon=icons[item.icon];return <Link key={item.href} href={item.href} onClick={close} aria-current={navIsActive(pathname,item.href)?"page":undefined} className={navIsActive(pathname,item.href)?"active":""}><Icon size={19}/><span>{t(item.key)}</span></Link>;})}{group.id==="primary"&&<Link href="/videos" onClick={close} aria-current={navIsActive(pathname,"/videos")?"page":undefined}><Clapperboard size={19}/><span>{locale==="am"?"ቪዲዮዎች":locale==="om"?"Viidiyoo":"Videos"}</span></Link>}{group.id==="preferences"&&<LanguageSelector compact onNavigate={close}/>}</div></section>):groups.map((group) => {
               const active = group.items.some((item) =>
                 navIsActive(pathname, item.href),
               );
@@ -296,6 +299,7 @@ export function Shell({
               );
             })}
           </nav>
+          <SeraInstallControl locale={locale} placement="drawer"/>
           {authenticated&&open&&<SignOutControl userId={profileId}/>}
           {!authenticated&&<div className="drawer-actions sera-public-drawer-actions">
             <Link className="sera-public-drawer-signin" href="/sign-in" onClick={close}>{lang === "am" ? "ግባ" : "Sign in"}</Link>
@@ -315,14 +319,15 @@ export function Shell({
         </>
       )}
       {publicMarketingHome ? (
-        children
+        <>{children}<SeraInstallControl locale={locale} placement="landing"/></>
       ) : (
         <main id="main-content" className="sera-main" tabIndex={-1}>
           <TranslationNotice />
+          {authEntryPage&&<SeraInstallControl locale={locale} placement="entry"/>}
           {children}
         </main>
       )}
-      {verified&&privateWorkspace&&!pathname.startsWith("/network/messages")&&!pathname.startsWith("/messages")&&<nav className="sera-mobile-dock" aria-label="Main navigation">{[{href:"/feed",label:"Home",Icon:Home},{href:"/connections",label:"Network",Icon:UsersRound},{href:"/discover",label:"Discover",Icon:Compass},{href:"/jobs",label:"Jobs",Icon:BriefcaseBusiness},{href:"/network/messages",label:"Messages",Icon:MessagesSquare}].map(({href,label,Icon})=><Link key={href} href={href} aria-label={label} aria-current={navIsActive(pathname,href)?"page":undefined}><Icon size={23} strokeWidth={1.8}/></Link>)}</nav>}
+      {verified&&privateWorkspace&&!pathname.startsWith("/network/messages")&&!pathname.startsWith("/messages")&&<nav className="sera-mobile-dock" aria-label="Main navigation">{[{href:"/feed",label:"Home",Icon:Home},{href:"/connections",label:"Network",Icon:UsersRound},{href:"/videos",label:"Videos",Icon:Clapperboard},{href:"/jobs",label:"Jobs",Icon:BriefcaseBusiness},{href:"/network/messages",label:"Messages",Icon:MessagesSquare}].map(({href,label,Icon})=><Link key={href} href={href} aria-label={label} aria-current={navIsActive(pathname,href)?"page":undefined}><Icon size={23} strokeWidth={1.8}/></Link>)}</nav>}
       {!privateWorkspace && !publicMarketingHome && <SiteFooter />}
       <div className="toast" role="status" aria-live="polite">
         {notice && (
