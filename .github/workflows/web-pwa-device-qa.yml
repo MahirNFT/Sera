@@ -1,0 +1,41 @@
+name: Sera Web Device and PWA QA
+on:
+  pull_request:
+    branches: [sera-cloudflare-native-staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      SERA_E2E_BASE_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run pwa:icons
+      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Start isolated web server and test browser layouts
+        run: |
+          npx next dev --hostname 127.0.0.1 --port 3000 > /tmp/sera-pwa-qa.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS --max-time 5 http://127.0.0.1:3000/ >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS --max-time 15 http://127.0.0.1:3000/ >/dev/null
+          node tests/e2e/pwa-device-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sera-device-qa
+          path: |
+            /tmp/sera-pwa-qa.log
+            test-results/pwa-device/
+          retention-days: 7

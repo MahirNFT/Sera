@@ -24,6 +24,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Generate installable PWA icons
+        run: npm run pwa:icons
       - name: Inspect adapter package
         run: npm view vinext version engines --json
       - name: Evaluate Cloudflare compatibility
@@ -32,7 +34,7 @@ jobs:
       - name: Initialize adapter in disposable runner
         run: npx --yes vinext@1.4.6 init --help
       - name: Prepare experimental adapter
-        run: npx --yes vinext@1.4.6 init
+        run: npx --yes vinext@1.4.6 init --platform=cloudflare --cdn-cache=none --data-cache=none --image-optimization=none
         env:
           CI: 'true'
       - name: Compile experimental application
@@ -44,8 +46,8 @@ jobs:
           find .cloudflare/output/v1 -maxdepth 4 -type f -name '*.json' -print
       - name: Inspect direct deployment tooling
         run: |
-          npx --yes @vinext/cloudflare deploy --help
-          node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));console.log(JSON.stringify({name:c.name,main:c.main,compatibility_flags:c.compatibility_flags,assets:c.assets},null,2))'
+          npx --no-install cf deploy --help
+          node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));console.log(JSON.stringify({name:c.name,main:c.manifest?.mainModule,compatibility_flags:c.compatibilityFlags,assets:c.assets},null,2))'
 
       - name: Validate deployment credentials
         env:
@@ -67,12 +69,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes @vinext/cloudflare deploy --prebuilt --dry-run --provision=false
+        run: npx --no-install cf deploy --prebuilt --dry-run --provision=false
       - name: Deploy prebuilt staging application
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           node -e 'const c=require("./.cloudflare/output/v1/workers/default/worker.config.json");if(c.name!=="sera-web-staging")process.exit(1)'
-          npx --yes @vinext/cloudflare deploy --prebuilt --provision=false --force --secrets-file /tmp/sera-staging-env.json
+          npx --no-install cf deploy --prebuilt --provision=false --force --secrets-file /tmp/sera-staging-env.json
           curl --fail --silent --show-error -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sera-web-staging/subdomain" > /dev/null

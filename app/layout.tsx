@@ -23,6 +23,7 @@ import "./sera-messaging-excellence.css";
 import "./sera-messaging-surfaces.css";
 import "./sera-visual-system.css";
 import "./marketing.css";
+import "./sera-web-signature.css";
 export const metadata: Metadata = {
   ...pageMetadata(
     "/",
@@ -36,6 +37,9 @@ export const metadata: Metadata = {
     template: "%s | Sera",
   },
   applicationName: "Sera",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {capable:true,title:"Sera",statusBarStyle:"default"},
+  icons: {apple:[{url:"/pwa/apple-touch-icon.png",sizes:"180x180"}]},
   verification: {
     google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
     other: process.env.BING_SITE_VERIFICATION

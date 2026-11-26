@@ -96,9 +96,10 @@ export function ExpandableCaption({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const characters = Array.from(text);
   const long = characters.length > 260;
+  const size=characters.length<=60&&text.split("\n").length<=2?"short":characters.length<=140?"medium":"long";
   return (
     <div className="social-caption">
-      <p className="social-body">{long && !expanded ? characters.slice(0, 260).join("").trimEnd() + "…" : text}</p>
+      <p className="social-body" data-copy-size={size}>{long && !expanded ? characters.slice(0, 260).join("").trimEnd() + "…" : text}</p>
       {long && <button type="button" className="social-caption-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "See less" : "See more"}</button>}
     </div>
   );
