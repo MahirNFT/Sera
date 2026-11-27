@@ -27,6 +27,13 @@ Baseline: published Android 1.0.190 (versionCode 192). This branch is a developm
 - Preserve direct message transport, call signaling, presence heartbeat, user actions, authentication and release checks; no automatic write replay.
 - Regression tests cover backoff and recovery. These policies reduce optional polling attempts during repeated failures, not measured total data consumption.
 
+## Fifth slice — private media acceleration candidate
+- Isolate the existing staged private R2 Worker from unrelated Cloudflare migration changes. Do not merge PR #81 wholesale.
+- Add opt-in content-addressed resized variants with exact HTTPS service origin, timeouts, bounded WebP response validation and asynchronous population. Disabled by default.
+- Retain user-scoped database and original-storage authorization on EVERY request, even cache hits; no shared CDN caching or direct private R2 URLs. Return private no-store responses including 404s.
+- This first layer avoids repeated image encoding on a warm variant hit, but still downloads the authorized original; it is not yet a proven end-to-end latency or egress improvement. Compare warm/cold timings before enabling. Verify deletion, permissions, storage limits and stale variant cleanup in isolated staging.
+- No Worker deployment, bucket creation, paid resources, DNS or production environment changes in this commit.
+
 ## Acceptance and remaining engineering
 Compare 1.0.190 and the final 1.0.191 candidate with identical account, fixtures, device and network conditions. Record cold/warm startup, cached navigation, frame timings, request count/bytes, memory, and first message appearance (local vs acknowledged). Targets are goals, not current measurements: cold startup <=1.5 s, cached navigation <=200 ms, 60 fps on reference 60 Hz hardware, local message appearance <=100 ms, data -40%, memory -25%. Report p50/p95, device and network parameters; include throttled and offline runs.
 - Profile startup and Compose recomposition; introduce baseline profiles after measurement.
