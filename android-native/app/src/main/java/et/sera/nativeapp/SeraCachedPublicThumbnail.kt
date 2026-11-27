@@ -17,10 +17,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import okhttp3.Request
 internal fun seraThumbnailMediaId(url:String?):String=if(url!=null&&Regex("https://sera[.]hisabtech[.]com/api/post-media/[0-9a-fA-F-]{36}").matches(url))url.substringAfterLast('/') else ""
 internal fun seraThumbnailKey(postId:String,mediaId:String,version:String)="$postId|$mediaId|$version"
 private val thumbnailDownloads=Semaphore(3)
+// Fixed-size stripes avoid an unbounded per-URL lock map. Cache keys include owner and media revision.
+internal fun seraThumbnailStripe(owner:String,item:String):Int = ("$owner|$item".hashCode() and Int.MAX_VALUE)%64
+private val thumbnailLocks=Array(64){Mutex()}
 
 /** Public originals only, following a live feed authorization. Never persists signed URLs. */
 @Composable internal fun SeraCachedPublicThumbnail(owner:String,token:String,postId:String,previewUrl:String,version:String,originalUrl:String,modifier:Modifier){
@@ -29,17 +37,24 @@ private val thumbnailDownloads=Semaphore(3)
  var fallback by remember(owner,token,postId,previewUrl,version){mutableStateOf(false)}
  var denied by remember(owner,token,postId,previewUrl,version){mutableStateOf(false)}
  LaunchedEffect(owner,token,postId,previewUrl,version){
+  val started=android.os.SystemClock.elapsedRealtime()
+  var cachedHit=false
   var rejected=false
   val result=withContext(Dispatchers.IO){
-   runCatching{
+   try {
     val mediaId=seraThumbnailMediaId(previewUrl)
-    if(mediaId.isBlank())return@runCatching null
+    if(mediaId.isBlank())return@withContext null
     val store=SeraLocalCache.get(context)
     val item=seraThumbnailKey(postId,mediaId,version)
     val generation=store.generation(owner)
+    thumbnailLocks[seraThumbnailStripe(owner,item)].withLock {
+    coroutineContext.ensureActive()
+    if(store.generation(owner)!=generation)return@withLock null
     val cached=store.read(owner,"thumbnail",item)?.let{Base64.decode(it,Base64.NO_WRAP)}
-    if(cached!=null)BitmapFactory.decodeByteArray(cached,0,cached.size)?.let{return@runCatching it}
+    if(cached!=null)BitmapFactory.decodeByteArray(cached,0,cached.size)?.let{cachedHit=true;return@withLock it}
     thumbnailDownloads.withPermit{
+    coroutineContext.ensureActive()
+    if(store.generation(owner)!=generation)return@withPermit null
     val request=Request.Builder().url(previewUrl+"?w=480").header("Authorization","Bearer "+token).header("Accept","image/*").build()
     SeraHttp.client.newCall(request).execute().use{r->
      if(r.code in listOf(401,403,404)){rejected=true;store.remove(owner,"thumbnail",item);return@use null}
@@ -54,12 +69,16 @@ private val thumbnailDownloads=Semaphore(3)
      BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
      if(opts.outWidth !in 1..480||opts.outHeight !in 1..480)return@use null
      val decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.size)?:return@use null
+     coroutineContext.ensureActive()
+     if(store.generation(owner)!=generation)return@use null
      runCatching{store.write(owner,"thumbnail",item,Base64.encodeToString(bytes,Base64.NO_WRAP),System.currentTimeMillis(),300000L,store.thumbnailLimit(),generation)}
      decoded
     }
     }
-   }.getOrNull()
+    }
+   }catch(e:CancellationException){throw e}catch(_:Exception){null}
   }
+  SeraPerformance.record(if(cachedHit)"thumbnail_cache" else "thumbnail_network",started,if(result!=null)200 else if(rejected)403 else 0)
   bitmap=result;denied=rejected;fallback=result==null&&!rejected&&withContext(Dispatchers.IO){
    val cm=context.getSystemService(android.net.ConnectivityManager::class.java)
    runCatching{val caps=cm.getNetworkCapabilities(cm.activeNetwork);caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true&&!cm.isActiveNetworkMetered&&SeraLocalCache.get(context).budgetMb()!=15}.getOrDefault(false)
@@ -67,7 +86,7 @@ private val thumbnailDownloads=Semaphore(3)
  }
  val image=bitmap
  if(image!=null)Image(image.asImageBitmap(),contentDescription=stringResource(R.string.post_image),modifier=modifier,contentScale=ContentScale.Crop)
- else if(fallback)SeraMediaImage(originalUrl,stringResource(R.string.post_image),1080,720,modifier,accessToken=token,previewUrl=previewUrl)
+ else if(fallback)SeraMediaImage(originalUrl,stringResource(R.string.post_image),1080,720,modifier,accessToken=token,previewUrl=null)
  else if(!denied)Box(modifier.heightIn(min=160.dp),contentAlignment=androidx.compose.ui.Alignment.Center){Text("Image preview · tap to view",style=MaterialTheme.typography.bodySmall)}
 }
 

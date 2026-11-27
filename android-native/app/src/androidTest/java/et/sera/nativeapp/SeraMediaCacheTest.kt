@@ -18,6 +18,11 @@ class SeraMediaCacheTest{
    store.setBudgetMb(50);assertEquals(200,store.imageBudgetMb())
   }finally{store.clear(owner);store.setBudgetMb(previous)}
  }
+ @Test fun thumbnailRequestStripesAreStableAndBounded(){
+  val item=seraThumbnailKey("post","media","revision")
+  assertEquals(seraThumbnailStripe(owner,item),seraThumbnailStripe(owner,item))
+  for(i in 0..1000)assertTrue(seraThumbnailStripe(owner,"item-$i") in 0..63)
+ }
  @Test fun stableKeysExcludeUntrustedUrls(){
   assertEquals("",seraThumbnailMediaId("https://example.com/photo"))
   val id="00000000-0000-4000-8000-000000000123"
