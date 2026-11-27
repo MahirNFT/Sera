@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import time
 import urllib.error
 import urllib.request
 from feed_qa_auth import login
@@ -11,8 +12,23 @@ from feed_qa_auth import login
 BASE = "https://okegwojigrtxadvgxpwm.supabase.co"
 DUMMY = "00000000-0000-0000-0000-000000000000"
 
-def verify_deferred_release():
-    """Require exact reviewed source and all four successful CI workflows."""
+def exact_ci_status(runs, sha, required):
+    latest = {}
+    passed = set()
+    for run in runs:
+        path = run.get("path", "").split("@", 1)[0]
+        if run.get("head_sha") != sha or path not in required or run.get("event") not in ("push", "pull_request"):
+            continue
+        if path not in latest or run["id"] > latest[path]["id"]:
+            latest[path] = run
+        if run.get("status") == "completed" and run.get("conclusion") == "success":
+            passed.add(path)
+    failed = {path for path, run in latest.items()
+              if run.get("status") == "completed" and run.get("conclusion") != "success"}
+    return passed, failed
+
+def verify_deferred_release(version):
+    """Require successful CI on the exact reviewed source; never accept another SHA."""
     root = Path(__file__).resolve().parents[2]
     sha = os.environ.get("GITHUB_SHA", "")
     token = os.environ.get("GH_TOKEN", "")
@@ -25,28 +41,29 @@ def verify_deferred_release():
         "https://api.github.com/repos/" + repo + "/actions/runs?head_sha=" + sha + "&per_page=100",
         headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
                  "X-GitHub-Api-Version": "2022-11-28"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        runs = json.load(response)["workflow_runs"]
     required = {
         ".github/workflows/sera-native-android.yml",
         ".github/workflows/messaging-native-visual.yml",
         ".github/workflows/release-gate.yml",
         ".github/workflows/verify.yml",
     }
-    latest = {}
-    for run in runs:
-        path = run.get("path", "").split("@", 1)[0]
-        if run.get("head_sha") == sha and path in required:
-            if path not in latest or run["id"] > latest[path]["id"]:
-                latest[path] = run
-    # A push of a previously verified exact SHA to main can start duplicate CI.
-    # Require the current run for each workflow OR a completed successful run
-    # of the identical SHA from the reviewed staging PR, never another SHA.
-    passed = {run.get("path", "").split("@", 1)[0] for run in runs
-              if run.get("head_sha") == sha and run.get("event") in ("pull_request", "push")
-              and run.get("status") == "completed" and run.get("conclusion") == "success"}
-    if not required <= passed or any(x.get("status") == "completed" and x.get("conclusion") != "success" for x in latest.values()):
-        raise SystemExit("Release blocked: exact-commit CI has not passed all four workflows.")
+    if version == "1.0.191":
+        required.add(".github/workflows/web-pwa-device-qa.yml")
+    # Main's merge commit starts its own checks; wait briefly rather than
+    # failing merely because another runner is still compiling. No gate bypass.
+    deadline = time.monotonic() + (600 if version == "1.0.191" else 0)
+    while True:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            runs = json.load(response)["workflow_runs"]
+        passed, failed = exact_ci_status(runs, sha, required)
+        if failed:
+            raise SystemExit("Release blocked: exact-commit CI failed: " + ", ".join(sorted(failed)))
+        if required <= passed:
+            break
+        if time.monotonic() >= deadline:
+            raise SystemExit("Release blocked: exact-commit CI pending: " + ", ".join(sorted(required-passed)))
+        print("Waiting for exact-commit CI:", ", ".join(sorted(required-passed)), flush=True)
+        time.sleep(30)
     native = (root / "android-native/app/src/main/java/et/sera/nativeapp/SeraVideoUploadJob.kt").read_text()
     manifest = (root / "android-native/app/src/main/AndroidManifest.xml").read_text()
     media = (root / "lib/social/comment-media-ready.ts").read_text()
@@ -61,7 +78,7 @@ def verify_deferred_release():
 def main():
     version = os.environ.get("VERSION_NAME")
     code = os.environ.get("VERSION_CODE")
-    supported = {"1.0.189": "191", "1.0.190": "192"}
+    supported = {"1.0.189": "191", "1.0.190": "192", "1.0.191": "193"}
     if version not in supported and code not in supported.values():
         return
     if supported.get(version) != code:
@@ -69,13 +86,13 @@ def main():
     root = Path(__file__).resolve().parents[2]
     properties = (root / "android-native/release-version.properties").read_text().splitlines()
     deferred = "release_profile=verified_features_worker_deferred" in properties
-    if version == "1.0.190" and not deferred:
-        raise SystemExit("Release blocked: 1.0.190 must preserve deferred video safeguards.")
+    if version in ("1.0.190", "1.0.191") and not deferred:
+        raise SystemExit("Release blocked: this version must preserve deferred video safeguards.")
     if not deferred and (os.environ.get("SERA_189_APPROVED_SHA") != os.environ.get("GITHUB_SHA") or not os.environ.get("GITHUB_SHA")):
         raise SystemExit("Release blocked: exact source SHA has not passed production acceptance.")
     try:
         if deferred:
-            verify_deferred_release()
+            verify_deferred_release(version)
         _, access = login()
         headers = {"apikey": os.environ["SERA_SUPABASE_ANON_KEY"].strip(), "Authorization": "Bearer " + access, "Content-Type": "application/json"}
         def read(path, payload=None):

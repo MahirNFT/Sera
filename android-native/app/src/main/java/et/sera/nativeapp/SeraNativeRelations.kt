@@ -53,6 +53,26 @@ internal fun loadSeraRelations(token: String, userId: String): Pair<SeraNetworkR
     if (requestRows == null) return null to requestError
     val (followerRows,followerError)=relationRequest(token,"professional_follows?select=follower_id&followed_id=eq.$userId&limit=500")
     if(followerRows==null)return null to followerError
+    return decodeSeraRelations(followRows,requestRows,followerRows)
+}
+
+/** Read-only relationship requests share no inputs beyond the authenticated account.
+ * Preserve the legacy synchronous entry point for other screens. */
+internal suspend fun loadSeraRelationsParallel(token:String,userId:String):Pair<SeraNetworkRelations?,String> {
+    val (follows,requests,followers)=seraParallelReads(
+        {relationRequest(token,"professional_follows?select=followed_id&follower_id=eq.$userId&limit=500")},
+        {relationRequest(token,"professional_connection_requests?select=id,requester_id,recipient_id,status&or=(requester_id.eq.$userId,recipient_id.eq.$userId)&order=created_at.desc&limit=500")},
+        {relationRequest(token,"professional_follows?select=follower_id&followed_id=eq.$userId&limit=500")}
+    )
+    val followRows=follows.first?:return null to follows.second
+    val requestRows=requests.first?:return null to requests.second
+    val followerRows=followers.first?:return null to followers.second
+    return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        decodeSeraRelations(followRows,requestRows,followerRows)
+    }
+}
+
+private fun decodeSeraRelations(followRows:String,requestRows:String,followerRows:String):Pair<SeraNetworkRelations?,String> {
     return try {
         val followerArray=JSONArray(followerRows)
         val followArray = JSONArray(followRows)
