@@ -5,6 +5,14 @@ adb install release-output/previous.apk
 adb shell am start -W -n et.sera.nativeapp/.MainActivity
 before="$(adb shell dumpsys package et.sera.nativeapp | grep -m1 firstInstallTime | tr -d '\r')"
 test -n "$before"
+if [[ "$VERSION_NAME" == "1.0.191" ]]; then
+  test -s release-output/previous-stable.apk
+  adb install -r release-output/previous-stable.apk
+  adb shell dumpsys package et.sera.nativeapp | grep "versionCode=192 "
+  test "$(adb shell dumpsys package et.sera.nativeapp | grep -m1 firstInstallTime | tr -d '\r')" = "$before"
+  adb shell am start -W -n et.sera.nativeapp/.MainActivity
+  adb shell pidof et.sera.nativeapp
+fi
 adb install -r "release-output/SERA-${VERSION_NAME}.apk"
 adb shell dumpsys package et.sera.nativeapp | grep "versionCode=${VERSION_CODE} "
 after="$(adb shell dumpsys package et.sera.nativeapp | grep -m1 firstInstallTime | tr -d '\r')"

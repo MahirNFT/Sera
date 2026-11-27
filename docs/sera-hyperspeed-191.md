@@ -40,6 +40,12 @@ Baseline: published Android 1.0.190 (versionCode 192). This branch is a developm
 - For baseline comparison, run the same script with --label baseline after installing the 1.0.190 debug APK in the same isolated emulator with the same ABI/build flags, and repeat with the candidate APK. The old build does not have the destination-ready marker; do not compare that metric across versions. The script is a smoke, not a Macrobenchmark or a measure of authenticated navigation, scrolling, messaging or total network consumption.
 - Physical-device release-mode benchmarks, slow-network/offline scenarios and actual signed upgrade validation remain necessary. Do not treat code changes or emulator smoke timings as proof of all targets. No paid resource or production change.
 
+## Seventh slice — release candidate preparation
+- Stage versionName 1.0.191 / versionCode 193 only on the queued development branch, not main.
+- Require five exact-source CI workflows (including Web/PWA) for 1.0.191, with a bounded ten-minute grace period for pending checks and no acceptance of failed or other-source checks. Start Web/PWA QA on main version-file changes.
+- Keep legacy 1.0.88 signing compatibility checks and add 1.0.190 signed upgrade verification, preserving installation time through both upgrades. Retain signed call, feed, APK size, authentication, and updater publication checks.
+- Do not merge the release candidate until cumulative CI, performance comparison and remaining physical-device/security acceptance are reviewed. R2 is disabled pending independent staging acceptance. No production or billing changes.
+
 ## Acceptance and remaining engineering
 Compare 1.0.190 and the final 1.0.191 candidate with identical account, fixtures, device and network conditions. Record cold/warm startup, cached navigation, frame timings, request count/bytes, memory, and first message appearance (local vs acknowledged). Targets are goals, not current measurements: cold startup <=1.5 s, cached navigation <=200 ms, 60 fps on reference 60 Hz hardware, local message appearance <=100 ms, data -40%, memory -25%. Report p50/p95, device and network parameters; include throttled and offline runs.
 - Profile startup and Compose recomposition; introduce baseline profiles after measurement.

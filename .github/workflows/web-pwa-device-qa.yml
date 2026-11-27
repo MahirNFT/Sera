@@ -1,5 +1,9 @@
 name: Sera Web Device and PWA QA
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-native/release-version.properties'
   pull_request:
     branches: [main, sera-cloudflare-native-staging]
   workflow_dispatch:
