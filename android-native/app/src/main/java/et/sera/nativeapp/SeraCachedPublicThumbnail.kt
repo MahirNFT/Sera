@@ -37,6 +37,8 @@ private val thumbnailLocks=Array(64){Mutex()}
  var fallback by remember(owner,token,postId,previewUrl,version){mutableStateOf(false)}
  var denied by remember(owner,token,postId,previewUrl,version){mutableStateOf(false)}
  LaunchedEffect(owner,token,postId,previewUrl,version){
+  val started=android.os.SystemClock.elapsedRealtime()
+  var cachedHit=false
   var rejected=false
   val result=withContext(Dispatchers.IO){
    try {
@@ -49,7 +51,7 @@ private val thumbnailLocks=Array(64){Mutex()}
     coroutineContext.ensureActive()
     if(store.generation(owner)!=generation)return@withLock null
     val cached=store.read(owner,"thumbnail",item)?.let{Base64.decode(it,Base64.NO_WRAP)}
-    if(cached!=null)BitmapFactory.decodeByteArray(cached,0,cached.size)?.let{return@withLock it}
+    if(cached!=null)BitmapFactory.decodeByteArray(cached,0,cached.size)?.let{cachedHit=true;return@withLock it}
     thumbnailDownloads.withPermit{
     coroutineContext.ensureActive()
     if(store.generation(owner)!=generation)return@withPermit null
@@ -76,6 +78,7 @@ private val thumbnailLocks=Array(64){Mutex()}
     }
    }catch(e:CancellationException){throw e}catch(_:Exception){null}
   }
+  SeraPerformance.record(if(cachedHit)"thumbnail_cache" else "thumbnail_network",started,if(result!=null)200 else if(rejected)403 else 0)
   bitmap=result;denied=rejected;fallback=result==null&&!rejected&&withContext(Dispatchers.IO){
    val cm=context.getSystemService(android.net.ConnectivityManager::class.java)
    runCatching{val caps=cm.getNetworkCapabilities(cm.activeNetwork);caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true&&!cm.isActiveNetworkMetered&&SeraLocalCache.get(context).budgetMb()!=15}.getOrDefault(false)
