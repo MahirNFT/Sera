@@ -1,0 +1,16 @@
+<resources>
+    <string name="sera_studio_title">የድምፅ ስቱዲዮ</string>
+    <string name="sera_studio_intro">በዚህ መሣሪያ ላይ ጽሑፍ ያዳምጡ ወይም በድምፅ ይጻፉ። ከመስመር ውጭ የቋንቋ ድጋፍ ያስፈልጋል።</string>
+    <string name="sera_studio_text">ጽሑፍዎ</string>
+    <string name="sera_studio_preview">ድምፅ ያዳምጡ</string>
+    <string name="sera_studio_stop">አቁም</string>
+    <string name="sera_studio_dictate">በድምፅ ጻፍ</string>
+    <string name="sera_studio_finish">ጨርስ</string>
+    <string name="sera_studio_unavailable">ለዚህ ቋንቋ ከመስመር ውጭ ድምፅ አልተገኘም።</string>
+    <string name="sera_studio_no_recognition">በዚህ መሣሪያ የድምፅ ጽሑፍ ድጋፍ የለም።</string>
+    <string name="sera_studio_recognition_failed">ድምፅን ወደ ጽሑፍ መቀየር አልተቻለም።</string>
+    <string name="sera_studio_permission">የማይክሮፎን ፈቃድ ያስፈልጋል።</string>
+    <string name="sera_studio_copy">ጽሑፍ ቅዳ</string>
+    <string name="sera_studio_clear">አጽዳ</string>
+    <string name="sera_studio_copied">ተቀድቷል</string>
+</resources>

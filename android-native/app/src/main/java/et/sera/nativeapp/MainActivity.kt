@@ -738,6 +738,7 @@ internal fun SeraApp(
                                             canCompose=authenticatedUserId.isNotBlank(),onCompose={kind->composerInitialKind=kind;showComposer=true},session=feedSession,retainedListState=if(currentTab=="Saved")savedFeedState else homeFeedState,homeReselect=homeReselect,activeCall=globalVoice.pinned,retainedPersonalized=if(currentTab=="Saved")false else homePersonalized,onPersonalized={if(currentTab=="Home")homePersonalized=it}
                                         )
                                         "Workspace" -> SeraNativeWorkspace(pageModifier,::navigateTo)
+                                        "VoiceStudio" -> SeraVoiceStudio(pageModifier, onBack={navigateTo("Home")})
                                         "Settings" -> SeraContentSettings(accessToken ?: "",pageModifier,lockEnabled=appLockEnabled,onSecurityLockChanged={enabled->appLockEnabled=enabled;securityPreferences.edit().putBoolean("app_lock_enabled",enabled).apply();if(!enabled)appLocked=false},storageContent={SeraCacheSettings(authenticatedUserId,onClear={feedSession?.invalidatePreview();refresh++})}){navigateTo("Profile")}
                                         "Search" -> SeraUniversalSearch(accessToken ?: "", authenticatedUserId, pageModifier)
                                         "Explore" -> SeraExplore(accessToken ?: "", authenticatedUserId, pageModifier)

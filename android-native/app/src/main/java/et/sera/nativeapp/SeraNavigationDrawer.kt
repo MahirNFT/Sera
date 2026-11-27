@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -112,6 +113,7 @@ internal fun SeraNavigationDrawer(
             NavigationDrawerItem(label = { Text(stringResource(R.string.create_post)) }, selected = false,
                 icon = { Icon(Icons.Outlined.AddCircleOutline, contentDescription = null) },
                 onClick = onCompose, colors=itemColors,shape=RoundedCornerShape(12.dp))
+            NavigationDrawerItem(label={Text(stringResource(R.string.sera_studio_title))},selected=selected=="VoiceStudio",icon={Icon(Icons.Outlined.Mic,null)},onClick={onNavigate("VoiceStudio")},colors=itemColors,shape=RoundedCornerShape(12.dp))
             NavigationDrawerItem(label={Text(stringResource(R.string.language))},selected=false,icon={Icon(Icons.Outlined.Language,null)},onClick=onLanguage,colors=itemColors,shape=RoundedCornerShape(12.dp))
             NavigationDrawerItem(label={Text(stringResource(R.string.settings))},selected=selected=="Settings",icon={Icon(Icons.Outlined.Settings,null)},onClick={onNavigate("Settings")},colors=itemColors,shape=RoundedCornerShape(12.dp))
             Spacer(Modifier.height(10.dp))

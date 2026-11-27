@@ -1,0 +1,16 @@
+<resources>
+    <string name="sera_studio_title">Voice Studio</string>
+    <string name="sera_studio_intro">Preview speech or dictate text privately on this device. Installed offline language support is required.</string>
+    <string name="sera_studio_text">Your text</string>
+    <string name="sera_studio_preview">Preview speech</string>
+    <string name="sera_studio_stop">Stop</string>
+    <string name="sera_studio_dictate">Dictate</string>
+    <string name="sera_studio_finish">Finish dictation</string>
+    <string name="sera_studio_unavailable">Offline voice unavailable for this language. Install a compatible device voice.</string>
+    <string name="sera_studio_no_recognition">On-device dictation is unavailable on this device.</string>
+    <string name="sera_studio_recognition_failed">Dictation could not complete. Check offline language support and try again.</string>
+    <string name="sera_studio_permission">Microphone permission is required for dictation.</string>
+    <string name="sera_studio_copy">Copy text</string>
+    <string name="sera_studio_clear">Clear</string>
+    <string name="sera_studio_copied">Copied</string>
+</resources>
