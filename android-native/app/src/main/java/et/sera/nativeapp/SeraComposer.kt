@@ -202,8 +202,7 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                 if(keyboardOpen)SeraComposerAudience(audiences,audience,audienceOpen,{audienceOpen=it},{audience=it},!publishing,soft,line,actionInk,true)
             }
             Column(
-                Modifier.weight(1f, fill = keyboardOpen).verticalScroll(rememberScrollState())
-                    .padding(vertical = 2.dp),
+                seraPostComposerBodyModifier(),
                 verticalArrangement = Arrangement.spacedBy(if(keyboardOpen)6.dp else 16.dp)
             ) {
             BasicTextField(
@@ -284,6 +283,16 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
         }
     }
 }
+
+/** Measure only the writing content needed, bounded by the available sheet height.
+ * The modal sheet stays anchored above the IME; the draft toolbar follows short
+ * content and remains outside the scroll area for long posts.
+ */
+@Composable
+internal fun ColumnScope.seraPostComposerBodyModifier(): Modifier =
+    Modifier.weight(1f, fill = false)
+        .verticalScroll(rememberScrollState())
+        .padding(vertical = 2.dp)
 
 @Composable
 private fun SeraComposerAudience(audiences:Map<String,String>,audience:String,open:Boolean,onOpen:(Boolean)->Unit,onSelect:(String)->Unit,enabled:Boolean,soft:Color,line:Color,tint:Color,compact:Boolean){
