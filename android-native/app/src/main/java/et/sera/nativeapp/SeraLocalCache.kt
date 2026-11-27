@@ -53,13 +53,14 @@ internal class SeraLocalCache private constructor(context:Context):SQLiteOpenHel
     fun read(owner:String,bucket:String,item:String,now:Long=System.currentTimeMillis()):String?=synchronized(guard){
         if(!SeraMessageAlerts.validId(owner))return@synchronized null
         val a=args(owner,bucket,item);val db=readableDatabase
-        val result=db.query("snapshots",arrayOf("written","expires","payload"),where,a,null,null,null).use{c->
+        var touched=0L
+        val result=db.query("snapshots",arrayOf("written","expires","payload","touched"),where,a,null,null,null).use{c->
             if(!c.moveToFirst())return@use null
-            val w=c.getLong(0);val e=c.getLong(1)
+            val w=c.getLong(0);val e=c.getLong(1);touched=c.getLong(3)
             if(now<w||now>e)null else runCatching{open(c.getBlob(2),aad(a[0],bucket,a[2],w,e))}.getOrNull()
         }
         if(result==null)db.delete("snapshots",where,a)
-        else db.update("snapshots",ContentValues().apply{put("touched",now)},where,a)
+        else if(seraCacheTouchDue(touched,now))db.update("snapshots",ContentValues().apply{put("touched",now)},where,a)
         result
     }
     fun write(owner:String,bucket:String,item:String,value:String,now:Long,ttl:Long,maxEntries:Int,expectedGeneration:Long=generation(owner)):Boolean=synchronized(guard){

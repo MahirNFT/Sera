@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,25 +48,32 @@ internal object SeraNetworkMemory {
     @Synchronized fun clear(){entry=null}
 }
 
-private fun loadProfessionals(token:String,relatedIds:List<String> = emptyList(),discover:Boolean=true):Pair<List<SeraProfessional>?,String>{
+private suspend fun loadProfessionals(token:String,relatedIds:List<String> = emptyList(),discover:Boolean=true):Pair<List<SeraProfessional>?,String>{
  if(BuildConfig.SUPABASE_URL.isBlank()||BuildConfig.SUPABASE_ANON_KEY.isBlank())return null to "Professional directory is not configured."
  return try{
-  val recs=if(discover)spaceRows(spaceCall(token,"sera_recommend_talent").first).associateBy{it.optString("member_id")} else emptyMap()
-  val authors=if(discover)runCatching{val a=searchRows(token,"posts",mapOf("select" to "author_id","status" to "eq.published","audience" to "eq.public","deleted_at" to "is.null","order" to "created_at.desc","limit" to "150"));(0 until a.length()).map{a.getJSONObject(it).optString("author_id")}}.getOrDefault(emptyList()) else emptyList()
+  val (recs,authors)=if(discover) coroutineScope {
+   val recommendations=async(Dispatchers.IO){spaceRows(spaceCall(token,"sera_recommend_talent").first).associateBy{it.optString("member_id")}}
+   val recentAuthors=async(Dispatchers.IO){runCatching{val a=searchRows(token,"posts",mapOf("select" to "author_id","status" to "eq.published","audience" to "eq.public","deleted_at" to "is.null","order" to "created_at.desc","limit" to "150"));(0 until a.length()).map{a.getJSONObject(it).optString("author_id")}}.getOrDefault(emptyList())}
+   recommendations.await() to recentAuthors.await()
+  } else emptyMap<String,org.json.JSONObject>() to emptyList<String>()
   val ids=(relatedIds.distinct().take(500)+recs.keys+authors).filter{it.isNotBlank()}.distinct()
   val people=mutableListOf<SeraProfessional>()
   for(chunk in ids.chunked(100)){
-   val badges=identityBadges(token,chunk)
-   val cardResult=spaceCall(token,"member_cards",org.json.JSONObject().put("ids",JSONArray(chunk)))
+   // Only one batch of three independent, read-only requests runs at a time.
+   val (badges,cardResult,headlines)=seraParallelReads(
+    {identityBadges(token,chunk)},
+    {spaceCall(token,"member_cards",org.json.JSONObject().put("ids",JSONArray(chunk)))},
+    {spaceRows(spaceCall(token,"sera_feed_headlines",org.json.JSONObject().put("p_ids",JSONArray(chunk))).first).associate{it.optString("id") to it.optString("headline").takeUnless{v->v=="null"}.orEmpty()}}
+   )
    if(cardResult.first==null)return null to cardResult.second
-   val headlines=spaceRows(spaceCall(token,"sera_feed_headlines",org.json.JSONObject().put("p_ids",JSONArray(chunk))).first).associate{it.optString("id") to it.optString("headline").takeUnless{v->v=="null"}.orEmpty()}
    spaceRows(cardResult.first).forEach{p->
     val id=p.optString("id");val name=p.optString("full_name").takeUnless{it=="null"}.orEmpty();val rec=recs[id]
     if(id.isNotBlank()&&name.isNotBlank())people.add(SeraProfessional(id,name,rec?.optString("headline")?.takeUnless{it.isBlank()||it=="null"}?:headlines[id].orEmpty(),"",p.optString("avatar_path").takeUnless{it.isBlank()||it=="null"},rec?.optString("matched_skills")?.takeUnless{it=="null"}.orEmpty(),id in badges))
    }
   }
   people to ""
- }catch(_:Exception){null to "Unable to load your professional network. Please retry."}
+ }catch(cancelled:CancellationException){throw cancelled}
+ catch(_:Exception){null to "Unable to load your professional network. Please retry."}
 }
 
 @Composable

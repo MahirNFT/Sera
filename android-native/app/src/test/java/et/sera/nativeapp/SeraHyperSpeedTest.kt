@@ -1,0 +1,26 @@
+package et.sera.nativeapp
+
+import org.junit.Assert.*
+import org.junit.Test
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+class SeraHyperSpeedTest {
+    @Test fun repeatCacheReadsDoNotWriteWithinTouchWindow(){
+        assertFalse(seraCacheTouchDue(100_000,100_000))
+        assertFalse(seraCacheTouchDue(100_000,129_999))
+        assertTrue(seraCacheTouchDue(100_000,130_000))
+        assertTrue(seraCacheTouchDue(100_000,99_999))
+        assertTrue(seraCacheTouchDue(0,1))
+    }
+    @Test fun independentReadsOverlapAndKeepResultOrder()=runBlocking {
+        val entered=CountDownLatch(3)
+        fun read(value:Int):Int {
+            entered.countDown()
+            check(entered.await(5,TimeUnit.SECONDS)){"Independent reads did not overlap"}
+            return value
+        }
+        assertEquals(Triple(1,2,3),seraParallelReads({read(1)},{read(2)},{read(3)}))
+    }
+}
