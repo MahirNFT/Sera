@@ -4,6 +4,7 @@ import {createClient} from "@supabase/supabase-js";
 import sharp from "sharp";
 import {after} from "next/server";
 import {privateVariantEnabled,readPrivateVariant,writePrivateVariant} from "@/lib/social/private-r2-media";
+import {authorizedVariants} from "@/lib/social/authorized-variant-cache";
 import {privateVariantKey} from "@/lib/social/private-media-variant-policy";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -29,17 +30,22 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
      const original=new Uint8Array(await data.arrayBuffer());
      const width=w as 480|800|1200;
      // The original is downloaded with the caller's RLS permissions before any variant lookup.
-     const key=privateVariantEnabled()?privateVariantKey(row.path,original,width):null;
-     if(key){
-       const hit=await readPrivateVariant(key);
-       if(hit&&hit.byteLength<data.size)return new Response(new Uint8Array(hit),{headers:{...privateHeaders,"Content-Type":"image/webp"}});
-     }
-     const image=await sharp(original,{limitInputPixels:16000000,animated:false})
-       .rotate().resize({width:w,height:w,fit:"inside",withoutEnlargement:true}).webp({quality:w===480?75:82}).toBuffer();
-     if(image.byteLength<data.size){
-       const variant=new Uint8Array(image);
-       if(key)after(async()=>{await writePrivateVariant(key,variant);});
-       return new Response(variant,{headers:{...privateHeaders,"Content-Type":"image/webp"}});
+     const key=privateVariantKey(row.path,original,width);
+     const variant=await authorizedVariants.getOrCreate(key,async()=>{
+       const remote=privateVariantEnabled();
+       if(remote){
+         const hit=await readPrivateVariant(key);
+         if(hit&&hit.byteLength<data.size)return hit;
+       }
+       const image=await sharp(original,{limitInputPixels:16000000,animated:false})
+         .rotate().resize({width:w,height:w,fit:"inside",withoutEnlargement:true}).webp({quality:w===480?75:82}).toBuffer();
+       if(image.byteLength>=data.size)return null;
+       const resized=new Uint8Array(image);
+       if(remote)after(async()=>{await writePrivateVariant(key,resized);});
+       return resized;
+     });
+     if(variant&&variant.byteLength<data.size){
+       return new Response(new Uint8Array(variant),{headers:{...privateHeaders,"Content-Type":"image/webp"}});
      }
    }catch{/* Keep the original available if a preview cannot be produced. */}
  }
