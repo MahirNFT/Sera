@@ -18,8 +18,11 @@ def verify_deferred_release():
     token = os.environ.get("GH_TOKEN", "")
     if not re.fullmatch(r"[0-9a-f]{40}", sha) or not token:
         raise SystemExit("Release blocked: source SHA or CI read credential missing.")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if os.environ.get("GITHUB_REPOSITORY_ID") != "1449254410" or not re.fullmatch(r"[A-Za-z0-9_.-]+/Sera", repo):
+        raise SystemExit("Release blocked: unexpected GitHub repository identity.")
     request = urllib.request.Request(
-        "https://api.github.com/repos/MahirfxCapital/Sera/actions/runs?head_sha=" + sha + "&per_page=100",
+        "https://api.github.com/repos/" + repo + "/actions/runs?head_sha=" + sha + "&per_page=100",
         headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
                  "X-GitHub-Api-Version": "2022-11-28"})
     with urllib.request.urlopen(request, timeout=30) as response:
@@ -58,13 +61,16 @@ def verify_deferred_release():
 def main():
     version = os.environ.get("VERSION_NAME")
     code = os.environ.get("VERSION_CODE")
-    if version != "1.0.189" and code != "191":
+    supported = {"1.0.189": "191", "1.0.190": "192"}
+    if version not in supported and code not in supported.values():
         return
-    if version != "1.0.189" or code != "191":
-        raise SystemExit("Sera 1.0.189 requires versionCode 191.")
+    if supported.get(version) != code:
+        raise SystemExit("Video/Social Signature versionName and versionCode mismatch.")
     root = Path(__file__).resolve().parents[2]
     properties = (root / "android-native/release-version.properties").read_text().splitlines()
     deferred = "release_profile=verified_features_worker_deferred" in properties
+    if version == "1.0.190" and not deferred:
+        raise SystemExit("Release blocked: 1.0.190 must preserve deferred video safeguards.")
     if not deferred and (os.environ.get("SERA_189_APPROVED_SHA") != os.environ.get("GITHUB_SHA") or not os.environ.get("GITHUB_SHA")):
         raise SystemExit("Release blocked: exact source SHA has not passed production acceptance.")
     try:

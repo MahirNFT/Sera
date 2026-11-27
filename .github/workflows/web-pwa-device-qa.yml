@@ -31,8 +31,10 @@ jobs:
           done
           curl -fsS --max-time 15 http://127.0.0.1:3000/ >/dev/null
           node tests/e2e/pwa-device-qa.mjs
+      # Browser assertions above remain mandatory; only diagnostic retention is optional.
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: sera-device-qa
           path: |

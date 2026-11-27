@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'android-native/release-version.properties'
       - 'android-native/app/src/main/java/et/sera/nativeapp/SeraChatDesign.kt'
       - 'android-native/app/src/main/java/et/sera/nativeapp/SeraNativeMessageRow.kt'
       - 'android-native/app/src/main/java/et/sera/nativeapp/SeraMessageLibrary.kt'

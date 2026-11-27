@@ -26,13 +26,13 @@ internal fun SeraCompactMessageBubble(own:Boolean,color:Color,modifier:Modifier=
         color=color,modifier=modifier,
         border=BorderStroke(0.5.dp,if(own)seraChatColors().outgoingBorder else seraChatColors().border)
     ){
-        Column(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp),content=content)
+        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp),content=content)
     }
 }
 
 @Composable
 internal fun ColumnScope.SeraCompactReceipt(time:String,own:Boolean,delivered:Boolean,read:Boolean,foreground:Color,edited:Boolean=false){
-    Row(Modifier.align(Alignment.End).padding(top=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    Row(Modifier.align(Alignment.End).padding(top=1.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         if(edited)Text("Edited ·",color=foreground,style=seraChatMeta(MaterialTheme.typography.labelSmall))
         if(time.isNotBlank())Text(time,color=foreground,style=seraChatMeta(MaterialTheme.typography.labelSmall))
         if(own&&!read){

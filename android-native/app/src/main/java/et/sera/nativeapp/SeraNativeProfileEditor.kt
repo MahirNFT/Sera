@@ -124,8 +124,8 @@ internal fun SeraNativeProfileEditor(
                     label = { Text("Location") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(form.skills, { if (it.length <= 1000) form = form.copy(skills = it) },
                     label = { Text("Skills") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                OutlinedTextField(form.summary, { if (it.length <= 2000) form = form.copy(summary = it) },
-                    label = { Text("About me") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                Text("About me",style=MaterialTheme.typography.labelLarge)
+                SeraWideWritingField(form.summary,{if(it.length<=2000)form=form.copy(summary=it)},"Tell people a little about yourself…",size=17,minLines=3,maxLines=12)
                 Button(onClick = {
                     saving = true
                     error = ""

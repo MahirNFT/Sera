@@ -188,7 +188,7 @@ internal fun seraCreatorVideoValid(mime:String,bytes:Long,durationMs:Long)=mime=
             draft?.let{item->
                 Text(stringResource(R.string.sera_vh_draft_saved),style=MaterialTheme.typography.labelMedium)
                 Text("${item.file.length()/1000000.0} MB · ${item.durationMs/1000} s",style=MaterialTheme.typography.bodySmall)
-                OutlinedTextField(caption,{caption=it.take(2200);local.draftCaption(caption)},label={Text(stringResource(R.string.sera_vh_caption))},modifier=Modifier.fillMaxWidth(),maxLines=3)
+                SeraWideWritingField(caption,{caption=it.take(2200);local.draftCaption(caption)},stringResource(R.string.sera_vh_caption),size=17,minLines=3,maxLines=8)
                 SeraVideoPlayer(item.preview(context).toString(),Modifier.fillMaxWidth(),localPreview=true)
                 TextButton(enabled=!checking,onClick={checking=true;scope.launch{
                     withContext(Dispatchers.IO){store.clear()}

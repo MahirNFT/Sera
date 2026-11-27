@@ -150,7 +150,7 @@ internal fun SeraNativeComposer(
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text("${album.size} photos · Ready to send",color=ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                itemsIndexed(album){index,file->Column(horizontalAlignment=Alignment.CenterHorizontally){SeraAttachmentThumbnail(file,accent);IconButton(onClick={onRemove(index)},enabled=!sending,modifier=Modifier.size(40.dp)){Icon(Icons.Outlined.Close,"Remove photo ${index+1}",tint=muted)}}}
+                itemsIndexed(album){index,file->Column(horizontalAlignment=Alignment.CenterHorizontally){SeraAttachmentThumbnail(file,accent);IconButton(onClick={onRemove(index)},enabled=!sending,modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.Close,"Remove photo ${index+1}",tint=muted)}}}
             }
         }
     }

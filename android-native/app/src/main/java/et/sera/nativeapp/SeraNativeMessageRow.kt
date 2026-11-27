@@ -130,7 +130,8 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                             }
                         }
                     }
-                    val time = runCatching { java.time.Instant.parse(message.createdAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("")
+                    val zone=java.time.ZoneId.systemDefault()
+                    val time = remember(message.createdAt,zone){runCatching { java.time.Instant.parse(message.createdAt).atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("")}
                     val read = message.readAt.isNotBlank() && message.readAt != "null"
                     val delivered = read || (message.deliveredAt.isNotBlank() && message.deliveredAt != "null")
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(if(selectionMode)Modifier.background(if(selected)palette.selection else Color.Transparent).semantics{this.selected=selected}.clickable(enabled=!message.unsent,onClick=onSelect)else Modifier), horizontalArrangement = if (own) Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.Bottom) {
@@ -145,14 +146,14 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                                 }
                             }
                         }
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        if(own&&time.isNotBlank())Text(time,color=muted,fontSize=10.sp,maxLines=1,modifier=Modifier.testTag("sera_message_time_"+message.id))
-                        if(!message.unsent&&!readOnly&&!selectionMode) IconButton(onClick={onMenu(false);optionsOpen=true},modifier=Modifier.size(30.dp).semantics{contentDescription="Message options"}){Icon(Icons.Outlined.MoreVert,null,Modifier.size(17.dp),tint=if(own)palette.outgoingMeta else muted)}
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                        if(own&&time.isNotBlank())Text(time,color=muted,style=seraChatMeta(MaterialTheme.typography.labelSmall),maxLines=1,modifier=Modifier.testTag("sera_message_time_"+message.id))
+                        if(!message.unsent&&!readOnly&&!selectionMode) IconButton(onClick={onMenu(false);optionsOpen=true},modifier=Modifier.size(48.dp).testTag("sera_message_options_"+message.id).semantics{contentDescription="Message options"}){Icon(Icons.Outlined.MoreVert,null,Modifier.size(20.dp),tint=if(own)palette.outgoingMeta else muted)}
                         Box {
                             if(kotlin.math.abs(swipe)>4f)Box(Modifier.align(if(own)Alignment.CenterEnd else Alignment.CenterStart).size(36.dp),contentAlignment=Alignment.Center){Icon(Icons.Outlined.Reply,null,tint=accent.copy(alpha=(kotlin.math.abs(swipe)/swipeThreshold).coerceIn(.25f,1f)),modifier=Modifier.size(20.dp))}
                             SeraCompactMessageBubble(own=own,
                             color = if(message.unsent) inboxSoft else if (own) outgoing else incoming,
-                            modifier = Modifier.widthIn(max = ((if(selectionMode)maxBubbleWidth*.86f else maxBubbleWidth)-44.dp).coerceAtLeast(80.dp)).testTag("sera_message_"+message.id).then(if(highlight>0f)Modifier.border(2.dp,accent.copy(alpha=highlight),seraChatBubbleShape(own))else Modifier).then(if(!message.unsent&&!readOnly&&!selectionMode)Modifier.semantics{onLongClick(label="Emoji reactions"){onMenu(true);true};customActions=listOf(CustomAccessibilityAction("Reply"){onReply();true},CustomAccessibilityAction("Quick reaction"){onReaction("❤️");true},CustomAccessibilityAction("Message options"){optionsOpen=true;true})}else Modifier).offset{IntOffset(swipeOffset.roundToInt(),0)}.then(if(!message.unsent&&!readOnly&&!selectionMode)Modifier.pointerInput(message.id){detectTapGestures(onLongPress={latestMenu(true)},onDoubleTap={haptics.performHapticFeedback(HapticFeedbackType.LongPress);latestReaction("❤️")})}.pointerInput(message.id,own,swipeThreshold){detectHorizontalDragGestures(onDragStart={armed=false},onDragCancel={swipe=0f;armed=false},onDragEnd={if(kotlin.math.abs(swipe)>=swipeThreshold)latestReply();swipe=0f;armed=false},onHorizontalDrag={change,amount->change.consume();swipe=seraReplyDrag(swipe,amount,own,swipeThreshold);val reached=kotlin.math.abs(swipe)>=swipeThreshold;if(reached&&!armed)haptics.performHapticFeedback(HapticFeedbackType.LongPress);armed=reached})}else Modifier)) {
+                            modifier = Modifier.widthIn(max = ((if(selectionMode)maxBubbleWidth*.86f else maxBubbleWidth)-52.dp).coerceAtLeast(80.dp)).testTag("sera_message_"+message.id).then(if(highlight>0f)Modifier.border(2.dp,accent.copy(alpha=highlight),seraChatBubbleShape(own))else Modifier).then(if(!message.unsent&&!readOnly&&!selectionMode)Modifier.semantics{onLongClick(label="Emoji reactions"){onMenu(true);true};customActions=listOf(CustomAccessibilityAction("Reply"){onReply();true},CustomAccessibilityAction("Quick reaction"){onReaction("❤️");true},CustomAccessibilityAction("Message options"){optionsOpen=true;true})}else Modifier).offset{IntOffset(swipeOffset.roundToInt(),0)}.then(if(!message.unsent&&!readOnly&&!selectionMode)Modifier.pointerInput(message.id){detectTapGestures(onLongPress={latestMenu(true)},onDoubleTap={haptics.performHapticFeedback(HapticFeedbackType.LongPress);latestReaction("❤️")})}.pointerInput(message.id,own,swipeThreshold){detectHorizontalDragGestures(onDragStart={armed=false},onDragCancel={swipe=0f;armed=false},onDragEnd={if(kotlin.math.abs(swipe)>=swipeThreshold)latestReply();swipe=0f;armed=false},onHorizontalDrag={change,amount->change.consume();swipe=seraReplyDrag(swipe,amount,own,swipeThreshold);val reached=kotlin.math.abs(swipe)>=swipeThreshold;if(reached&&!armed)haptics.performHapticFeedback(HapticFeedbackType.LongPress);armed=reached})}else Modifier)) {
                                 if(message.forwarded&&!message.unsent)Text("Forwarded",style=seraChatMeta(MaterialTheme.typography.labelSmall),color=if(own)palette.outgoingMeta else accent)
                                 if(message.replyId.isNotBlank()&&!message.unsent){val original=originalMessage;Surface(color=if(own)palette.outgoingQuote else palette.quote,shape=RoundedCornerShape(12.dp),modifier=Modifier.padding(bottom=5.dp).testTag("sera_quote_"+message.id).then(if(!readOnly&&!selectionMode)Modifier.clickable{onQuote(message.replyId)}else Modifier)){Row(Modifier.height(IntrinsicSize.Min)){Box(Modifier.width(3.dp).fillMaxHeight().background(if(own)palette.outgoingLink else accent));Column(Modifier.padding(horizontal=10.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(if(original?.senderId==userId)"You" else peerName,style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.SemiBold,color=if(own)palette.outgoingLink else accent,maxLines=1);Text(if(original?.unsent==true)"Message unsent" else original?.body?.take(100)?:"Earlier message",style=MaterialTheme.typography.bodySmall,color=if(own)palette.onOutgoing else inboxInk,maxLines=2,overflow=TextOverflow.Ellipsis)}}}}
                                 val meeting=if(message.unsent)null else parseSeraMeeting(message.body)
@@ -174,13 +175,11 @@ internal fun SeraNativeMessageRow(message:NativeMessage,originalMessage:NativeMe
                                     }
                                     Text("${file.bytes / 1024} KB · ${if (file.mime == "application/pdf") "PDF" else "Image"}",fontSize=11.sp,color=if(own) palette.outgoingMeta else muted)}
                                 }
-                                Row(verticalAlignment=Alignment.CenterVertically){
-                                    if((own&&!message.unsent&&!read)||(message.editedAt.isNotBlank()&&!message.unsent))Column{SeraCompactReceipt("",own&&!message.unsent,delivered,read,if(own&&!message.unsent)palette.outgoingMeta else muted,edited=message.editedAt.isNotBlank()&&!message.unsent)}
-                                }
+                                if((own&&!message.unsent&&!read)||(message.editedAt.isNotBlank()&&!message.unsent))SeraCompactReceipt("",own&&!message.unsent,delivered,read,if(own&&!message.unsent)palette.outgoingMeta else muted,edited=message.editedAt.isNotBlank()&&!message.unsent)
                         }
 
                         actions() }
-                        if(!own&&time.isNotBlank())Text(time,color=muted,fontSize=10.sp,maxLines=1,modifier=Modifier.testTag("sera_message_time_"+message.id))
+                        if(!own&&time.isNotBlank())Text(time,color=muted,style=seraChatMeta(MaterialTheme.typography.labelSmall),maxLines=1,modifier=Modifier.testTag("sera_message_time_"+message.id))
                         }
                     }
 }
