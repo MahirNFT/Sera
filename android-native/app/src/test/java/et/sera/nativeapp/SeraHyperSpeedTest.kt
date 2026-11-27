@@ -33,6 +33,16 @@ class SeraHyperSpeedTest {
         assertEquals(1,seraFeedPrefetchDistance(true,false))
         assertEquals(1,seraFeedPrefetchDistance(false,true))
     }
+    @Test fun optionalPollingBacksOffAndResetsAfterSuccess(){
+        assertEquals(30_000L,seraOptionalPollDelay(30_000L,0))
+        assertEquals(60_000L,seraOptionalPollDelay(30_000L,1))
+        assertEquals(120_000L,seraOptionalPollDelay(30_000L,2))
+        assertEquals(240_000L,seraOptionalPollDelay(30_000L,3))
+        assertEquals(240_000L,seraOptionalPollDelay(30_000L,99))
+        assertEquals(0,seraNextPollFailures(3,true))
+        assertEquals(3,seraNextPollFailures(3,false))
+        assertEquals(1,seraNextPollFailures(0,false))
+    }
     @Test fun independentReadsOverlapAndKeepResultOrder()=runBlocking {
         val entered=CountDownLatch(3)
         fun read(value:Int):Int {

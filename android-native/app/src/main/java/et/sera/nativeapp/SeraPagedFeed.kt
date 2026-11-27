@@ -107,11 +107,40 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
     val currentRefreshing by rememberUpdatedState(feedState.refreshing)
     LaunchedEffect(displayedHead){if(displayedHead?.id==newHead)newHead=null}
     val freshnessLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(token,personalized,savedOnly,activeCall,freshnessLifecycle,link){if(link.available&&!personalized&&!savedOnly&&token.isNotBlank())freshnessLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){while(true){if(!activeCall){val baseline=currentHead;if(!currentRefreshing){val result=withContext(Dispatchers.IO){seraLatestFeedHead(token)};val remote=result.first;val current=currentHead;if(result.second.isBlank()&&remote!=null){if(current==null)feed.refresh() else newHead=remote.id.takeIf{seraFeedHeadIsNewer(remote,current)}}}};kotlinx.coroutines.delay(seraSecondarySyncDelay(link,activeCall,60000L))}}}
+    LaunchedEffect(token,personalized,savedOnly,activeCall,freshnessLifecycle,link){
+        if(link.available&&!personalized&&!savedOnly&&token.isNotBlank()&&!activeCall){
+            freshnessLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+                var failures=0
+                while(true){
+                    if(!currentRefreshing){
+                        val result=withContext(Dispatchers.IO){seraLatestFeedHead(token)}
+                        val remote=result.first
+                        val current=currentHead
+                        failures=seraNextPollFailures(failures,result.second.isBlank())
+                        if(result.second.isBlank()&&remote!=null){
+                            if(current==null)feed.refresh() else newHead=remote.id.takeIf{seraFeedHeadIsNewer(remote,current)}
+                        }
+                    }
+                    kotlinx.coroutines.delay(seraOptionalPollDelay(seraSecondarySyncDelay(link,false,60000L),failures))
+                }
+            }
+        }
+    }
     val authorIds = remember(posts){posts.map { it.authorId }.distinct().take(100)}
     var activeAuthors by remember(token) { mutableStateOf<Set<String>>(emptySet()) }
     val presenceLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(token,authorIds,presenceLifecycle,link,activeCall) { if(!link.available||activeCall||authorIds.isEmpty()){activeAuthors=emptySet();return@LaunchedEffect};presenceLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { while(true) { activeAuthors=withContext(Dispatchers.IO){feedPresence(token,authorIds)} ?: emptySet(); kotlinx.coroutines.delay(seraSecondarySyncDelay(link,false,30000L)) } } }
+    LaunchedEffect(token,authorIds,presenceLifecycle,link,activeCall) {
+        if(!link.available||activeCall||authorIds.isEmpty()){activeAuthors=emptySet();return@LaunchedEffect}
+        presenceLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            var failures=0
+            while(true) {
+                val result=withContext(Dispatchers.IO){feedPresence(token,authorIds)}
+                activeAuthors=result?:emptySet()
+                failures=seraNextPollFailures(failures,result!=null)
+                kotlinx.coroutines.delay(seraOptionalPollDelay(seraSecondarySyncDelay(link,false,30000L),failures))
+            }
+        }
+    }
 
     var nativePostId by remember { mutableStateOf<String?>(null) }
     var commentsPostId by remember { mutableStateOf<String?>(null) }

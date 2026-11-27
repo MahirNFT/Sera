@@ -21,6 +21,12 @@ Baseline: published Android 1.0.190 (versionCode 192). This branch is a developm
 - Request existing 480/800/1200 authenticated image variants according to target size and shared network policy; maintain private cache controls and original fallback. Unit tests cover image sizing and feed distance.
 - Actual startup/frame/data gains require device measurement. No baseline profiles generated yet.
 
+## Fourth slice
+- Back off optional unread counts, feed-head checks and visible-author presence queries on repeated failures; cap multiplier at 8 and reset after success or effect restart.
+- Stop feed-head polling during active calls instead of waking a dormant loop. Explicit unread revisions and network/lifecycle changes restart polling normally.
+- Preserve direct message transport, call signaling, presence heartbeat, user actions, authentication and release checks; no automatic write replay.
+- Regression tests cover backoff and recovery. These policies reduce optional polling attempts during repeated failures, not measured total data consumption.
+
 ## Acceptance and remaining engineering
 Compare 1.0.190 and the final 1.0.191 candidate with identical account, fixtures, device and network conditions. Record cold/warm startup, cached navigation, frame timings, request count/bytes, memory, and first message appearance (local vs acknowledged). Targets are goals, not current measurements: cold startup <=1.5 s, cached navigation <=200 ms, 60 fps on reference 60 Hz hardware, local message appearance <=100 ms, data -40%, memory -25%. Report p50/p95, device and network parameters; include throttled and offline runs.
 - Profile startup and Compose recomposition; introduce baseline profiles after measurement.

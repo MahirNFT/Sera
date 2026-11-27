@@ -33,3 +33,11 @@ internal fun seraPreviewWidth(width:Int,height:Int,constrained:Boolean):Int {
 /** Keep essential scrolling usable during calls, but avoid speculative requests. */
 internal fun seraFeedPrefetchDistance(constrained:Boolean,activeCall:Boolean):Int =
     if(constrained||activeCall)1 else 3
+
+/** Optional read polling only: capped exponential backoff, reset on a successful response.
+ * Never use for message delivery, call signalling, user actions or presence heartbeats. */
+internal fun seraOptionalPollDelay(baseMs:Long,consecutiveFailures:Int):Long =
+    baseMs * (1L shl consecutiveFailures.coerceIn(0,3))
+
+internal fun seraNextPollFailures(previous:Int,successful:Boolean):Int =
+    if(successful)0 else (previous.coerceIn(0,3)+1).coerceAtMost(3)
