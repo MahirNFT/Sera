@@ -22,7 +22,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
-import kotlinx.coroutines.delay
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sin
@@ -67,16 +68,16 @@ internal fun SeraSignatureIntro(
         if (animationsEnabled) {
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 1700, easing = LinearEasing)
+                animationSpec = tween(durationMillis = 750, easing = LinearEasing)
             )
         } else {
             progress.snapTo(1f)
         }
         // Hold at the clean white endpoint if authentication still needs time.
-        while (!readyNow.value) delay(32)
+        snapshotFlow { readyNow.value }.first { it }
         onWhiteNow.value()
         if (animationsEnabled) {
-            overlayOpacity.animateTo(0f, tween(durationMillis = 230))
+            overlayOpacity.animateTo(0f, tween(durationMillis = 150))
         }
         onCompleteNow.value()
     }

@@ -16,14 +16,13 @@ import coil3.size.Size
 @Composable
 fun SeraMediaImage(url: String, description: String, widthPx: Int, heightPx: Int, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, accessToken:String?=null, previewUrl:String?=null) {
     val context=LocalContext.current
+    val link=LocalSeraLink.current
     var fallback by remember(url,previewUrl,accessToken){mutableStateOf(false)}
-    val preview=remember(context,previewUrl,accessToken){
+    val preview=remember(previewUrl,accessToken,widthPx,heightPx,link.constrained){
         if(accessToken==null||previewUrl==null||!Regex("https://sera[.]hisabtech[.]com/api/post-media/[0-9a-fA-F-]{36}").matches(previewUrl))null
         else {
-            val cm=context.getSystemService(android.net.ConnectivityManager::class.java)
-            val kbps=runCatching{cm.getNetworkCapabilities(cm.activeNetwork)?.linkDownstreamBandwidthKbps?:0}.getOrDefault(0)
-            val metered=runCatching{cm.isActiveNetworkMetered}.getOrDefault(true)
-            val w=if(kbps in 1..1000)480 else if(metered)800 else 1200
+            // Use the shared app-level network observer, not per-image system service calls.
+            val w=seraPreviewWidth(widthPx,heightPx,link.constrained)
             previewUrl+"?w="+w
         }
     }

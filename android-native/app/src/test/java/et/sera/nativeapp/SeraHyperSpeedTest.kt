@@ -22,6 +22,17 @@ class SeraHyperSpeedTest {
         assertEquals("second",index["c"]?.first)
         assertNull(index["missing"])
     }
+    @Test fun mediaRequestsUseSupportedSizesAndRespectLinkBudget(){
+        assertEquals(480,seraPreviewWidth(200,200,false))
+        assertEquals(800,seraPreviewWidth(640,800,false))
+        assertEquals(1200,seraPreviewWidth(1080,720,false))
+        assertEquals(480,seraPreviewWidth(1080,720,true))
+    }
+    @Test fun feedPrefetchIsReducedOnConstrainedLinksAndCalls(){
+        assertEquals(3,seraFeedPrefetchDistance(false,false))
+        assertEquals(1,seraFeedPrefetchDistance(true,false))
+        assertEquals(1,seraFeedPrefetchDistance(false,true))
+    }
     @Test fun independentReadsOverlapAndKeepResultOrder()=runBlocking {
         val entered=CountDownLatch(3)
         fun read(value:Int):Int {

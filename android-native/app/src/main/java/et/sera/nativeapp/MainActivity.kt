@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -65,6 +66,7 @@ private val ink = Color(0xFF16363A)
 private val bg = Color(0xFFF6FAF9)
 
 class MainActivity : AppCompatActivity() {
+    companion object { private var signatureShownThisProcess=false }
     private val feedOwner by lazy { androidx.lifecycle.ViewModelProvider(this)[SeraFeedOwner::class.java] }
     private val callback = mutableStateOf<Uri?>(null)
     private val pushKind = mutableStateOf<String?>(null)
@@ -78,8 +80,9 @@ class MainActivity : AppCompatActivity() {
         SeraPush.initialize(this)
         // A warm start, configuration change, process restoration or OAuth
         // deep link must never replay the cinematic introduction.
-        val playIntro = savedInstanceState == null &&
-            intent?.action == Intent.ACTION_MAIN && callback.value == null
+        val playIntro = savedInstanceState == null && !signatureShownThisProcess &&
+            intent?.action == Intent.ACTION_MAIN && callback.value == null && pushKind.value == null
+        if(playIntro)signatureShownThisProcess=true
         enableEdgeToEdge()
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !playIntro
@@ -486,11 +489,17 @@ internal fun SeraApp(
     LaunchedEffect(accessToken, authenticatedUserId, refresh) {
         val token = accessToken ?: return@LaunchedEffect
         val id = authenticatedUserId.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        val member = withContext(Dispatchers.IO) { loadSeraIdentity(token) }
-        member.first?.let { identity = it }
-        profileAvatarUrl = withContext(Dispatchers.IO) { loadSeraCurrentAvatar(token, id) }
-        profileHeadline=withContext(Dispatchers.IO){loadNativeProfile(token,id).first?.headline.orEmpty()}
-        profileVerified=withContext(Dispatchers.IO){id in identityBadges(token,listOf(id))}
+        val started=SystemClock.elapsedRealtime()
+        // Each independent read updates its own field; do not serialize startup on optional metadata.
+        coroutineScope {
+            launch { withContext(Dispatchers.IO){loadSeraIdentity(token)}.first?.let{identity=it} }
+            launch { profileAvatarUrl=withContext(Dispatchers.IO){loadSeraCurrentAvatar(token,id)} }
+            launch {
+                profileHeadline=withContext(Dispatchers.IO){loadNativeProfile(token,id).first?.headline.orEmpty()}
+                profileVerified=withContext(Dispatchers.IO){id in identityBadges(token,listOf(id))}
+            }
+        }
+        SeraPerformance.record("startup_account_metadata",started)
     }
     val networkLink=rememberSeraLink(context.applicationContext)
     val unreadActivity = rememberSeraUnreadActivity(accessToken.orEmpty(),authenticatedUserId,tab,networkLink,globalVoice.pinned)
