@@ -14,6 +14,14 @@ class SeraHyperSpeedTest {
         assertTrue(seraCacheTouchDue(100_000,99_999))
         assertTrue(seraCacheTouchDue(0,1))
     }
+    @Test fun indexedLookupPreservesFirstMatchForMultipleKeys(){
+        val rows=listOf("first" to listOf("a","b"),"second" to listOf("b","c"))
+        val index=seraFirstByKeys(rows){it.second}
+        assertEquals("first",index["a"]?.first)
+        assertEquals("first",index["b"]?.first)
+        assertEquals("second",index["c"]?.first)
+        assertNull(index["missing"])
+    }
     @Test fun independentReadsOverlapAndKeepResultOrder()=runBlocking {
         val entered=CountDownLatch(3)
         fun read(value:Int):Int {

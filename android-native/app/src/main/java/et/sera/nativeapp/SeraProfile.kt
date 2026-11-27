@@ -27,6 +27,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
@@ -49,8 +52,14 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     val context=androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(userId,token,reload) {
         if(userId.isNotBlank() && token.isNotBlank()) {
-            withContext(Dispatchers.IO){signedPostImage(token,"$userId/cover/profile.jpg","sera-account-private")}?.let{coverUrl=it}
-            if(reload>0) withContext(Dispatchers.IO){loadSeraCurrentAvatar(token,userId)}?.let{refreshedAvatar=it}
+            coroutineScope {
+                // Cover and avatar refreshes are independent and should not block each other.
+                val cover=async(Dispatchers.IO){signedPostImage(token,"$userId/cover/profile.jpg","sera-account-private")}
+                val avatar=if(reload>0)async(Dispatchers.IO){loadSeraCurrentAvatar(token,userId)} else null
+                // Apply each result on its own completion, keeping account-keyed UI state.
+                if(avatar!=null)launch { avatar.await()?.let{refreshedAvatar=it} }
+                cover.await()?.let{coverUrl=it}
+            }
         }
     }
     var details by remember(userId,token) { mutableStateOf<NativeProfileFields?>(null) }
@@ -58,9 +67,13 @@ fun SeraProfile(identity: String, loading: Boolean, error: String, onRetry: () -
     LaunchedEffect(token, userId, reload) {
         if (token.isNotBlank() && userId.isNotBlank()) {
             val cache=SeraScreenCache(context,userId)
-            val generation=cache.generation()
+            val started=android.os.SystemClock.elapsedRealtime()
+            val generation=withContext(Dispatchers.IO){cache.generation()}
             if(details==null)withContext(Dispatchers.IO){cache.readProfile()}?.let{details=it;savedDetails=true}
+            SeraPerformance.record("profile_cache",started)
+            val freshStarted=android.os.SystemClock.elapsedRealtime()
             val result=withContext(Dispatchers.IO){loadNativeProfile(token,userId)}
+            SeraPerformance.record("profile_refresh",freshStarted,if(result.first!=null)200 else 0)
             if(result.first!=null){details=result.first;savedDetails=false;withContext(Dispatchers.IO){runCatching{cache.writeProfile(result.first!!,generation)}}}
             else if(result.second.contains("HTTP 401")||result.second.contains("HTTP 403")||result.second.contains("Profile not found")){details=null;savedDetails=false;withContext(Dispatchers.IO){runCatching{cache.clearProfile()}}}
         }

@@ -110,10 +110,13 @@ fun SeraNativeNetwork(token: String, userId: String, modifier: Modifier = Modifi
         if(userId.isBlank()||token.isBlank()){people=emptyList();relations=SeraNetworkRelations(emptySet(),emptyList());loading=false;return@LaunchedEffect}
         val discover=view=="Discover"
         val cache=SeraDirectoryCache(context,userId)
-        val generation=cache.generation()
+        val cacheStarted=android.os.SystemClock.elapsedRealtime()
+        val generation=withContext(Dispatchers.IO){cache.generation()}
         val cached=SeraNetworkMemory.read(userId,token,discover)?:withContext(Dispatchers.IO){cache.readNetwork(discover)}
         people=cached?.first.orEmpty();relations=cached?.second?:SeraNetworkRelations(emptySet(),emptyList());savedNetwork=cached!=null
-        val relationships=withContext(Dispatchers.IO){loadSeraRelations(token,userId)}
+        SeraPerformance.record("directory_cache",cacheStarted)
+        val freshStarted=android.os.SystemClock.elapsedRealtime()
+        val relationships=loadSeraRelationsParallel(token,userId)
         if(relationships.first!=null){
             val fresh=relationships.first!!
             val related=fresh.follows.toList()+fresh.followers.toList()+fresh.requests.map{if(it.requester==userId)it.recipient else it.requester}
@@ -128,14 +131,21 @@ fun SeraNativeNetwork(token: String, userId: String, modifier: Modifier = Modifi
             people=emptyList();relations=SeraNetworkRelations(emptySet(),emptyList());selected=null;savedNetwork=false
             SeraNetworkMemory.clear();withContext(Dispatchers.IO){cache.clear("network")}
         }
+        SeraPerformance.record("directory_refresh",freshStarted,if(liveNetwork)200 else 0)
         loading=false
     }
-    val connected=relations.requests.filter{it.status=="accepted"}.map{if(it.requester==userId)it.recipient else it.requester}.toSet()
-    val invitations=relations.requests.filter{it.status=="pending"}
-    val incoming=invitations.filter{it.recipient==userId}
-    val outgoing=invitations.filter{it.requester==userId}
+    val connected=remember(relations,userId){relations.requests.filter{it.status=="accepted"}.map{if(it.requester==userId)it.recipient else it.requester}.toSet()}
+    val invitations=remember(relations){relations.requests.filter{it.status=="pending"}}
+    val incoming=remember(invitations,userId){invitations.filter{it.recipient==userId}}
+    val outgoing=remember(invitations,userId){invitations.filter{it.requester==userId}}
+    val invitationByPeer=remember(invitations){seraFirstByKeys(invitations){listOf(it.requester,it.recipient)}}
     selected?.let{hit->SearchResultDetail(token,userId,hit,modifier){selected=null;reload++};return}
-    val matches=people.filter{it.id!=userId&&(query.isBlank()||listOf(it.name,it.headline,it.location,it.matchedSkills).any{v->v.contains(query.trim(),ignoreCase=true)})}.filter{when(view){"Connections"->it.id in connected;"Invitations"->invitations.any{r->r.requester==it.id||r.recipient==it.id};"Following"->it.id in relations.follows;"Followers"->it.id in relations.followers;else->it.id !in connected&&it.id !in relations.follows&&invitations.none{r->r.requester==it.id||r.recipient==it.id}}}.let{if(view=="Discover")it.sortedByDescending{p->p.matchedSkills.isNotBlank()} else it}
+    val matches=remember(people,userId,query,view,connected,relations,invitationByPeer){
+        val term=query.trim()
+        people.filter{it.id!=userId&&(term.isBlank()||listOf(it.name,it.headline,it.location,it.matchedSkills).any{v->v.contains(term,ignoreCase=true)})}
+            .filter{when(view){"Connections"->it.id in connected;"Invitations"->it.id in invitationByPeer;"Following"->it.id in relations.follows;"Followers"->it.id in relations.followers;else->it.id !in connected&&it.id !in relations.follows&&it.id !in invitationByPeer}}
+            .let{if(view=="Discover")it.sortedByDescending{p->p.matchedSkills.isNotBlank()} else it}
+    }
     val teal=MaterialTheme.colorScheme.primary
     Column(modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Column(Modifier.fillMaxWidth().padding(top=8.dp)){Text("Network",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("Your professional circle.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
@@ -150,7 +160,7 @@ fun SeraNativeNetwork(token: String, userId: String, modifier: Modifier = Modifi
         LazyColumn(Modifier.weight(1f),state=networkListState,contentPadding=PaddingValues(bottom=16.dp)){
             items(matches,key={it.id}){person->
                 val followed=person.id in relations.follows
-                val request=invitations.firstOrNull{it.requester==person.id||it.recipient==person.id}
+                val request=invitationByPeer[person.id]
                 Column(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         val avatar by produceState<String?>(null,token,person.avatarPath,liveNetwork){value=person.avatarPath?.takeIf{liveNetwork}?.let{path->withContext(Dispatchers.IO){SeraAvatarMemory.get(token,path)?:signedPostImage(token,path,"sera-account-private")?.also{SeraAvatarMemory.put(token,path,it)}}}}

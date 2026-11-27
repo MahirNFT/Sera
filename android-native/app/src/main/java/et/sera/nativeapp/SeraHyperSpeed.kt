@@ -15,3 +15,7 @@ internal suspend fun <A,B,C> seraParallelReads(first:()->A,second:()->B,third:()
     val c=async(Dispatchers.IO){third()}
     Triple(a.await(),b.await(),c.await())
 }
+
+/** Preserve first-match semantics while replacing repeated linear scans by a single index. */
+internal fun <T,K> seraFirstByKeys(rows:List<T>,keys:(T)->Iterable<K>):Map<K,T> =
+    buildMap { for(row in rows)for(key in keys(row))if(!containsKey(key))put(key,row) }
