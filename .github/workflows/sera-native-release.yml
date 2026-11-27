@@ -183,11 +183,13 @@ jobs:
           echo "Verified same application ID and signing certificate; versionCode $old_code → $new_code"
           mkdir -p release-output
           cp "$old/SERA-1.0.88.apk" release-output/previous.apk
-          if [[ "$VERSION_NAME" == "1.0.191" ]]; then
-            gh release download android-v1.0.190 --pattern 'SERA-1.0.190.apk' --dir "$old"
-            baseline="$old/SERA-1.0.190.apk"
+          if [[ "$VERSION_NAME" == "1.0.191" || "$VERSION_NAME" == "1.0.192" ]]; then
+            previous_name="1.0.$((${VERSION_NAME##*.} - 1))"
+            previous_code=$((VERSION_CODE - 1))
+            gh release download "android-v${previous_name}" --pattern "SERA-${previous_name}.apk" --dir "$old"
+            baseline="$old/SERA-${previous_name}.apk"
             [[ "$("$SIGNER" verify --print-certs "$baseline" | grep 'certificate SHA-256 digest:' | sort)" == "$old_cert" ]]
-            [[ "$("$AAPT" dump badging "$baseline" | grep -m1 "^package:" )" == *"name='et.sera.nativeapp'"*"versionCode='192'"*"versionName='1.0.190'"* ]]
+            [[ "$("$AAPT" dump badging "$baseline" | grep -m1 "^package:" )" == *"name='et.sera.nativeapp'"*"versionCode='$previous_code'"*"versionName='$previous_name'"* ]]
             cp "$baseline" release-output/previous-stable.apk
           fi
           cp "$APK" "release-output/SERA-${VERSION_NAME}.apk"
