@@ -34,6 +34,12 @@ Baseline: published Android 1.0.190 (versionCode 192). This branch is a developm
 - This first layer avoids repeated image encoding on a warm variant hit, but still downloads the authorized original; it is not yet a proven end-to-end latency or egress improvement. Compare warm/cold timings before enabling. Verify deletion, permissions, storage limits and stale variant cleanup in isolated staging.
 - No Worker deployment, bucket creation, paid resources, DNS or production environment changes in this commit.
 
+## Sixth slice — measurement foundation
+- Add a disposable-emulator startup smoke to the existing visual CI run after the screenshot is retained, avoiding a new concurrent build job. Five measured cold-process launches after one warm-up; clear only the isolated emulator application data. Report first-frame TotalTime, candidate destination-ready marker, settled PSS and startup frame counts where available; missing optional readings are null, never zero.
+- Add parser/statistics unit tests and report JSON. Logs contain durations/status, not account identifiers or credentials.
+- For baseline comparison, run the same script with --label baseline after installing the 1.0.190 debug APK in the same isolated emulator with the same ABI/build flags, and repeat with the candidate APK. The old build does not have the destination-ready marker; do not compare that metric across versions. The script is a smoke, not a Macrobenchmark or a measure of authenticated navigation, scrolling, messaging or total network consumption.
+- Physical-device release-mode benchmarks, slow-network/offline scenarios and actual signed upgrade validation remain necessary. Do not treat code changes or emulator smoke timings as proof of all targets. No paid resource or production change.
+
 ## Acceptance and remaining engineering
 Compare 1.0.190 and the final 1.0.191 candidate with identical account, fixtures, device and network conditions. Record cold/warm startup, cached navigation, frame timings, request count/bytes, memory, and first message appearance (local vs acknowledged). Targets are goals, not current measurements: cold startup <=1.5 s, cached navigation <=200 ms, 60 fps on reference 60 Hz hardware, local message appearance <=100 ms, data -40%, memory -25%. Report p50/p95, device and network parameters; include throttled and offline runs.
 - Profile startup and Compose recomposition; introduce baseline profiles after measurement.

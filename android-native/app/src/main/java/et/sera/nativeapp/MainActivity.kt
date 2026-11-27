@@ -71,6 +71,7 @@ class MainActivity : AppCompatActivity() {
     private val callback = mutableStateOf<Uri?>(null)
     private val pushKind = mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
+        val launchStarted=SystemClock.elapsedRealtime()
         // Android 12+ and earlier versions show the same static S mark first.
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -100,6 +101,9 @@ class MainActivity : AppCompatActivity() {
                     onInitialDestinationReady = { destinationReady = true },
                     pushKind = pushKind.value, onPushConsumed = { pushKind.value = null }
                 )
+                LaunchedEffect(destinationReady,introVisible){
+                    if(destinationReady&&!introVisible)SeraPerformance.record("launch_destination_ready",launchStarted)
+                }
                 if(!introVisible) SeraForegroundMessageBanner(Modifier.align(Alignment.TopCenter), onOpen={ pushKind.value=it })
                 if (introVisible) SeraSignatureIntro(
                     destinationReady = destinationReady,
