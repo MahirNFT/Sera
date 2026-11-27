@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Disposable-emulator startup smoke, not a physical-device Macrobenchmark.
-Only run on an isolated test emulator; clears Sera app data once.
+Only run on an isolated test emulator; reinstalls the explicitly supplied test APK once.
 """
 import argparse
 import json
@@ -37,19 +37,30 @@ def summary(values):
     return {"n": len(ordered), "p50": statistics.median(ordered),
             "p95": ordered[math.ceil(len(ordered)*.95)-1]}
 
-def collect(args):
-    if adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
-        raise RuntimeError("Refusing to clear application data on a physical device")
+def install_fixture(args):
     if not args.allow_reset:
         raise RuntimeError("Use --allow-reset on a disposable emulator only")
-    if adb("shell", "pm", "clear", PACKAGE).strip() != "Success":
-        raise RuntimeError("Could not reset test application")
+    if not adb("get-serialno").strip().startswith("emulator-") or adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
+        raise RuntimeError("Refusing to reset application data on a physical device")
+    if not args.apk.is_file():
+        raise RuntimeError("Test APK is missing")
+    installed = adb("shell", "pm", "list", "packages", PACKAGE).splitlines()
+    if "package:" + PACKAGE in installed:
+        adb("shell", "am", "force-stop", PACKAGE)
+        if adb("uninstall", PACKAGE).strip() != "Success":
+            raise RuntimeError("Could not remove prior disposable test fixture")
+    if "Success" not in adb("install", str(args.apk)).splitlines():
+        raise RuntimeError("Could not install test APK")
+    if "package:" + PACKAGE not in adb("shell", "pm", "list", "packages", PACKAGE).splitlines():
+        raise RuntimeError("Expected application package is not installed")
+
+def collect(args):
+    install_fixture(args)
     rows = []
     # No authenticated session; the fixture deliberately excludes real accounts.
     for iteration in range(args.iterations+1):
         adb("shell", "am", "force-stop", PACKAGE)
         adb("logcat", "-c")
-        adb("shell", "dumpsys", "gfxinfo", PACKAGE, "reset")
         launch = adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
                      "-c", "android.intent.category.LAUNCHER", "-n", COMPONENT)
         first_frame = launch_ms(launch)
@@ -79,6 +90,7 @@ def main():
     parser.add_argument("--label",required=True)
     parser.add_argument("--iterations",type=int,default=5,choices=range(3,21))
     parser.add_argument("--allow-reset",action="store_true")
+    parser.add_argument("--apk",type=Path,required=True)
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     result=collect(args)

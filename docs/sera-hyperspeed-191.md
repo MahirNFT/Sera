@@ -35,9 +35,9 @@ Baseline: published Android 1.0.190 (versionCode 192). This branch is a developm
 - No Worker deployment, bucket creation, paid resources, DNS or production environment changes in this commit.
 
 ## Sixth slice — measurement foundation
-- Add a disposable-emulator startup smoke to the existing visual CI run after the screenshot is retained, avoiding a new concurrent build job. Five measured cold-process launches after one warm-up; clear only the isolated emulator application data. Report first-frame TotalTime, candidate destination-ready marker, settled PSS and startup frame counts where available; missing optional readings are null, never zero.
+- Add a disposable-emulator startup smoke to the existing visual CI run after the screenshot is retained, avoiding a new concurrent build job. Five measured cold-process launches after one warm-up; reinstall only the explicitly supplied debug APK on the verified isolated emulator. Report first-frame TotalTime, candidate destination-ready marker, settled PSS and startup frame counts where available; missing optional readings are null, never zero.
 - Add parser/statistics unit tests and report JSON. Logs contain durations/status, not account identifiers or credentials.
-- For baseline comparison, run the same script with --label baseline after installing the 1.0.190 debug APK in the same isolated emulator with the same ABI/build flags, and repeat with the candidate APK. The old build does not have the destination-ready marker; do not compare that metric across versions. The script is a smoke, not a Macrobenchmark or a measure of authenticated navigation, scrolling, messaging or total network consumption.
+- For baseline comparison, run the same script with --label baseline --apk pointing to the 1.0.190 debug APK in the same isolated emulator with the same ABI/build flags, and repeat with the candidate APK. The old build does not have the destination-ready marker; do not compare that metric across versions. The script is a smoke, not a Macrobenchmark or a measure of authenticated navigation, scrolling, messaging or total network consumption.
 - Physical-device release-mode benchmarks, slow-network/offline scenarios and actual signed upgrade validation remain necessary. Do not treat code changes or emulator smoke timings as proof of all targets. No paid resource or production change.
 
 ## Seventh slice — release candidate preparation
@@ -53,3 +53,6 @@ Compare 1.0.190 and the final 1.0.191 candidate with identical account, fixtures
 - Reconcile Cloudflare staging separately against current main; do not activate paid services or change DNS without approval. Preserve authenticated origin fallback.
 - Test cache invalidation, offline recovery, sign-out/account switching, profile/feed/messaging/calling/video, languages and signed upgrade.
 - Keep deferred video upload/comment media gates. Extend version-specific release preflight for 1.0.191 before staging versionCode 193. Only publish via the original signed stable update pipeline after all final checks.
+
+### CI correction
+The first measurement run passed all 119 instrumentation tests but failed at `pm clear`. Reinstall the explicit debug fixture instead, on the verified emulator only, and re-run the full cumulative candidate including the release safeguards. Preserve all mandatory tests and do not mark measurement complete until it actually passes.
