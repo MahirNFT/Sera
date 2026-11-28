@@ -1,0 +1,16 @@
+<resources>
+    <string name="sera_studio_title">Istuudiyoo sagalee</string>
+    <string name="sera_studio_intro">Barruu dhaggeeffadhu yookaan sagaleen barreessi. Deeggarsi afaanii interneetii malee hojjetu barbaachisa.</string>
+    <string name="sera_studio_text">Barruu kee</string>
+    <string name="sera_studio_preview">Sagalee dhaggeeffadhu</string>
+    <string name="sera_studio_stop">Dhaabi</string>
+    <string name="sera_studio_dictate">Sagaleen barreessi</string>
+    <string name="sera_studio_finish">Xumuri</string>
+    <string name="sera_studio_unavailable">Sagaleen afaan kanaa interneetii malee hojjetu hin jiru.</string>
+    <string name="sera_studio_no_recognition">Meeshaa kana irratti sagaleen barreessuun hin danda’amu.</string>
+    <string name="sera_studio_recognition_failed">Sagaleen barreessuun hin milkoofne. Irra deebi’i yaali.</string>
+    <string name="sera_studio_permission">Hayyamni maaykiroofoonii barbaachisa.</string>
+    <string name="sera_studio_copy">Barruu garagalchi</string>
+    <string name="sera_studio_clear">Haqi</string>
+    <string name="sera_studio_copied">Garagalfame</string>
+</resources>
