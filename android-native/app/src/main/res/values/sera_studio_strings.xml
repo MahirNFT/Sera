@@ -13,4 +13,5 @@
     <string name="sera_studio_copy">Copy text</string>
     <string name="sera_studio_clear">Clear</string>
     <string name="sera_studio_copied">Copied</string>
+    <string name="sera_studio_insert">Insert into draft</string>
 </resources>
