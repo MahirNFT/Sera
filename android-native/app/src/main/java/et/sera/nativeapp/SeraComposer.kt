@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.CheckCircleOutline
@@ -87,6 +88,7 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
     var projectUrl by rememberSaveable(userId){mutableStateOf(restored.optString("project_url"))}
     var detailsOpen by rememberSaveable(userId){mutableStateOf(false)}
     var emojiOpen by remember{mutableStateOf(false)}
+    var voiceDraftOpen by remember(userId){mutableStateOf(false)}
     var audience by rememberSaveable(userId){mutableStateOf(runCatching{drafts?.audience(userId)}.getOrNull()?:"public")}
     var audienceOpen by remember{mutableStateOf(false)}
     val audiences=linkedMapOf("public" to "Public","connections" to "Connections","followers" to "Followers","only_me" to "Only me")
@@ -155,6 +157,16 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
         else close()
     }
     BackHandler { requestClose() }
+    if(voiceDraftOpen && !publishing){
+        val capacity=(if(kind=="quote")600 else 10000)-body.length+(editor.selection.max-editor.selection.min)
+        SeraVoiceDraftDialog(capacity,onDismiss={voiceDraftOpen=false}){transcript->
+            val start=editor.selection.min
+            val end=editor.selection.max
+            val next=editor.text.replaceRange(start,end,transcript)
+            if(next.length <= if(kind=="quote")600 else 10000){editor=TextFieldValue(next,TextRange(start+transcript.length));saved=false}
+            voiceDraftOpen=false
+        }
+    }
     if (confirmClose) AlertDialog(
         onDismissRequest = { confirmClose = false },
         title = { Text("Keep your idea?") },
@@ -225,6 +237,7 @@ fun SeraComposer(userId: String, token: String, onPublished: () -> Unit, onDismi
                     imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
                 SeraComposerTool("Emoji",Icons.Outlined.EmojiEmotions,actionInk,soft,line,!publishing,Modifier.weight(1f),compact=keyboardOpen){emojiOpen=!emojiOpen}
+                SeraComposerTool(stringResource(R.string.sera_studio_dictate),Icons.Outlined.Mic,actionInk,soft,line,!publishing&&(body.length<(if(kind=="quote")600 else 10000)||!editor.selection.collapsed),Modifier.weight(1f),compact=keyboardOpen){focus.clearFocus();voiceDraftOpen=true}
             }
             if(emojiOpen)LazyRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){items(listOf("✨","👍","👏","💡","🎉","❤️","🚀","🤝","😊","🔥")){emoji->TextButton(onClick={val start=editor.selection.min;val end=editor.selection.max;val next=body.substring(0,start)+emoji+body.substring(end);if(next.length<=if(kind=="quote")600 else 10000)editor=TextFieldValue(next,TextRange(start+emoji.length));emojiOpen=false}){Text(emoji,fontSize=22.sp)}}}
             if (mediaError.isNotBlank()) Text(mediaError, color = MaterialTheme.colorScheme.error)

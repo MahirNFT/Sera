@@ -14,6 +14,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.SentimentSatisfiedAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -56,13 +57,24 @@ internal fun SeraMessageInput(
     LaunchedEffect(replyFocusId, readOnly){if(replyFocusId!=null&&!readOnly){requester.requestFocus();keyboard?.show()}}
     var emojiOpen by remember { mutableStateOf(false) }
     var limitReached by remember { mutableStateOf(false) }
-    LaunchedEffect(readOnly) { if (readOnly) emojiOpen = false }
+    var voiceDraftOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(readOnly) { if (readOnly) { emojiOpen = false; voiceDraftOpen = false } }
     LaunchedEffect(draft) { if (draft.length < SERA_MESSAGE_LIMIT) limitReached = false }
     fun update(next: TextFieldValue) {
         if (readOnly) return
         if (next.text.length > SERA_MESSAGE_LIMIT && next.text.length > editor.text.length) { limitReached = true; return }
         editor = next
         if (next.text != draft) onDraftChange(next.text)
+    }
+    if(voiceDraftOpen && !readOnly){
+        val capacity=SERA_MESSAGE_LIMIT-value.text.length+(value.selection.max-value.selection.min)
+        SeraVoiceDraftDialog(capacity,onDismiss={voiceDraftOpen=false}){transcript->
+            val start=value.selection.min
+            val end=value.selection.max
+            val next=value.text.replaceRange(start,end,transcript)
+            if(next.length<=SERA_MESSAGE_LIMIT) update(TextFieldValue(next,TextRange(start+transcript.length)))
+            voiceDraftOpen=false
+        }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         val shape = RoundedCornerShape(24.dp)
@@ -90,6 +102,9 @@ internal fun SeraMessageInput(
                     }
                 }
             )
+            IconButton(onClick={keyboard?.hide();voiceDraftOpen=true},enabled=!readOnly&&(draft.length<SERA_MESSAGE_LIMIT||!value.selection.collapsed),modifier=Modifier.size(40.dp).testTag("sera_message_dictate")){
+                Icon(Icons.Outlined.Mic,stringResource(R.string.sera_studio_dictate),tint=muted,modifier=Modifier.size(20.dp))
+            }
             IconButton(onClick = { emojiOpen = !emojiOpen }, enabled = !readOnly, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Outlined.SentimentSatisfiedAlt, if(emojiOpen) "Close emoji picker" else "Insert emoji",
                     tint = if(emojiOpen) accent else muted, modifier = Modifier.size(21.dp))

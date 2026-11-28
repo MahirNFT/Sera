@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -34,7 +36,8 @@ private const val STUDIO_LIMIT = 2000
 
 /** Device-only first release: no uploads, external speech fallback or bundled model. */
 @Composable
-internal fun SeraVoiceStudio(modifier: Modifier = Modifier, onBack: () -> Unit) {
+internal fun SeraVoiceStudio(modifier: Modifier = Modifier, onBack: () -> Unit, onInsert: ((String) -> Unit)? = null, maxCharacters: Int = STUDIO_LIMIT) {
+    val limit = maxCharacters.coerceIn(0, STUDIO_LIMIT)
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val options = listOf("en" to "English", "am" to "አማርኛ", "om" to "Afaan Oromoo")
@@ -49,9 +52,10 @@ internal fun SeraVoiceStudio(modifier: Modifier = Modifier, onBack: () -> Unit) 
         Build.VERSION.SDK_INT >= 31 && runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
     }
     fun stopRecognition() {
-        recognizer?.let { runCatching { it.cancel(); it.destroy() } }
+        val previous = recognizer
         recognizer = null
         recording = false
+        previous?.let { runCatching { it.cancel() }; runCatching { it.destroy() } }
     }
     fun beginRecognition() {
         if (Build.VERSION.SDK_INT < 31 || !deviceRecognition || recording) return
@@ -75,7 +79,7 @@ internal fun SeraVoiceStudio(modifier: Modifier = Modifier, onBack: () -> Unit) 
                 override fun onResults(results: Bundle?) {
                     if (recognizer !== engine) return
                     val result = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    if (result.isNotBlank()) draft = listOf(draft.trim(), result).filter { it.isNotBlank() }.joinToString(" ").take(STUDIO_LIMIT)
+                    if (result.isNotBlank()) draft = listOf(draft.trim(), result).filter { it.isNotBlank() }.joinToString(" ").take(limit)
                     else status = R.string.sera_studio_recognition_failed
                     stopRecognition()
                 }
@@ -129,8 +133,8 @@ internal fun SeraVoiceStudio(modifier: Modifier = Modifier, onBack: () -> Unit) 
                 FilterChip(selected=language==code, onClick={ tts?.stop(); stopRecognition(); language=code; status=null }, label={Text(label)})
             }
         }
-        OutlinedTextField(value=draft,onValueChange={draft=it.take(STUDIO_LIMIT)},modifier=Modifier.fillMaxWidth().testTag("sera_studio_text"),label={Text(stringResource(R.string.sera_studio_text))},minLines=5,maxLines=8)
-        Text("${draft.length} / $STUDIO_LIMIT",style=MaterialTheme.typography.labelSmall)
+        OutlinedTextField(value=draft,onValueChange={draft=it.take(limit)},modifier=Modifier.fillMaxWidth().testTag("sera_studio_text"),label={Text(stringResource(R.string.sera_studio_text))},minLines=5,maxLines=8)
+        Text("${draft.length} / $limit",style=MaterialTheme.typography.labelSmall)
         Button(
             onClick={
                 val engine=tts
@@ -156,6 +160,22 @@ internal fun SeraVoiceStudio(modifier: Modifier = Modifier, onBack: () -> Unit) 
             TextButton(enabled=draft.isNotBlank(),onClick={clipboard.setText(AnnotatedString(draft));status=R.string.sera_studio_copied}){Text(stringResource(R.string.sera_studio_copy))}
             TextButton(onClick={tts?.stop();stopRecognition();draft="";status=null}){Text(stringResource(R.string.sera_studio_clear))}
         }
+        if(onInsert!=null) Button(onClick={tts?.stop(); stopRecognition(); onInsert(draft.trim())},
+            enabled=draft.isNotBlank() && !recording && draft.trim().length<=limit,
+            modifier=Modifier.fillMaxWidth().testTag("sera_studio_insert")){
+            Text(stringResource(R.string.sera_studio_insert))
+        }
         status?.let{Text(stringResource(it),color=MaterialTheme.colorScheme.primary)}
+    }
+}
+
+/** User reviews every transcript; only an explicit insertion returns text to the caller. */
+@Composable
+internal fun SeraVoiceDraftDialog(maxCharacters: Int, onDismiss: () -> Unit, onInsert: (String) -> Unit) {
+    Dialog(onDismissRequest=onDismiss, properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surface){
+            SeraVoiceStudio(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                onBack=onDismiss,onInsert=onInsert,maxCharacters=maxCharacters)
+        }
     }
 }
