@@ -1,9 +1,10 @@
+import {hasCronAuthorization} from "@/lib/security/cron-authorization";
 import {NextRequest,NextResponse} from "next/server";
 import {moderationWriter} from "@/lib/moderation/writer";
 export const maxDuration=60;
 export async function GET(req:NextRequest){
  const secret=process.env.CRON_SECRET;
- if(!secret||req.headers.get("authorization")!==`Bearer ${secret}`)return new NextResponse(null,{status:401});
+ if(!hasCronAuthorization(req.headers.get("authorization"),secret))return new NextResponse(null,{status:401,headers:{"Cache-Control":"private, no-store"}});
  const db=moderationWriter();if(!db)return NextResponse.json({error:"Cleanup unavailable"},{status:503});
  const identity=await db.rpc("sera_identity_cleanup_candidates");
  let identityRemoved=0;let identityCleanupFailed=Boolean(identity.error);
