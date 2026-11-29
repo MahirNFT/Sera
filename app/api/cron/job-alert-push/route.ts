@@ -1,3 +1,4 @@
+import {hasCronAuthorization} from "@/lib/security/cron-authorization";
 import {NextRequest,NextResponse} from "next/server";
 import {moderationWriter} from "@/lib/moderation/writer";
 import {drainMessagePushJobs} from "@/lib/network/message-push-recovery";
@@ -5,7 +6,7 @@ import {notifyProfessionalDevices} from "@/lib/network/push-delivery";
 export const maxDuration=60;
 export async function GET(request:NextRequest){
  const secret=process.env.CRON_SECRET;
- if(!secret||request.headers.get("authorization")!==`Bearer ${secret}`)return new NextResponse(null,{status:401});
+ if(!hasCronAuthorization(request.headers.get("authorization"),secret))return new NextResponse(null,{status:401,headers:{"Cache-Control":"private, no-store"}});
  if(!process.env.FIREBASE_SERVICE_ACCOUNT_JSON)return NextResponse.json({error:"Push not configured"},{status:503});
  const db=moderationWriter();if(!db)return NextResponse.json({error:"Database unavailable"},{status:503});
  const recovery=await drainMessagePushJobs().catch(()=>({claimed:0,failed:1}));
