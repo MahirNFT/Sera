@@ -4,7 +4,7 @@ import {createClient} from "@supabase/supabase-js";
 import sharp from "sharp";
 import {after} from "next/server";
 import {privateVariantEnabled,readPrivateVariant,writePrivateVariant} from "@/lib/social/private-r2-media";
-import {authorizedVariants} from "@/lib/social/authorized-variant-cache";
+import {authorizedVariants,UNCHANGED_VARIANT} from "@/lib/social/authorized-variant-cache";
 import {privateVariantKey} from "@/lib/social/private-media-variant-policy";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -39,7 +39,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
        }
        const image=await sharp(original,{limitInputPixels:16000000,animated:false})
          .rotate().resize({width:w,height:w,fit:"inside",withoutEnlargement:true}).webp({quality:w===480?75:82}).toBuffer();
-       if(image.byteLength>=data.size)return null;
+       if(image.byteLength>=data.size)return UNCHANGED_VARIANT;
        const resized=new Uint8Array(image);
        if(remote)after(async()=>{await writePrivateVariant(key,resized);});
        return resized;

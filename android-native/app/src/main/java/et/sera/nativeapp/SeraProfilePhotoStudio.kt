@@ -57,7 +57,7 @@ private fun cropProfileBitmap(src:Bitmap,cover:Boolean,x:Float,y:Float,zoom:Floa
     val w=(minOf(src.width,(src.height*ratio).toInt())/zoom.coerceIn(1f,3f)).toInt().coerceAtLeast(1)
     val h=minOf(src.height,(w/ratio).toInt()).coerceAtLeast(1)
     val cropped=Bitmap.createBitmap(src,((src.width-w)*x.coerceIn(0f,1f)).toInt(),((src.height-h)*y.coerceIn(0f,1f)).toInt(),w,h)
-    val targetW=minOf(w,if(cover)1200 else 640)
+    val targetW=seraProfilePhotoWidth(w,cover)
     val scaled=Bitmap.createScaledBitmap(cropped,targetW,(targetW/ratio).toInt().coerceAtLeast(1),true)
     val out=ByteArrayOutputStream()
     check(scaled.compress(Bitmap.CompressFormat.JPEG,86,out))
