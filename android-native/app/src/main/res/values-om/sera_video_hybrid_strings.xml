@@ -74,4 +74,17 @@
 <string name="sera_cm_action_done">Tarkaanfiin galmaa\'e</string>
 <string name="sera_cm_confirm_remove">Faayila kana haquu?</string>
 <string name="sera_cm_older_replies">Deebiiwwan durii fe\'i</string>
+<string name="sera_creator_title">Viidiyoo uumi</string>
+<string name="sera_creator_subtitle">Yeroo kee waraabi. Seenaa kee qoodi.</string>
+<string name="sera_creator_select">Viidiyoodhaan jalqabi</string>
+<string name="sera_creator_choose">Viidiyoo filadhu</string>
+<string name="sera_creator_draft">Wixinee dhuunfaa</string>
+<string name="sera_creator_preview">Viidiyoo dursee ilaali</string>
+<string name="sera_creator_metadata">%1$.1f MB · %2$d s</string>
+<string name="sera_creator_replace">Bakka buusi</string>
+<string name="sera_creator_caption">Ibsa</string>
+<string name="sera_creator_delete_confirm">Wixineen viidiyoo dhuunfaa meeshaa kana irraa haqama.</string>
+<string name="sera_creator_post">Viidiyoo maxxansi</string>
+<string name="sera_creator_publish_hold">Hanga adeemsi viidiyoo nageenya qabu mirkanaa’utti maxxansuun hin danda’amu.</string>
+<string name="sera_creator_library">Viidiyoowwan kee</string>
 </resources>

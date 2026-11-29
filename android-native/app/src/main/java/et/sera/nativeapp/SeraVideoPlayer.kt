@@ -28,7 +28,7 @@ import androidx.media3.ui.PlayerView
  * Only pass server-authorized HTTPS media URLs.
  */
 @Composable
-fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Boolean = false, initialPosition:Long=0L, onPosition:(Long,Long)->Unit={_,_->}, dataSaver:Boolean=false, chapters:List<SeraVideoChapter> = emptyList()) {
+fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Boolean = false, initialPosition:Long=0L, onPosition:(Long,Long)->Unit={_,_->}, dataSaver:Boolean=false, chapters:List<SeraVideoChapter> = emptyList(), compactPreview:Boolean=false) {
     val context = LocalContext.current
     val allowed = remember(url, localPreview) {
         runCatching { val uri = Uri.parse(url); (uri.scheme == "https" && !uri.host.isNullOrBlank()) || (localPreview && uri.scheme == "content") }.getOrDefault(false)
@@ -63,6 +63,7 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
             // Defer network and local decoding until the user presses Play.
         }
     }
+    LaunchedEffect(player,compactPreview,localPreview){if(compactPreview&&localPreview)player.prepare()}
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -92,6 +93,7 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
         }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if(!compactPreview){
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { player.prepare(); player.play() }) { Text(if (playbackError) "Retry video" else "Play video") }
             OutlinedButton(onClick = { player.pause() }, enabled = playing) { Text("Pause") }
@@ -112,6 +114,7 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !captionsEnabled).build()
         }) { Text(if (captionsEnabled) "Disable captions" else "Enable captions") }
+        }
         if (buffering) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (playbackError) Text("Video could not be played. Check your connection or try again.", color = MaterialTheme.colorScheme.error)
         if (!fullscreen) AndroidView(
@@ -135,8 +138,10 @@ fun SeraVideoPlayer(url: String, modifier: Modifier = Modifier, localPreview: Bo
                 }
             }
         }
-        TextButton(onClick = { fullscreen = true }) { Text("Fullscreen video") }
-        Text("Playback starts when you press Play.", style = MaterialTheme.typography.bodySmall)
+        if(!compactPreview){
+            TextButton(onClick = { fullscreen = true }) { Text("Fullscreen video") }
+            Text("Playback starts when you press Play.", style = MaterialTheme.typography.bodySmall)
+        }
     }
     if (fullscreen) {
         Dialog(onDismissRequest = { fullscreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

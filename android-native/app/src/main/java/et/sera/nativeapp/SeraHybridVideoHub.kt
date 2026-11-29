@@ -7,6 +7,19 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -88,18 +101,20 @@ private class VideoLocal(context:Context,userId:String){
     LaunchedEffect(tab){listState.scrollToItem(0)}
     Column(modifier.fillMaxSize().padding(horizontal=14.dp)){
         SeraFluidPageHeading(stringResource(R.string.sera_nav_videos))
-        ScrollableTabRow(selectedTabIndex=tab,edgePadding=0.dp){
-            listOf(R.string.sera_vh_discover,R.string.sera_vh_saved,R.string.sera_vh_continue,R.string.sera_vh_creator,R.string.sera_vh_for_you,R.string.sera_vh_playlists,R.string.sera_vh_learning).forEachIndexed{i,label->Tab(selected=tab==i,onClick={tab=i},text={Text(stringResource(label))})}
+        val videoTabs=listOf(0 to R.string.sera_vh_discover,3 to R.string.sera_vh_creator,4 to R.string.sera_vh_for_you,1 to R.string.sera_vh_saved,2 to R.string.sera_vh_continue,5 to R.string.sera_vh_playlists,6 to R.string.sera_vh_learning)
+        ScrollableTabRow(selectedTabIndex=videoTabs.indexOfFirst{it.first==tab}.coerceAtLeast(0),edgePadding=0.dp,containerColor=MaterialTheme.colorScheme.surface){
+            videoTabs.forEach{(i,label)->Tab(selected=tab==i,onClick={tab=i},text={Text(stringResource(label),maxLines=1)})}
         }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+        if(tab!=3)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Text(stringResource(R.string.sera_vh_saver),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
             Switch(saver,{saver=it;local.saver(it)})
         }
-        if(loading||opening)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if((loading&&tab!=3)||opening)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(error){Text(stringResource(R.string.sera_vh_error),color=MaterialTheme.colorScheme.error);TextButton(onClick={revision++}){Text(stringResource(R.string.retry))}}
         val visible=when(tab){1->rows.filter{it.id in saved};2->rows.filter{local.position(it.id)>0};else->rows}
         LazyColumn(state=listState,modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=10.dp)){
             if(tab==3&&userId.isNotBlank())item{SeraCreatorPreparation(local,userId)}
+            if(tab==3&&userId.isNotBlank())item{Text(stringResource(R.string.sera_creator_library),style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(top=12.dp,bottom=4.dp))}
             if(tab==5)item{SeraPlaylistPanel(token,playlist,onChoose={playlist=it},onChanged={revision++})}
             if(!loading&&!error&&visible.isEmpty())item{Text(stringResource(if(tab==0)R.string.sera_nav_no_videos else R.string.sera_vh_empty),color=MaterialTheme.colorScheme.onSurfaceVariant)}
             items(visible,key={it.id}){video->
@@ -142,6 +157,17 @@ private class VideoLocal(context:Context,userId:String){
             }
             if(more&&!loading&&!error)item{TextButton(onClick={page++}){Text(stringResource(R.string.sera_vh_more))}}
         }
+        if(tab==3&&userId.isNotBlank()){
+            Surface(color=MaterialTheme.colorScheme.surface,shadowElevation=2.dp,modifier=Modifier.fillMaxWidth()){
+                Column(Modifier.padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    // Visible but deliberately unavailable until a real reservation + processor + moderation flow is verified.
+                    Button(onClick={},enabled=false,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("sera_creator_post_video")){
+                        Icon(Icons.Outlined.CloudUpload,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(stringResource(R.string.sera_creator_post))
+                    }
+                    Text(stringResource(R.string.sera_creator_publish_hold),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
     selected?.let{(video,url)->
         var reportedMilestone by remember(video.id){mutableIntStateOf(0)}
@@ -178,25 +204,70 @@ internal fun seraCreatorVideoValid(mime:String,bytes:Long,durationMs:Long)=mime=
             }
         }
     }
-    Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()){
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text(stringResource(R.string.sera_vh_creator),style=MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.sera_vh_gate),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick={picker.launch(arrayOf("video/mp4"))},enabled=!checking){Text(stringResource(R.string.sera_vh_choose))}
+    val colors=MaterialTheme.colorScheme
+    var confirmDelete by remember(store){mutableStateOf(false)}
+    Surface(shape=RoundedCornerShape(24.dp),color=colors.surface,modifier=Modifier.fillMaxWidth(),border=BorderStroke(1.dp,colors.outlineVariant)){
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Surface(shape=RoundedCornerShape(16.dp),color=colors.primaryContainer){
+                    Box(Modifier.size(54.dp),contentAlignment=Alignment.Center){Icon(Icons.Outlined.Videocam,null,tint=colors.onPrimaryContainer,modifier=Modifier.size(28.dp))}
+                }
+                Column(Modifier.weight(1f)){
+                    Text(stringResource(R.string.sera_creator_title),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
+                    Text(stringResource(R.string.sera_creator_subtitle),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                }
+            }
             if(checking)LinearProgressIndicator(Modifier.fillMaxWidth())
-            if(invalid)Text(stringResource(R.string.sera_vh_invalid),color=MaterialTheme.colorScheme.error)
-            draft?.let{item->
-                Text(stringResource(R.string.sera_vh_draft_saved),style=MaterialTheme.typography.labelMedium)
-                Text("${item.file.length()/1000000.0} MB · ${item.durationMs/1000} s",style=MaterialTheme.typography.bodySmall)
+            if(invalid)Text(stringResource(R.string.sera_vh_invalid),color=colors.error,style=MaterialTheme.typography.bodySmall)
+            val current=draft
+            if(current==null){
+                Surface(shape=RoundedCornerShape(20.dp),color=colors.surfaceVariant.copy(alpha=.5f),modifier=Modifier.fillMaxWidth()){
+                    Column(Modifier.padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+                        Icon(Icons.Outlined.CloudUpload,null,tint=colors.primary,modifier=Modifier.size(42.dp))
+                        Text(stringResource(R.string.sera_creator_select),style=MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.sera_vh_invalid),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                        Button(onClick={picker.launch(arrayOf("video/mp4"))},enabled=!checking,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                            Icon(Icons.Outlined.Add,null);Spacer(Modifier.width(6.dp));Text(stringResource(R.string.sera_creator_choose))
+                        }
+                    }
+                }
+            }else{
+                Surface(shape=RoundedCornerShape(12.dp),color=colors.secondaryContainer){
+                    Row(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Icon(Icons.Outlined.Lock,null,modifier=Modifier.size(16.dp),tint=colors.onSecondaryContainer)
+                        Text(stringResource(R.string.sera_creator_draft),color=colors.onSecondaryContainer,style=MaterialTheme.typography.labelMedium)
+                    }
+                }
+                Text(stringResource(R.string.sera_creator_preview),style=MaterialTheme.typography.titleSmall)
+                // One native controller instead of duplicate play/pause, speed and caption toolbars.
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))){
+                    SeraVideoPlayer(current.preview(context).toString(),Modifier.fillMaxWidth(),localPreview=true,compactPreview=true)
+                }
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text(stringResource(R.string.sera_creator_metadata,current.file.length()/1_000_000.0,current.durationMs/1000),style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant,modifier=Modifier.weight(1f))
+                    TextButton(enabled=!checking,onClick={picker.launch(arrayOf("video/mp4"))}){Text(stringResource(R.string.sera_creator_replace))}
+                    IconButton(enabled=!checking,onClick={confirmDelete=true}){Icon(Icons.Outlined.DeleteOutline,stringResource(R.string.sera_vh_draft_delete),tint=colors.error)}
+                }
+                HorizontalDivider(color=colors.outlineVariant)
+                Text(stringResource(R.string.sera_creator_caption),style=MaterialTheme.typography.titleSmall)
                 SeraWideWritingField(caption,{caption=it.take(2200);local.draftCaption(caption)},stringResource(R.string.sera_vh_caption),size=17,minLines=3,maxLines=8)
-                SeraVideoPlayer(item.preview(context).toString(),Modifier.fillMaxWidth(),localPreview=true)
-                TextButton(enabled=!checking,onClick={checking=true;scope.launch{
-                    withContext(Dispatchers.IO){store.clear()}
-                    draft=null;caption="";local.draftCaption("");checking=false
-                }}){Text(stringResource(R.string.sera_vh_draft_delete))}
+                Text("${caption.length} / 2200",style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,modifier=Modifier.align(Alignment.End))
+            }
+            Surface(shape=RoundedCornerShape(16.dp),color=colors.surfaceVariant.copy(alpha=.45f)){
+                Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                    Icon(Icons.Outlined.Lock,null,tint=colors.primary)
+                    Text(stringResource(R.string.sera_vh_gate),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                }
             }
         }
     }
+    if(confirmDelete)AlertDialog(onDismissRequest={confirmDelete=false},title={Text(stringResource(R.string.sera_vh_draft_delete))},text={Text(stringResource(R.string.sera_creator_delete_confirm))},
+        dismissButton={TextButton(onClick={confirmDelete=false}){Text(stringResource(R.string.cancel))}},
+        confirmButton={TextButton(onClick={confirmDelete=false;checking=true;scope.launch{
+            try{withContext(Dispatchers.IO){store.clear()};draft=withContext(Dispatchers.IO){store.load()};if(draft==null){caption="";local.draftCaption("")}}
+            finally{checking=false}
+        }}){Text(stringResource(R.string.sera_vh_draft_delete))}})
+
 }
 
 internal fun reportedVideoMilestone(seconds:Int,duration:Int):Int=when{

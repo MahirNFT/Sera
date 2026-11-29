@@ -74,4 +74,17 @@
 <string name="sera_cm_action_done">Action recorded</string>
 <string name="sera_cm_confirm_remove">Remove this attachment?</string>
 <string name="sera_cm_older_replies">Load older replies</string>
+<string name="sera_creator_title">Create a video</string>
+<string name="sera_creator_subtitle">Capture a moment. Tell your story.</string>
+<string name="sera_creator_select">Start with a video</string>
+<string name="sera_creator_choose">Choose video</string>
+<string name="sera_creator_draft">Private draft</string>
+<string name="sera_creator_preview">Video preview</string>
+<string name="sera_creator_metadata">%1$.1f MB · %2$d s</string>
+<string name="sera_creator_replace">Replace</string>
+<string name="sera_creator_caption">Caption</string>
+<string name="sera_creator_delete_confirm">This removes the private video draft from this device.</string>
+<string name="sera_creator_post">Post video</string>
+<string name="sera_creator_publish_hold">Publishing is unavailable until secure video processing is verified.</string>
+<string name="sera_creator_library">Your videos</string>
 </resources>
