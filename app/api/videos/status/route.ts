@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser, serverClient } from "@/lib/supabase/server";
+import { videoRequestIdentity } from "@/lib/video/server-auth";
 
 export const dynamic = "force-dynamic";
 const responseHeaders = { "Cache-Control": "private, no-store" };
@@ -9,12 +9,12 @@ const errorResponse = (error: string, status: number) =>
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: NextRequest) {
-  const user = await currentUser();
-  if (!user?.email_confirmed_at) return errorResponse("Sign in to view your upload.", 401);
+  const identity = await videoRequestIdentity(request);
+  if (!identity) return errorResponse("Sign in to view your upload.", 401);
   const id = request.nextUrl.searchParams.get("id");
   if (!id || !uuidPattern.test(id)) return errorResponse("Invalid video identifier.", 400);
 
-  const db = await serverClient();
+  const {user,db}=identity;
   const { data, error } = await db.from("sera_videos")
     .select("id,status,byte_size,processed_byte_size")
     .eq("id", id).eq("author_id", user.id)

@@ -1,0 +1,29 @@
+# Run only on an existing trusted computer. No published ports, no cloud provisioning.
+services:
+  sera-video-processor:
+    build:
+      context: .
+      dockerfile: Dockerfile.video-worker
+    restart: unless-stopped
+    init: true
+    env_file:
+      - ${SERA_VIDEO_ENV_FILE:?Set SERA_VIDEO_ENV_FILE to a private env file outside the repository}
+    environment:
+      SERA_VIDEO_PROCESS_BATCH_SIZE: "1"
+      SERA_VIDEO_WORKER_INTERVAL_MS: "30000"
+      SERA_VIDEO_ECONOMY_ENABLED: "false"
+    cpus: 2
+    mem_limit: 1536m
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - /tmp:size=192m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"
