@@ -38,8 +38,8 @@ begin
  insert into public.sera_videos(id,author_id,storage_path,mime_type,byte_size)
  values(p_id,p_owner,p_owner::text||'/'||p_id::text||'.mp4','video/mp4',p_bytes);
  return 'reserved';
-end
-$$;
+end;
+$;
 revoke all on function public.sera_reserve_video_ingest(uuid,uuid,bigint) from public,anon,authenticated;
 grant execute on function public.sera_reserve_video_ingest(uuid,uuid,bigint) to service_role;
 
@@ -66,8 +66,8 @@ begin
  update public.sera_videos set status='processing',caption=p_caption,duration_seconds=p_duration
  where id=p_id and author_id=p_owner and status='reserved';
  return 'processing';
-end
-$$;
+end;
+$;
 revoke all on function public.sera_finish_video_ingest(uuid,uuid,bigint,text,integer) from public,anon,authenticated;
 grant execute on function public.sera_finish_video_ingest(uuid,uuid,bigint,text,integer) to service_role;
 commit;

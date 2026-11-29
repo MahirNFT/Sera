@@ -13,3 +13,5 @@ The SQL in scripts/staged-sera-video-ingest.sql is a review/staging draft, not m
 - Establish bounded cleanup of expired reservations and orphan objects, hosting capacity/quotas and monitoring. No paid service without approval.
 - Integrate the native client with Creator Studio draft state and progress, preserve disabled button until end-to-end acceptance. Confirm signing/update and device tests.
 - Only then separately activate database and server gates; verify rollback by disabling gate and server flag. Existing signed upload tokens cannot individually be revoked; allow them to expire and retain cleanup.
+
+The prepared Android reservation/finalization client validates the owner and exact returned path, sends bearer credentials only to the fixed HTTPS production endpoint without redirects, and rejects unexpected finalization states. It is not wired into the public publishing button yet.
