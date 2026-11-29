@@ -9,3 +9,6 @@ Remaining: inspect signed avatar issuance and reuse across screens; instrument c
 Second slice: coalesce directory avatar signed-URL requests without extending the existing 60-second reuse window, fence results across account cache clear, record anonymous thumbnail cache/network elapsed time. No actual device benchmarks yet.
 
 Release candidate 1.0.193: server-side content-addressed, bounded process-local derivative reuse and concurrent resize coalescing after each original storage RLS check. Lazy coverage of existing and new images on preview request; no bulk rewrite, no persistent backfill, no public cache. Web origin deployment is separate and must be verified before claiming server improvement live. Cold original transfer remains; persistent upload variants, full media surface coverage and physical device metrics remain follow-up. No paid services activated.
+
+
+1.0.196 HyperSpeed first candidate: cancellation-aware bounded native thumbnail HTTP requests, validated cached decode dimensions, corrupt-cache eviction, no new network thumbnail requests while offline, retry on network availability/identity changes, and constrained-link original fallback suppression. Preserve generation fencing, three active transfer limit and all existing authorization behavior. No measured device speed claim; persistent derivatives and full media coverage remain outstanding.
