@@ -18,3 +18,6 @@ The prepared Android reservation/finalization client validates the owner and exa
 
 ## Worker host preflight
 Connected Render workspace inspected: no existing Sera worker; unrelated services must remain untouched. Use an existing always-on Linux/Docker host with authorized access (or explicitly approve a new host). Build `docker build -f Dockerfile.video-worker -t sera-video-worker .` then configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in a private host secret store. The startup loop now requires the local FFmpeg acceptance script before it starts. Do not enable heartbeat or ingest until staged SQL is installed on the intended test project. No production gate change or deployment in this commit.
+
+## Free hosting decision
+Keep Cloudflare Workers Free and self-host the private encoder on an existing trusted computer. See docs/sera-free-video-host.md and compose.video-worker.yaml. The compose service has no inbound ports and runs a bounded single-job batch. Initial deployment is staging-only; no production activation or recurring spend is authorized.
