@@ -132,12 +132,20 @@ private suspend fun fetchThumbnail(request:Request):ThumbnailResponse=suspendCan
 @Composable internal fun SeraSavedPostThumbnail(owner:String,post:SeraFeedPreview){
  if(owner.isBlank()||post.mediaId.isBlank())return
  val context=LocalContext.current.applicationContext
- val image by produceState<Bitmap?>(null,owner,post.id,post.mediaId,post.mediaVersion){
-  value=withContext(Dispatchers.IO){runCatching{
-   val raw=SeraLocalCache.get(context).read(owner,"thumbnail",seraThumbnailKey(post.id,post.mediaId,post.mediaVersion))?:return@runCatching null
-   val bytes=Base64.decode(raw,Base64.NO_WRAP)
-   decodeThumbnail(bytes)
-  }.getOrNull()}
+ // A keyed state resets synchronously when the account or revision changes.
+ var image by remember(owner,post.id,post.mediaId,post.mediaVersion){mutableStateOf<Bitmap?>(null)}
+ LaunchedEffect(owner,post.id,post.mediaId,post.mediaVersion){
+  image=withContext(Dispatchers.IO){
+   val store=SeraLocalCache.get(context)
+   val generation=store.generation(owner)
+   val item=seraThumbnailKey(post.id,post.mediaId,post.mediaVersion)
+   val raw=store.read(owner,"thumbnail",item)?:return@withContext null
+   val decoded=runCatching{decodeThumbnail(Base64.decode(raw,Base64.NO_WRAP))}.getOrNull()
+   coroutineContext.ensureActive()
+   if(store.generation(owner)!=generation)return@withContext null
+   if(decoded==null)store.remove(owner,"thumbnail",item)
+   decoded
+  }
  }
  image?.let{Image(it.asImageBitmap(),contentDescription=stringResource(R.string.post_image),modifier=Modifier.fillMaxWidth().heightIn(min=120.dp,max=280.dp),contentScale=ContentScale.Crop)}
 }

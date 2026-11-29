@@ -85,8 +85,8 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
             snapshotFlow{val layout=listState.layoutInfo;val last=layout.visibleItemsInfo.lastOrNull()?.index?:-1;last>=0&&last>=layout.totalItemsCount-distance}.collect{if(it)feed.append()}
         }
     }
-    var cachedPreview by remember(session,personalized,savedOnly){mutableStateOf<List<SeraFeedPreview>>(emptyList())}
-    LaunchedEffect(session,personalized,savedOnly){if(!personalized&&!savedOnly)cachedPreview=withContext(Dispatchers.IO){session?.readPreview().orEmpty()}}
+    var cachedPreview by remember(token,session,personalized,savedOnly){mutableStateOf<List<SeraFeedPreview>>(emptyList())}
+    LaunchedEffect(token,session,personalized,savedOnly){if(!personalized&&!savedOnly)cachedPreview=withContext(Dispatchers.IO){session?.readPreview().orEmpty()}}
     val previews=cachedPreview
     val showPreview=!feedState.error.contains("HTTP 401")&&!feedState.error.contains("HTTP 403")&&!personalized&&!savedOnly&&posts.size==0&&(feedState.refreshing||feedState.error.isNotBlank())&&previews.isNotEmpty()
     val refreshing=feedState.refreshing
@@ -97,6 +97,12 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
         if(refreshing){kotlinx.coroutines.delay(8_000L);slowLoad=true}
     }
     fun retryFeed(){retryAttempt++;slowLoad=false;feed.retry()}
+    var priorLink by remember(feed){mutableStateOf(link)}
+    LaunchedEffect(feed,link.available,link.networkId){
+        val before=priorLink;priorLink=link
+        val current=feed.state.value
+        if(seraRetryFeedOnReconnect(before,link,current))retryFeed()
+    }
     var previousRevision by remember(token,personalized,savedOnly){mutableIntStateOf(refreshKey)}
     LaunchedEffect(refreshKey,session,personalized,savedOnly){val changed=session?.changed(personalized,savedOnly,refreshKey)?: (previousRevision!=refreshKey);previousRevision=refreshKey;if(changed)feed.refresh()}
     var lastReselect by remember{mutableIntStateOf(homeReselect)}
@@ -153,8 +159,12 @@ internal fun SeraPagedFeed(token: String, refreshKey: Int, onLike: (SeraPost) ->
     fun closeRepost(){if(!reposting){if(repostNote.isNotBlank())discardRepost=true else repostTarget=null}}
     var withThoughts by remember{mutableStateOf(false)}
     val repostOverrides=remember(token){mutableStateMapOf<String,Pair<Boolean,Int>>()}
-    var currentUserId by remember(token){mutableStateOf("")}
-    LaunchedEffect(token){currentUserId=session?.accountId.orEmpty().ifBlank{withContext(Dispatchers.IO){loadSeraUserId(token).first.orEmpty()}}}
+    // The authenticated session already knows its owner. Avoid a first-frame
+    // empty ID, which would bypass the encrypted thumbnail cache.
+    var currentUserId by remember(token,session){mutableStateOf(session?.accountId.orEmpty())}
+    LaunchedEffect(token,session){
+        if(currentUserId.isBlank())currentUserId=withContext(Dispatchers.IO){loadSeraUserId(token).first.orEmpty()}
+    }
     val scope = rememberCoroutineScope()
     val expandedPosts = remember { mutableStateMapOf<String, Boolean>() }
     val reactionOverrides = remember(token, refreshKey) { mutableStateMapOf<String, Pair<Boolean, Int>>() }

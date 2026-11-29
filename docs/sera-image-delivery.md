@@ -12,3 +12,5 @@ Release candidate 1.0.193: server-side content-addressed, bounded process-local 
 
 
 1.0.196 HyperSpeed first candidate: cancellation-aware bounded native thumbnail HTTP requests, validated cached decode dimensions, corrupt-cache eviction, no new network thumbnail requests while offline, retry on network availability/identity changes, and constrained-link original fallback suppression. Preserve generation fencing, three active transfer limit and all existing authorization behavior. No measured device speed claim; persistent derivatives and full media coverage remain outstanding.
+
+Second 1.0.196 candidate: initialize feed cache identity from the existing authenticated session synchronously, key cached feed preview state by session/token, reset saved-thumbnail state at identity/revision change, evict invalid cached bitmaps and retry failed feed reads only on network reconnection/change (not authentication errors or active requests). Unit tests exercise reconnect policy. No additional requests for healthy feeds. This is a queued candidate, not measured or deployed.
