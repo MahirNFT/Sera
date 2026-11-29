@@ -15,3 +15,6 @@ The SQL in scripts/staged-sera-video-ingest.sql is a review/staging draft, not m
 - Only then separately activate database and server gates; verify rollback by disabling gate and server flag. Existing signed upload tokens cannot individually be revoked; allow them to expire and retain cleanup.
 
 The prepared Android reservation/finalization client validates the owner and exact returned path, sends bearer credentials only to the fixed HTTPS production endpoint without redirects, and rejects unexpected finalization states. It is not wired into the public publishing button yet.
+
+## Worker host preflight
+Connected Render workspace inspected: no existing Sera worker; unrelated services must remain untouched. Use an existing always-on Linux/Docker host with authorized access (or explicitly approve a new host). Build `docker build -f Dockerfile.video-worker -t sera-video-worker .` then configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in a private host secret store. The startup loop now requires the local FFmpeg acceptance script before it starts. Do not enable heartbeat or ingest until staged SQL is installed on the intended test project. No production gate change or deployment in this commit.

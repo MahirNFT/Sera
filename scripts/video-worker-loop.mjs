@@ -3,7 +3,7 @@
  * Deploy as a *private* background worker (never as an HTTP endpoint).
  * Requires SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ffmpeg and ffprobe.
  */
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const configuredDelay = Number(process.env.SERA_VIDEO_WORKER_INTERVAL_MS || 30000);
@@ -43,6 +43,10 @@ async function processBatch() {
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
   throw new Error("Video worker credentials are not configured. Refusing to start.");
 }
+// Do not emit readiness from a host that cannot actually encode a supported file.
+execFileSync(process.execPath, ["scripts/check-sera-video-worker.mjs"], {
+  stdio: "inherit", timeout: 240_000
+});
 console.log("Sera private video worker started.");
 while (!stopping) {
   const exitCode = await processBatch();

@@ -40,6 +40,10 @@ test("all migrations replay, canonical baseline is repeatable, and SQL authoriza
         suite,
       );
     }
+    // Exercise the staged ingest SQL against the real embedded PostgreSQL engine.
+    await db.exec(await readFile("scripts/staged-sera-video-ingest.sql","utf8"));
+    const ingest = await db.exec(await readFile("tests/video-ingest.rls.sql","utf8"));
+    assert.ok(ingest.some(r=>r.rows.some(row=>String(row.result??"").startsWith("PASS:"))));
     const empty = await db.query<{ n: number }>(
       "select count(*)::int as n from auth.users",
     );

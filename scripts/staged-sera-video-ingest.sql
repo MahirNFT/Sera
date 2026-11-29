@@ -9,6 +9,11 @@ create table if not exists private.sera_video_ingest_control(
 alter table private.sera_video_ingest_control enable row level security;
 revoke all on private.sera_video_ingest_control from public,anon,authenticated;
 insert into private.sera_video_ingest_control(singleton) values(true) on conflict do nothing;
+-- Prevent an authenticated client from deleting its own reservation to reset
+-- the atomic daily quota or orphan a still-valid signed upload.
+drop policy if exists sera_videos_ingest_delete_hold on public.sera_videos;
+create policy sera_videos_ingest_delete_hold on public.sera_videos
+ as restrictive for delete to authenticated using(false);
 
 create or replace function public.sera_video_ingest_ready()
 returns boolean language sql stable security definer set search_path='' as $$
@@ -39,7 +44,7 @@ begin
  values(p_id,p_owner,p_owner::text||'/'||p_id::text||'.mp4','video/mp4',p_bytes);
  return 'reserved';
 end;
-$;
+$$;
 revoke all on function public.sera_reserve_video_ingest(uuid,uuid,bigint) from public,anon,authenticated;
 grant execute on function public.sera_reserve_video_ingest(uuid,uuid,bigint) to service_role;
 
@@ -67,7 +72,7 @@ begin
  where id=p_id and author_id=p_owner and status='reserved';
  return 'processing';
 end;
-$;
+$$;
 revoke all on function public.sera_finish_video_ingest(uuid,uuid,bigint,text,integer) from public,anon,authenticated;
 grant execute on function public.sera_finish_video_ingest(uuid,uuid,bigint,text,integer) to service_role;
 commit;
