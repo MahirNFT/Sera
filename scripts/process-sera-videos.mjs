@@ -211,6 +211,12 @@ async function main() {
     .limit(maxBatch);
   if (error) throw new Error("Cannot read video processing queue. Apply phase 1B migration first.");
 
+  // Only a successfully queried, configured private worker can refresh its heartbeat.
+  // The separate database activation flag remains false until acceptance is complete.
+  if(process.env.SERA_VIDEO_INGEST_HEARTBEAT==="true"){
+    const beat=await db.rpc("sera_video_worker_heartbeat");
+    if(beat.error)throw new Error("Video worker heartbeat failed.");
+  }
   for (const video of videos || []) {
     const { data: claimed, error: claimError } = await db.from("sera_videos")
       .update({
