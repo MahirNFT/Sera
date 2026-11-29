@@ -47,11 +47,11 @@ def verify_deferred_release(version):
         ".github/workflows/release-gate.yml",
         ".github/workflows/verify.yml",
     }
-    if version in ("1.0.191", "1.0.192", "1.0.193", "1.0.194"):
+    if version in ("1.0.191", "1.0.192", "1.0.193", "1.0.194", "1.0.195"):
         required.add(".github/workflows/web-pwa-device-qa.yml")
     # Main's merge commit starts its own checks; wait briefly rather than
     # failing merely because another runner is still compiling. No gate bypass.
-    deadline = time.monotonic() + (600 if version in ("1.0.191", "1.0.192", "1.0.193", "1.0.194") else 0)
+    deadline = time.monotonic() + (600 if version in ("1.0.191", "1.0.192", "1.0.193", "1.0.194", "1.0.195") else 0)
     while True:
         with urllib.request.urlopen(request, timeout=30) as response:
             runs = json.load(response)["workflow_runs"]
@@ -78,7 +78,7 @@ def verify_deferred_release(version):
 def main():
     version = os.environ.get("VERSION_NAME")
     code = os.environ.get("VERSION_CODE")
-    supported = {"1.0.189": "191", "1.0.190": "192", "1.0.191": "193", "1.0.192": "194", "1.0.193": "195", "1.0.194": "196"}
+    supported = {"1.0.189": "191", "1.0.190": "192", "1.0.191": "193", "1.0.192": "194", "1.0.193": "195", "1.0.194": "196", "1.0.195": "197"}
     if version not in supported and code not in supported.values():
         return
     if supported.get(version) != code:
@@ -86,7 +86,7 @@ def main():
     root = Path(__file__).resolve().parents[2]
     properties = (root / "android-native/release-version.properties").read_text().splitlines()
     deferred = "release_profile=verified_features_worker_deferred" in properties
-    if version in ("1.0.190", "1.0.191", "1.0.192", "1.0.193", "1.0.194") and not deferred:
+    if version in ("1.0.190", "1.0.191", "1.0.192", "1.0.193", "1.0.194", "1.0.195") and not deferred:
         raise SystemExit("Release blocked: this version must preserve deferred video safeguards.")
     if not deferred and (os.environ.get("SERA_189_APPROVED_SHA") != os.environ.get("GITHUB_SHA") or not os.environ.get("GITHUB_SHA")):
         raise SystemExit("Release blocked: exact source SHA has not passed production acceptance.")
