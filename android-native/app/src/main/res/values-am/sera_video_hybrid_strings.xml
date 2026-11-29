@@ -74,4 +74,17 @@
 <string name="sera_cm_action_done">እርምጃው ተመዝግቧል</string>
 <string name="sera_cm_confirm_remove">ይህን ፋይል ያስወግዱ?</string>
 <string name="sera_cm_older_replies">የቆዩ መልሶችን ጫን</string>
+<string name="sera_creator_title">ቪዲዮ ፍጠር</string>
+<string name="sera_creator_subtitle">አፍታውን ቅረጽ። ታሪክህን አካፍል።</string>
+<string name="sera_creator_select">ቪዲዮ ምረጥ</string>
+<string name="sera_creator_choose">ቪዲዮ ምረጥ</string>
+<string name="sera_creator_draft">የግል ረቂቅ</string>
+<string name="sera_creator_preview">የቪዲዮ ቅድመ እይታ</string>
+<string name="sera_creator_metadata">%1$.1f MB · %2$d ሰከንድ</string>
+<string name="sera_creator_replace">ቀይር</string>
+<string name="sera_creator_caption">መግለጫ</string>
+<string name="sera_creator_delete_confirm">የግል ቪዲዮ ረቂቁ ከዚህ መሣሪያ ይወገዳል።</string>
+<string name="sera_creator_post">ቪዲዮ ለጥፍ</string>
+<string name="sera_creator_publish_hold">የቪዲዮ ማቀናበር ደህንነት እስኪረጋገጥ ድረስ ማተም አይቻልም።</string>
+<string name="sera_creator_library">ቪዲዮዎችህ</string>
 </resources>

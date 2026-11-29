@@ -1,0 +1,4 @@
+# Creator Studio Signature
+Native UI redesign: prominent Creator Studio tab, compact local Media3 preview, private draft state, caption editor, confirm-before-delete and a visible disabled Post video action with truthful availability text.
+
+Publication blocker: `SERA_NATIVE_VIDEO_UPLOAD_READY=false`, disabled JobService and the backend `SERA_VIDEO_PROCESSING_READY` gate. The native transport is prepared but lacks verified reservation/finalization and a production worker acceptance result. Keep all holds until an authenticated storage round trip, bounded FFmpeg processor, moderation, ownership and quota tests succeed. Then connect the real submit action to the verified pipeline. Never label a transferred video published before server confirmation. No new billing or automatic moderation bypass.
