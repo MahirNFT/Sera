@@ -22,3 +22,6 @@ Shared constant-time bearer credential comparison for all four cron endpoints, f
 7. No merge or release until 1.0.194 publication and this candidate's QA are confirmed. No added billing without approval.
 
 No production mutations or secrets disclosed in this audit.
+
+## Second engineering increment
+FCM token refresh single-flight, credential-rotation isolation, strict internal notification navigation and bounded expiry validation. Regression tests cover rotation, failed-refresh retry, concurrent calls, malformed deadlines and unsafe URLs. No live credentials or device tokens used. Signed 1.0.194 feed smoke failed after APK build; failed release job requested again with unchanged gates.
