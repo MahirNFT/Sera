@@ -29,6 +29,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Test staging isolation audit
+        run: node --test tests/cloudflare-staging-audit.test.mjs
       - name: Run existing build prerequisites
         run: npm run prebuild
       - name: Inspect pinned adapter package
