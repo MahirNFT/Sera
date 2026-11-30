@@ -21,7 +21,8 @@ c.name="sera-web-staging";
 delete c.routes;
 delete c.workers_dev;
 delete c.preview_urls;
-c.triggers={};
+// Build Output Specification expects an array, not a Wrangler triggers object.
+c.triggers=[];
 c.workersDev=false;
 c.previewUrls=false;
 writeFileSync(path,JSON.stringify(c,null,2));

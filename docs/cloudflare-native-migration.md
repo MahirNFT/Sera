@@ -33,3 +33,6 @@ This first slice is not a live deployment or proof of runtime compatibility. No 
 - No real credentials, data lookup IDs, authenticated write operations, new resources or public staging endpoints are required for these checks.
 - Keep this patch off the active staging branch until the deployment attempt is settled. If staging is present, reconcile the deployment workflow's create-only guard before integrating; never overwrite an existing Worker merely to make CI pass.
 - Full remote acceptance still requires verified protected access, an isolated test data strategy, and authenticated flows. These checks do not establish authenticated runtime readiness or migration completion.
+
+### Staging configuration correction
+Run 46359355781 passed account authorization, local runtime and bundle checks (6,510,437 bytes excluding source maps), but rejected the generated Worker config because `triggers` was an object rather than an array. The deployment step was skipped. Correct the configuration to an empty trigger array; preserve the no-route, no-provisioning and create-only safeguards. Include the queued fail-closed tests in the next candidate.
