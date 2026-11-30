@@ -9,14 +9,14 @@ import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 
-@Composable internal fun SeraCallVideoView(track:VideoTrack,egl:EglBase,mirror:Boolean,modifier:Modifier=Modifier){
-    key(track,egl){
+@Composable internal fun SeraCallVideoView(track:VideoTrack,egl:EglBase,mirror:Boolean,modifier:Modifier=Modifier,overlay:Boolean=mirror){
+    key(track,egl,mirror,overlay){
         AndroidView(factory={context->
             SurfaceViewRenderer(context).apply{
                 init(egl.eglBaseContext,null)
                 setMirror(mirror)
                 setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
-                if(mirror)setZOrderMediaOverlay(true)
+                if(overlay)setZOrderMediaOverlay(true)
                 track.addSink(this)
             }
         },modifier=modifier,onReset=null,onRelease={view->
