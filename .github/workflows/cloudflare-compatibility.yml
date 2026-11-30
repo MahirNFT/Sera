@@ -108,6 +108,22 @@ jobs:
           curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts" -o "$response"
           node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||!Array.isArray(j.result)||!j.result.some(w=>w.id==="sera")||j.result.some(w=>w.id==="sera-web-staging"))throw Error("Staging creation blocked: unexpected existing target or missing production Worker");if(j.result.length>=100)throw Error("Free-plan Worker count limit reached");' "$response"
           node -e 'const fs=require("fs");const keys=["NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY","SERA_ACCOUNT_REGISTRATION","SERA_SEO_INDEXING"];fs.writeFileSync(process.argv[1],JSON.stringify(Object.fromEntries(keys.map(k=>[k,process.env[k]]))));' "$runtime_env"
+          # Verify the exact GitHub credential without displaying its value.
+          verify_status="$(curl --silent --show-error --max-time 30 -o "$response" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/user/tokens/verify")"
+          if [[ "$verify_status" != "200" ]]; then
+            verify_status="$(curl --silent --show-error --max-time 30 -o "$response" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")"
+          fi
+          if [[ "$verify_status" == "200" ]]; then
+            node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||j.result?.status!=="active")throw Error("Deployment credential not active");console.log("Verified active token ID suffix:",String(j.result.id??"").slice(-8));' "$response"
+          else
+            echo "Token identity verification unavailable (HTTP $verify_status); authenticated account inventory already passed."
+          fi
+          # An empty asset session tests the specific write endpoint with the same
+          # credential and account, without uploading files or deploying a Worker.
+          session_status="$(curl --silent --show-error --max-time 30 -o "$response" -w '%{http_code}' -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"manifest":{}}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sera-web-staging/assets-upload-session")"
+          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const status=Number(process.argv[2]);console.log("Direct asset-session HTTP",status,"Cloudflare error codes:",(j.errors??[]).map(e=>e.code).join(",")||"none");if(status===401||status===403)throw Error("Direct Cloudflare asset-session authorization denied; independent of deployment CLI");if(status>=500||status===429)throw Error("Cloudflare asset session temporarily unavailable");if(status===200&&!j.success)throw Error("Asset-session API reported failure");' "$response" "$session_status"
+          rm -f "$response"
+          echo "Direct asset-session authorization probe complete; no asset bytes uploaded."
           npx --no-install cf deploy --prebuilt --provision=false --secrets-file "$runtime_env" --message "Isolated Sera 1.0.197 staging candidate"
           # Defense in depth: ensure the new target cannot receive public traffic.
           endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sera-web-staging/subdomain"
