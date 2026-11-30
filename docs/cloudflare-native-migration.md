@@ -36,3 +36,7 @@ This first slice is not a live deployment or proof of runtime compatibility. No 
 
 ### Staging configuration correction
 Run 46359355781 passed account authorization, local runtime and bundle checks (6,510,437 bytes excluding source maps), but rejected the generated Worker config because `triggers` was an object rather than an array. The deployment step was skipped. Correct the configuration to an empty trigger array; preserve the no-route, no-provisioning and create-only safeguards. Include the queued fail-closed tests in the next candidate.
+
+## Slice 6 — read-only deployment metadata audit (queued)
+- Run `node --test tests/cloudflare-staging-audit.test.mjs` for synthetic isolation checks. Run `node scripts/audit-cloudflare-staging.mjs` with the existing deployment token/account only after the isolated Worker exists. Audit expected bindings, public endpoint flags, custom domains and the active version; output no binding values or tokens.
+- Do not confuse metadata with runtime acceptance. Verify zone routes independently, then establish protected access and test-data isolation. No writes or changes to production.
