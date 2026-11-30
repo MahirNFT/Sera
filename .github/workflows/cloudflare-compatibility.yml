@@ -1,0 +1,145 @@
+name: Sera Cloudflare 1.0.197 compatibility
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/cloudflare-compatibility.yml'
+      - 'docs/cloudflare-native-migration.md'
+      - 'scripts/cloudflare-runtime-smoke.mjs'
+      - 'scripts/prepare-cloudflare-staging.mjs'
+concurrency:
+  group: sera-cloudflare-197-compatibility-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://okegwojigrtxadvgxpwm.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ULUfruNjt0PclEISuMU2eg_U-EE5zm0
+      SERA_ACCOUNT_REGISTRATION: disabled
+      SERA_SEO_INDEXING: off
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Test staging isolation audit
+        run: node --test tests/cloudflare-staging-audit.test.mjs
+      - name: Run existing build prerequisites
+        run: npm run prebuild
+      - name: Inspect pinned adapter package
+        run: npm view vinext@1.4.6 version engines --json
+      - name: Evaluate Cloudflare compatibility
+        run: npx --yes vinext@1.4.6 check
+
+      - name: Prepare experimental adapter
+        run: npx --yes vinext@1.4.6 init --platform=cloudflare --cdn-cache=none --data-cache=none --image-optimization=none
+        env:
+          CI: 'true'
+      - name: Compile experimental application
+        run: npx --no-install vite build
+
+      - name: Inspect generated deployment manifest
+        run: |
+          test -d .cloudflare/output/v1
+          find .cloudflare/output/v1 -maxdepth 4 -type f -name '*.json' -print
+      - name: Inspect direct deployment tooling
+        run: |
+          npx --no-install cf deploy --help
+          node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));console.log(JSON.stringify({name:c.name,main:c.manifest?.mainModule,compatibility_flags:c.compatibilityFlags,assets:c.assets},null,2))'
+
+      - name: Confirm deployment remains isolated
+        run: |
+          node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));if(!c||typeof c!=="object")process.exit(1);console.log("Generated configuration parsed; no deploy or provisioning performed.")'
+          echo "Build stage completed before remote deployment checks." >> "$GITHUB_STEP_SUMMARY"
+      - name: Exercise built Worker locally
+        run: |
+          set -euo pipefail
+          npx --no-install vite preview --host 127.0.0.1 --port 8787 --strictPort > /tmp/sera-worker-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          if ! node scripts/cloudflare-runtime-smoke.mjs; then
+            tail -n 80 /tmp/sera-worker-preview.log
+            exit 1
+          fi
+          echo "Local Worker public routes and PWA assets passed; authenticated runtime remains pending." >> "$GITHUB_STEP_SUMMARY"
+      - name: Check existing deployment account and staging dry run
+        if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONFIGURED_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: '37e54394b554f4b7a9f03b7e2b0672f4'
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing Cloudflare deployment token"; exit 1; }
+          test "$CONFIGURED_ACCOUNT_ID" = "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::GitHub deployment account does not match verified Sera account"; exit 1; }
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          http_status="$(curl --silent --show-error --max-time 30 -o "$response" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts")"
+          if [[ "$http_status" != "200" ]]; then
+            echo "::error::Cloudflare Worker access failed (HTTP $http_status). Verify token Workers Scripts Edit permission and account resource scope."
+            exit 1
+          fi
+          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(!j.success||!Array.isArray(j.result)||!j.result.some(w=>w.id==="sera"))throw Error("Verified account does not expose existing Sera Worker");console.log("Verified existing Sera Worker in intended account");' "$response"
+          node scripts/prepare-cloudflare-staging.mjs
+          npx --no-install cf deploy --prebuilt --dry-run --provision=false
+          echo "Staging deployment dry-run passed. No upload or provisioning performed." >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish isolated staging Worker without public routes
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/sera-cloudflare-197'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONFIGURED_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: '37e54394b554f4b7a9f03b7e2b0672f4'
+        run: |
+          set -euo pipefail
+          test "$CONFIGURED_ACCOUNT_ID" = "$CLOUDFLARE_ACCOUNT_ID"
+          node scripts/prepare-cloudflare-staging.mjs
+          response="$(mktemp)"
+          runtime_env="$(mktemp)"
+          chmod 600 "$runtime_env"
+          trap 'rm -f "$response" "$runtime_env"' EXIT
+          # Only replace the exact inert staging bootstrap created in the verified account.
+          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||!Array.isArray(j.result)||!j.result.some(w=>w.id==="sera")||!j.result.some(w=>w.id==="sera-web-staging"))throw Error("Verified staging or production Worker missing");' "$response"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/sera-web-staging/deployments?per_page=1" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const d=j.result?.deployments?.[0];if(!j.success||d?.id!=="69d526f4-59f0-4afc-9a77-f7d810b4be4d"||d.versions?.length!==1||d.versions[0].version_id!=="5482fef6-9777-4403-a454-8eb0cd05e6b9"||d.versions[0].percentage!==100)throw Error("Staging bootstrap changed; refusing to overwrite");' "$response"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/sera-web-staging/subdomain" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||j.result.enabled!==false||j.result.previews_enabled!==false)throw Error("Staging endpoint isolation missing");' "$response"
+          node -e 'const fs=require("fs");const keys=["NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY","SERA_ACCOUNT_REGISTRATION","SERA_SEO_INDEXING"];fs.writeFileSync(process.argv[1],JSON.stringify(Object.fromEntries(keys.map(k=>[k,process.env[k]]))));' "$runtime_env"
+          # Verify the exact GitHub credential without displaying its value.
+          verify_status="$(curl --silent --show-error --max-time 30 -o "$response" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/user/tokens/verify")"
+          if [[ "$verify_status" != "200" ]]; then
+            verify_status="$(curl --silent --show-error --max-time 30 -o "$response" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")"
+          fi
+          if [[ "$verify_status" == "200" ]]; then
+            node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||j.result?.status!=="active")throw Error("Deployment credential not active");console.log("Verified active token ID suffix:",String(j.result.id??"").slice(-8));' "$response"
+          else
+            echo "Token identity verification unavailable (HTTP $verify_status); authenticated account inventory already passed."
+          fi
+          # An empty asset session tests the specific write endpoint with the same
+          # credential and account, without uploading files or deploying a Worker.
+          session_status="$(curl --silent --show-error --max-time 30 -o "$response" -w '%{http_code}' -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"manifest":{}}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sera-web-staging/assets-upload-session")"
+          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const status=Number(process.argv[2]);console.log("Direct asset-session HTTP",status,"Cloudflare error codes:",(j.errors??[]).map(e=>e.code).join(",")||"none");if(status===401||status===403)throw Error("Direct Cloudflare asset-session authorization denied; independent of deployment CLI");if(status>=500||status===429)throw Error("Cloudflare asset session temporarily unavailable");if(status===200&&!j.success)throw Error("Asset-session API reported failure");' "$response" "$session_status"
+          rm -f "$response"
+          echo "Direct asset-session authorization probe complete; no asset bytes uploaded."
+          # The script-API bootstrap intentionally triggers the CLI conflict guard.
+          # Force is permitted only for the exact verified disposable bootstrap.
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/sera-web-staging/deployments?per_page=1" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const d=j.result?.deployments?.[0];if(!j.success||d?.id!=="69d526f4-59f0-4afc-9a77-f7d810b4be4d"||d.versions?.length!==1||d.versions[0].version_id!=="5482fef6-9777-4403-a454-8eb0cd05e6b9"||d.versions[0].percentage!==100)throw Error("Staging bootstrap changed; refusing forced upload");' "$response"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/sera-web-staging/subdomain" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||j.result.enabled!==false||j.result.previews_enabled!==false)throw Error("Staging isolation changed");const c=JSON.parse(require("fs").readFileSync(".cloudflare/output/v1/workers/default/worker.config.json","utf8"));if(c.name!=="sera-web-staging"||c.workersDev!==false||c.previewUrls!==false||!Array.isArray(c.triggers)||c.triggers.length!==0)throw Error("Unexpected deployment target");' "$response"
+          npx --no-install cf deploy --prebuilt --provision=false --force --secrets-file "$runtime_env" --message "Isolated Sera 1.0.197 staging candidate"
+          # Defense in depth: ensure the new target cannot receive public traffic.
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sera-web-staging/subdomain"
+          curl --fail --silent --show-error --max-time 30 -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$endpoint" -o "$response"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$endpoint" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||j.result.enabled!==false||j.result.previews_enabled!==false)throw Error("Staging public endpoint isolation not verified");' "$response"
+          node scripts/audit-cloudflare-staging.mjs
+          echo "Isolated staging Worker deployed; public endpoints disabled. Remote protected runtime acceptance still required." >> "$GITHUB_STEP_SUMMARY"

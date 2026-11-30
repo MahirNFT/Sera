@@ -1,7 +1,6 @@
 import {serverClient} from "@/lib/supabase/server";
 import {uuid} from "@/lib/social/validation";
 import {createClient} from "@supabase/supabase-js";
-import sharp from "sharp";
 import {after} from "next/server";
 import {privateVariantEnabled,readPrivateVariant,writePrivateVariant} from "@/lib/social/private-r2-media";
 import {authorizedVariants,UNCHANGED_VARIANT} from "@/lib/social/authorized-variant-cache";
@@ -37,6 +36,9 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
          const hit=await readPrivateVariant(key);
          if(hit&&hit.byteLength<data.size)return hit;
        }
+       // Workers may not load the native encoder; defer it until after RLS checks.
+       // If unavailable, the existing catch serves only the authorized original.
+       const {default:sharp}=await import("sharp");
        const image=await sharp(original,{limitInputPixels:16000000,animated:false})
          .rotate().resize({width:w,height:w,fit:"inside",withoutEnlargement:true}).webp({quality:w===480?75:82}).toBuffer();
        if(image.byteLength>=data.size)return UNCHANGED_VARIANT;
