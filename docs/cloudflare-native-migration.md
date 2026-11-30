@@ -16,3 +16,9 @@ Baseline: signed Android 1.0.196, main dce84f72df54fd9bf1a381836bc897800e3e4f78.
 5. Preserve Supabase PostgreSQL/Auth, RLS, Firebase and signed Android updater. No schema migration or new paid resources. Native FFmpeg video worker remains separately deferred.
 
 This first slice is not a live deployment or proof of runtime compatibility. No production traffic has been changed.
+
+## Slice 2 — local runtime and deployment target validation
+- Verified live zone is active on the Free Website plan and belongs to the same account as the existing sera Worker. Its deployed version is 62d91414-781b-4662-9a6f-bd455d225660 (rollback reference); no staging Worker was found. No ordinary DNS record was returned for the production subdomain; inspect Worker custom domains/routes separately before cutover.
+- Run the built application using local Vite preview and check unauthenticated home, sign-in, manifest and PWA assets. No account creation, authenticated requests, user data changes or privileged secrets in the smoke test.
+- A separate dry-run step checks that the repository's configured Cloudflare account matches the verified account, validates token access to its existing sera Worker, and targets sera-web-staging only. No upload, provisioning, DNS change or billing upgrade. Do not consider the dry-run proof of remote runtime acceptance or actual free-tier eligibility.
+- Cloudflare's Workers Free limits include 100,000 requests/day and a 3 MB compressed Worker limit; verify the actual Workers subscription and generated upload size before remote deployment. The Free Website zone plan alone does not establish Workers subscription status.

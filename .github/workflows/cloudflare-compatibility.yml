@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/cloudflare-compatibility.yml'
       - 'docs/cloudflare-native-migration.md'
+      - 'scripts/cloudflare-runtime-smoke.mjs'
 concurrency:
   group: sera-cloudflare-197-compatibility-${{ github.ref }}
   cancel-in-progress: false
@@ -54,3 +55,28 @@ jobs:
         run: |
           node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));if(!c||typeof c!=="object")process.exit(1);console.log("Generated configuration parsed; no deploy or provisioning performed.")'
           echo "Build-only acceptance; no Cloudflare credentials, deployments, DNS or billing changes." >> "$GITHUB_STEP_SUMMARY"
+      - name: Exercise built Worker locally
+        run: |
+          set -euo pipefail
+          npx --no-install vite preview --host 127.0.0.1 --port 8787 --strictPort > /tmp/sera-worker-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          if ! node scripts/cloudflare-runtime-smoke.mjs; then
+            tail -n 80 /tmp/sera-worker-preview.log
+            exit 1
+          fi
+          echo "Local Worker public routes and PWA assets passed; authenticated runtime remains pending." >> "$GITHUB_STEP_SUMMARY"
+      - name: Check existing deployment account and staging dry run
+        if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONFIGURED_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: '37e54394b554f4b7a9f03b7e2b0672f4'
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing Cloudflare deployment token"; exit 1; }
+          test "$CONFIGURED_ACCOUNT_ID" = "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::GitHub deployment account does not match verified Sera account"; exit 1; }
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const j=JSON.parse(s);if(!j.success||!j.result.some(w=>w.id==="sera"))process.exit(1);console.log("Verified existing Sera Worker in intended account");})'
+          node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));c.name="sera-web-staging";delete c.routes;delete c.workers_dev;delete c.preview_urls;fs.writeFileSync(p,JSON.stringify(c,null,2))'
+          npx --no-install cf deploy --prebuilt --dry-run --provision=false
+          echo "Staging deployment dry-run passed. No upload or provisioning performed." >> "$GITHUB_STEP_SUMMARY"
