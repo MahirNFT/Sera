@@ -7,6 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.ui.text.font.FontFamily
@@ -413,7 +416,104 @@ internal fun SeraNativeVoiceCallButton(token:String,userId:String,conversation:S
         val teal=colors.primary
         Box(Modifier.fillMaxSize()){
         SeraCallBackdrop(photo,bg,halo,Modifier.matchParentSize())
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal=24.dp,vertical=12.dp).testTag("sera_voice_screen"),horizontalAlignment=Alignment.CenterHorizontally){
+        if(videoMode&&!incoming&&row?.state=="accepted"){
+            val titanium=Color(0xFF141A20)
+            val glass=Color(0xD9252D35)
+            val silver=Color(0xFFD4E0EA)
+            val engine=rtc
+            val egl=engine?.videoEgl
+            val remote=remoteVideo
+            val local=engine?.localCameraTrack?.takeIf{cameraOn}
+            var swapped by remember(row?.id){mutableStateOf(false)}
+            var previewFraction by remember(row?.id){mutableFloatStateOf(.28f)}
+            var previewX by remember(row?.id){mutableFloatStateOf(1f)}
+            var previewY by remember(row?.id){mutableFloatStateOf(0f)}
+            var qualityMenu by remember{mutableStateOf(false)}
+            val showSwapped=swapped&&remote!=null&&local!=null
+            val mainTrack=if(showSwapped)local else remote?:local
+            val pipTrack=if(remote!=null&&local!=null)if(showSwapped)remote else local else null
+            BoxWithConstraints(Modifier.fillMaxSize().background(titanium).systemBarsPadding().testTag("sera_voice_screen")){
+                val density=androidx.compose.ui.platform.LocalDensity.current
+                val availableWidth=maxWidth
+                val availableHeight=maxHeight
+                val dockHeight=(availableHeight*.10f).coerceIn(56.dp,80.dp)
+                val previewWidth=(availableWidth*previewFraction).coerceIn(64.dp,availableWidth*.45f)
+                val previewHeight=previewWidth*1.28f
+                val margin=12.dp
+                val top=84.dp
+                val travelX=(availableWidth-previewWidth-margin*2).coerceAtLeast(0.dp)
+                val travelY=(availableHeight-top-previewHeight-dockHeight-76.dp).coerceAtLeast(0.dp)
+                if(egl!=null&&mainTrack!=null){
+                    SeraCallVideoView(mainTrack,egl,mainTrack===local,Modifier.fillMaxSize(),overlay=false)
+                }else{
+                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){SeraVoiceAvatar(name,photo,silver,seraCallShouldAnimate(started,cancelRequested,active))}
+                }
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(110.dp).background(Brush.verticalGradient(listOf(Color(0xD9000000),Color.Transparent))))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(dockHeight+100.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xE6000000)))))
+                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                    IconButton(onClick={minimized=true}){Icon(Icons.Rounded.KeyboardArrowDown,voiceText("Minimize call"),tint=Color.White)}
+                    Column(horizontalAlignment=Alignment.CenterHorizontally){
+                        Text("Sera",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.SemiBold)
+                        Text(voiceText("Video call"),color=silver,fontSize=12.sp)
+                    }
+                    Spacer(Modifier.size(48.dp))
+                }
+                Column(Modifier.align(Alignment.TopStart).padding(start=12.dp,top=66.dp).background(glass,RoundedCornerShape(18.dp)).padding(horizontal=12.dp,vertical=8.dp)){
+                    Text(name,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold,maxLines=1,modifier=Modifier.widthIn(max=availableWidth*.42f))
+                    Text(voiceText(phase.ifBlank{"Calling…"}),color=silver,fontSize=12.sp)
+                    if(started>0)Text(seraCallDuration(seconds),color=Color.White,fontSize=13.sp,fontFamily=FontFamily.Monospace,modifier=Modifier.testTag("sera_voice_timer"))
+                    quality?.let{Text(voiceText(it),color=Color(0xFFFFC4B5),fontSize=11.sp)}
+                }
+                if(egl!=null&&pipTrack!=null){
+                    Box(Modifier.offset(x=margin+travelX*previewX,y=top+travelY*previewY).size(previewWidth,previewHeight).background(titanium,RoundedCornerShape(16.dp)).border(1.dp,silver.copy(alpha=.65f),RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).testTag("sera_video_self_view")){
+                        SeraCallVideoView(pipTrack,egl,pipTrack===local,Modifier.fillMaxSize(),overlay=true)
+                        Box(Modifier.matchParentSize().pointerInput(row?.id,availableWidth,availableHeight){
+                            detectTransformGestures{_,pan,zoom,_->
+                                val w=availableWidth.value
+                                val h=availableHeight.value
+                                val oldWidth=(w*previewFraction).coerceIn(64f,w*.45f)
+                                val dx=(w-oldWidth-24f).coerceAtLeast(1f)*density.density
+                                val dy=(h-84f-oldWidth*1.28f-dockHeight.value-76f).coerceAtLeast(1f)*density.density
+                                previewX=(previewX+pan.x/dx).coerceIn(0f,1f)
+                                previewY=(previewY+pan.y/dy).coerceIn(0f,1f)
+                                previewFraction=(previewFraction*zoom).coerceIn(.18f,.45f)
+                            }
+                        }.pointerInput(row?.id){detectTapGestures(onDoubleTap={swapped=!swapped})})
+                        IconButton(onClick={swapped=!swapped},modifier=Modifier.align(Alignment.BottomEnd).size(48.dp)){Icon(Icons.Rounded.SwapVert,voiceText("Swap video views"),tint=Color.White,modifier=Modifier.background(glass,CircleShape).padding(5.dp))}
+                    }
+                }
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+                        TextButton(onClick={videoSaver=!videoSaver;rtc?.setVideoQuality(videoCap,videoSaver)},colors=ButtonDefaults.textButtonColors(contentColor=Color.White)){Text(voiceText("Data Saver")+": "+voiceText(if(videoSaver)"On" else "Off"),fontSize=12.sp)}
+                        Box{
+                            TextButton(onClick={qualityMenu=true},colors=ButtonDefaults.textButtonColors(contentColor=Color.White)){Text(voiceText(if(cameraOn)videoLevel.label else "Camera off"),fontSize=12.sp)}
+                            DropdownMenu(expanded=qualityMenu,onDismissRequest={qualityMenu=false}){
+                                listOf("standard" to "Standard · 480p","hd" to "HD · 720p","super_hd" to "Super HD · 1080p").forEach{(q,label)->DropdownMenuItem(text={Text(label)},enabled=q=="standard"||videoAccess?.optBoolean("premium")==true,onClick={qualityMenu=false;scope.launch{val id=row?.id?:return@launch;try{val result=parseCall(callRequest(token,"sera_call_video_quality",payload().put("p_id",id).put("p_quality",q)));if(result!=null&&row?.id==id){row=result;videoCap=q;rtc?.setVideoQuality(q,videoSaver)}else error="Subscription required"}catch(_:Exception){error="Video quality unavailable"}}})}
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().height(dockHeight).background(glass,RoundedCornerShape(50)).border(1.dp,silver.copy(alpha=.35f),RoundedCornerShape(50)).padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
+                        @Composable fun DockButton(icon:androidx.compose.ui.graphics.vector.ImageVector,label:String,selected:Boolean=false,danger:Boolean=false,action:()->Unit){
+                            val color=if(danger)Color(0xFFD82440) else if(selected)silver else Color(0xFF303840)
+                            IconButton(onClick=action,modifier=Modifier.size(48.dp).background(color,CircleShape)){
+                                Icon(icon,voiceText(label),tint=if(selected&&!danger)titanium else Color.White)
+                            }
+                        }
+                        DockButton(if(muted)Icons.Rounded.MicOff else Icons.Rounded.Mic,if(muted)"Unmute" else "Mute",muted){muted=!muted;rtc?.mute(muted)}
+                        DockButton(if(cameraOn)Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,if(cameraOn)"Camera off" else "Camera on",cameraOn){toggleCamera()}
+                        Box{
+                            DockButton(Icons.Rounded.VolumeUp,routeLabel,speaker){routes=runCatching{rtc?.routes().orEmpty()}.getOrDefault(emptyList());routeMenu=true}
+                            DropdownMenu(expanded=routeMenu,onDismissRequest={routeMenu=false}){
+                                routes.forEach{route->DropdownMenuItem(text={Text(voiceText(route.label))},onClick={routeMenu=false;if(rtc?.selectRoute(route.id)==true){routeLabel=route.label;speaker=route.label=="Speaker"}else error="This audio device is no longer available."})}
+                                if(routes.isEmpty())DropdownMenuItem(text={Text(voiceText("No audio routes available"))},onClick={routeMenu=false})
+                            }
+                        }
+                        DockButton(Icons.Rounded.ChatBubbleOutline,"Messages"){minimized=true}
+                        DockButton(Icons.Rounded.CallEnd,"End call",danger=true){if(!cancelRequested){if(busy)cancelPreparation() else scope.launch{end("end")}}}
+                    }
+                }
+            }
+        }else Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal=24.dp,vertical=12.dp).testTag("sera_voice_screen"),horizontalAlignment=Alignment.CenterHorizontally){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                 if(!incoming)IconButton(onClick={minimized=true}){AndroidMaterialIcon(Icons.Rounded.KeyboardArrowDown,voiceText("Minimize call"),tint=primary)}else Spacer(Modifier.size(48.dp))
                 Text(if(videoMode)"Sera Video" else "Sera Voice",color=teal,fontSize=14.sp,fontWeight=FontWeight.SemiBold)
