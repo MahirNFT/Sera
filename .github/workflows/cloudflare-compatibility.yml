@@ -7,6 +7,7 @@ on:
       - '.github/workflows/cloudflare-compatibility.yml'
       - 'docs/cloudflare-native-migration.md'
       - 'scripts/cloudflare-runtime-smoke.mjs'
+      - 'scripts/prepare-cloudflare-staging.mjs'
 concurrency:
   group: sera-cloudflare-197-compatibility-${{ github.ref }}
   cancel-in-progress: false
@@ -54,7 +55,7 @@ jobs:
       - name: Confirm deployment remains isolated
         run: |
           node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));if(!c||typeof c!=="object")process.exit(1);console.log("Generated configuration parsed; no deploy or provisioning performed.")'
-          echo "Build-only acceptance; no Cloudflare credentials, deployments, DNS or billing changes." >> "$GITHUB_STEP_SUMMARY"
+          echo "Build stage completed before remote deployment checks." >> "$GITHUB_STEP_SUMMARY"
       - name: Exercise built Worker locally
         run: |
           set -euo pipefail
@@ -84,6 +85,31 @@ jobs:
             exit 1
           fi
           node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(!j.success||!Array.isArray(j.result)||!j.result.some(w=>w.id==="sera"))throw Error("Verified account does not expose existing Sera Worker");console.log("Verified existing Sera Worker in intended account");' "$response"
-          node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));c.name="sera-web-staging";delete c.routes;delete c.workers_dev;delete c.preview_urls;fs.writeFileSync(p,JSON.stringify(c,null,2))'
+          node scripts/prepare-cloudflare-staging.mjs
           npx --no-install cf deploy --prebuilt --dry-run --provision=false
           echo "Staging deployment dry-run passed. No upload or provisioning performed." >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish isolated staging Worker without public routes
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/sera-cloudflare-197'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONFIGURED_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: '37e54394b554f4b7a9f03b7e2b0672f4'
+        run: |
+          set -euo pipefail
+          test "$CONFIGURED_ACCOUNT_ID" = "$CLOUDFLARE_ACCOUNT_ID"
+          node scripts/prepare-cloudflare-staging.mjs
+          response="$(mktemp)"
+          runtime_env="$(mktemp)"
+          chmod 600 "$runtime_env"
+          trap 'rm -f "$response" "$runtime_env"' EXIT
+          # Only create a new isolated target; do not overwrite any existing Worker.
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||!Array.isArray(j.result)||!j.result.some(w=>w.id==="sera")||j.result.some(w=>w.id==="sera-web-staging"))throw Error("Staging creation blocked: unexpected existing target or missing production Worker");if(j.result.length>=100)throw Error("Free-plan Worker count limit reached");' "$response"
+          node -e 'const fs=require("fs");const keys=["NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY","SERA_ACCOUNT_REGISTRATION","SERA_SEO_INDEXING"];fs.writeFileSync(process.argv[1],JSON.stringify(Object.fromEntries(keys.map(k=>[k,process.env[k]]))));' "$runtime_env"
+          npx --no-install cf deploy --prebuilt --provision=false --secrets-file "$runtime_env" --message "Isolated Sera 1.0.197 staging candidate"
+          # Defense in depth: ensure the new target cannot receive public traffic.
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sera-web-staging/subdomain"
+          curl --fail --silent --show-error --max-time 30 -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$endpoint" -o "$response"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$endpoint" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||j.result.enabled!==false||j.result.previews_enabled!==false)throw Error("Staging public endpoint isolation not verified");' "$response"
+          echo "Isolated staging Worker deployed; public endpoints disabled. Remote protected runtime acceptance still required." >> "$GITHUB_STEP_SUMMARY"
