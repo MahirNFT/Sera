@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {AuthorizedVariantCache} from "../lib/social/authorized-variant-cache";
+import {AuthorizedVariantCache,UNCHANGED_VARIANT} from "../lib/social/authorized-variant-cache";
 const image=Uint8Array.from([82,73,70,70,4,0,0,0,87,69,66,80]);
 test("coalesces identical derivatives and expires cached entries",async()=>{
  let clock=0,calls=0;const c=new AuthorizedVariantCache(100,4,100,2,()=>clock);
@@ -23,4 +23,18 @@ test("failed and malformed variants are not cached; pending work is bounded",asy
  assert.equal(await c.getOrCreate("b",async()=>new Uint8Array(12)),null);
  await assert.rejects(c.getOrCreate("b",async()=>{throw Error("resize failed");}));
  assert.deepEqual(await c.getOrCreate("b",async()=>image),image);
+});
+
+test("short-lived no-benefit decisions avoid repeat encoding without caching transient failures",async()=>{
+ let clock=0,calls=0;
+ const c=new AuthorizedVariantCache(100,2,300000,2,()=>clock);
+ const unchanged=async()=>{calls++;return UNCHANGED_VARIANT;};
+ assert.equal(await c.getOrCreate("a",unchanged),null);
+ assert.equal(await c.getOrCreate("a",unchanged),null);
+ assert.equal(calls,1);
+ clock=60000;await c.getOrCreate("a",unchanged);assert.equal(calls,2);
+ await c.getOrCreate("b",unchanged);await c.getOrCreate("c",unchanged);
+ await c.getOrCreate("a",unchanged);assert.equal(calls,5);
+ let retries=0;const transient=async()=>{retries++;return null;};
+ await c.getOrCreate("retry",transient);await c.getOrCreate("retry",transient);assert.equal(retries,2);
 });

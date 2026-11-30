@@ -17,7 +17,9 @@ import coil3.size.Size
 fun SeraMediaImage(url: String, description: String, widthPx: Int, heightPx: Int, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, accessToken:String?=null, previewUrl:String?=null) {
     val context=LocalContext.current
     val link=LocalSeraLink.current
-    var fallback by remember(url,previewUrl,accessToken){mutableStateOf(false)}
+    var fallback by remember(url,previewUrl,accessToken,link.networkId,link.constrained,link.available){mutableStateOf(false)}
+    // Hash once per token in this composition, rather than once per size/URL request.
+    val avatarScope=remember(accessToken){accessToken?.takeIf{it.isNotBlank()}?.let{token->java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString(""){"%02x".format(it)}}}
     val preview=remember(previewUrl,accessToken,widthPx,heightPx,link.constrained){
         if(accessToken==null||previewUrl==null||!Regex("https://sera[.]hisabtech[.]com/api/post-media/[0-9a-fA-F-]{36}").matches(previewUrl))null
         else {
@@ -37,7 +39,7 @@ fun SeraMediaImage(url: String, description: String, widthPx: Int, heightPx: Int
                 // a short account/token-scoped memory window, never on disk.
                 val avatar=selectedUrl.startsWith(BuildConfig.SUPABASE_URL.trimEnd('/')+"/storage/v1/object/sign/sera-account-private/")&&selectedUrl.substringBefore('?').contains("/avatar/")
                 if(avatar&&!accessToken.isNullOrBlank()){
-                    val owner=java.security.MessageDigest.getInstance("SHA-256").digest(accessToken.toByteArray()).joinToString(""){"%02x".format(it)}
+                    val owner=avatarScope.orEmpty()
                     val window=android.os.SystemClock.elapsedRealtime()/60000L
                     memoryCacheKey("sera-avatar:$owner:$window:"+selectedUrl.substringBefore('?')+":$widthPx:$heightPx")
                     memoryCachePolicy(CachePolicy.ENABLED)
@@ -49,5 +51,5 @@ fun SeraMediaImage(url: String, description: String, widthPx: Int, heightPx: Int
             }
         }.build()}
     AsyncImage(model=request,contentDescription=description,contentScale=scale,modifier=modifier,
-        onError={if(preview!=null&&selectedUrl==preview)fallback=true})
+        onError={if(preview!=null&&selectedUrl==preview&&link.available&&!link.constrained)fallback=true})
 }
