@@ -129,7 +129,13 @@ jobs:
           node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const status=Number(process.argv[2]);console.log("Direct asset-session HTTP",status,"Cloudflare error codes:",(j.errors??[]).map(e=>e.code).join(",")||"none");if(status===401||status===403)throw Error("Direct Cloudflare asset-session authorization denied; independent of deployment CLI");if(status>=500||status===429)throw Error("Cloudflare asset session temporarily unavailable");if(status===200&&!j.success)throw Error("Asset-session API reported failure");' "$response" "$session_status"
           rm -f "$response"
           echo "Direct asset-session authorization probe complete; no asset bytes uploaded."
-          npx --no-install cf deploy --prebuilt --provision=false --secrets-file "$runtime_env" --message "Isolated Sera 1.0.197 staging candidate"
+          # The script-API bootstrap intentionally triggers the CLI conflict guard.
+          # Force is permitted only for the exact verified disposable bootstrap.
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/sera-web-staging/deployments?per_page=1" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const d=j.result?.deployments?.[0];if(!j.success||d?.id!=="69d526f4-59f0-4afc-9a77-f7d810b4be4d"||d.versions?.length!==1||d.versions[0].version_id!=="5482fef6-9777-4403-a454-8eb0cd05e6b9"||d.versions[0].percentage!==100)throw Error("Staging bootstrap changed; refusing forced upload");' "$response"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/sera-web-staging/subdomain" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||j.result.enabled!==false||j.result.previews_enabled!==false)throw Error("Staging isolation changed");const c=JSON.parse(require("fs").readFileSync(".cloudflare/output/v1/workers/default/worker.config.json","utf8"));if(c.name!=="sera-web-staging"||c.workersDev!==false||c.previewUrls!==false||!Array.isArray(c.triggers)||c.triggers.length!==0)throw Error("Unexpected deployment target");' "$response"
+          npx --no-install cf deploy --prebuilt --provision=false --force --secrets-file "$runtime_env" --message "Isolated Sera 1.0.197 staging candidate"
           # Defense in depth: ensure the new target cannot receive public traffic.
           endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sera-web-staging/subdomain"
           curl --fail --silent --show-error --max-time 30 -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$endpoint" -o "$response"
