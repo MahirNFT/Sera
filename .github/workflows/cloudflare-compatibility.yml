@@ -1,0 +1,56 @@
+name: Sera Cloudflare 1.0.197 compatibility
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/cloudflare-compatibility.yml'
+      - 'docs/cloudflare-native-migration.md'
+concurrency:
+  group: sera-cloudflare-197-compatibility-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://okegwojigrtxadvgxpwm.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ULUfruNjt0PclEISuMU2eg_U-EE5zm0
+      SERA_ACCOUNT_REGISTRATION: disabled
+      SERA_SEO_INDEXING: off
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Run existing build prerequisites
+        run: npm run prebuild
+      - name: Inspect pinned adapter package
+        run: npm view vinext@1.4.6 version engines --json
+      - name: Evaluate Cloudflare compatibility
+        run: npx --yes vinext@1.4.6 check
+
+      - name: Prepare experimental adapter
+        run: npx --yes vinext@1.4.6 init --platform=cloudflare --cdn-cache=none --data-cache=none --image-optimization=none
+        env:
+          CI: 'true'
+      - name: Compile experimental application
+        run: npx --no-install vite build
+
+      - name: Inspect generated deployment manifest
+        run: |
+          test -d .cloudflare/output/v1
+          find .cloudflare/output/v1 -maxdepth 4 -type f -name '*.json' -print
+      - name: Inspect direct deployment tooling
+        run: |
+          npx --no-install cf deploy --help
+          node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));console.log(JSON.stringify({name:c.name,main:c.manifest?.mainModule,compatibility_flags:c.compatibilityFlags,assets:c.assets},null,2))'
+
+      - name: Confirm deployment remains isolated
+        run: |
+          node -e 'const fs=require("fs");const p=".cloudflare/output/v1/workers/default/worker.config.json";const c=JSON.parse(fs.readFileSync(p,"utf8"));if(!c||typeof c!=="object")process.exit(1);console.log("Generated configuration parsed; no deploy or provisioning performed.")'
+          echo "Build-only acceptance; no Cloudflare credentials, deployments, DNS or billing changes." >> "$GITHUB_STEP_SUMMARY"

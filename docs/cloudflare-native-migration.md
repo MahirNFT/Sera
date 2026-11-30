@@ -1,0 +1,18 @@
+# Sera 1.0.197 — Cloudflare Native Architecture
+
+Baseline: signed Android 1.0.196, main dce84f72df54fd9bf1a381836bc897800e3e4f78.
+
+## Slice 1 — fresh compatibility build
+- Port only the known experimental compatibility workflow from historical PR #81, not its unrelated code or older web surfaces. Keep the existing Next.js app, lockfile, Android update and production domain intact.
+- Use the previously tested vinext 1.4.6 in a disposable CI checkout; generate the adapter configuration there. Do not install it permanently until compatibility and dependency review are complete.
+- Build prerequisites, adapter check and build must pass on the current source. CI has no Cloudflare deployment credentials, no provisioning, no publish step.
+- Historical PR #81 workflow 45806355045 passed including its staging deployment step. A later read of the account owning the production Sera Worker did not find sera-web-staging. Treat staging location/ownership as unresolved rather than assume prior success means live staging exists.
+
+## Acceptance sequence
+1. Verify current exact-source Cloudflare compilation and review unsupported APIs, dependencies, asset manifest and deployment size. Sharp native processing, Nodemailer transport, PDF generation, Next server actions, authenticated cookies and after() jobs require actual runtime acceptance, not merely compilation.
+2. Confirm correct Cloudflare account and staging Worker ownership. Prepare isolated staging deployment with explicit no-provisioning, no routes, no public registration, no indexing and test-only environment/secrets. Validate free-plan resource limits before any remote deployment; never auto-upgrade. Keep R2 disabled.
+3. Test authenticated flows using controlled test accounts and non-production data: sign-in, OAuth callbacks, session restoration, feed, media privacy and deletion, messages, jobs, video gate, call signaling, Firebase notification delivery, updater metadata and installable PWA.
+4. Compare production and staging; verify rollback, DNS zone identifier, current record and TLS ownership. No DNS changes or retirement of existing origin until all checks pass.
+5. Preserve Supabase PostgreSQL/Auth, RLS, Firebase and signed Android updater. No schema migration or new paid resources. Native FFmpeg video worker remains separately deferred.
+
+This first slice is not a live deployment or proof of runtime compatibility. No production traffic has been changed.
