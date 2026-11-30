@@ -104,9 +104,14 @@ jobs:
           runtime_env="$(mktemp)"
           chmod 600 "$runtime_env"
           trap 'rm -f "$response" "$runtime_env"' EXIT
-          # Only create a new isolated target; do not overwrite any existing Worker.
-          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts" -o "$response"
-          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||!Array.isArray(j.result)||!j.result.some(w=>w.id==="sera")||j.result.some(w=>w.id==="sera-web-staging"))throw Error("Staging creation blocked: unexpected existing target or missing production Worker");if(j.result.length>=100)throw Error("Free-plan Worker count limit reached");' "$response"
+          # Only replace the exact inert staging bootstrap created in the verified account.
+          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||!Array.isArray(j.result)||!j.result.some(w=>w.id==="sera")||!j.result.some(w=>w.id==="sera-web-staging"))throw Error("Verified staging or production Worker missing");' "$response"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/sera-web-staging/deployments?per_page=1" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const d=j.result?.deployments?.[0];if(!j.success||d?.id!=="69d526f4-59f0-4afc-9a77-f7d810b4be4d"||d.versions?.length!==1||d.versions[0].version_id!=="5482fef6-9777-4403-a454-8eb0cd05e6b9"||d.versions[0].percentage!==100)throw Error("Staging bootstrap changed; refusing to overwrite");' "$response"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/sera-web-staging/subdomain" -o "$response"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||j.result.enabled!==false||j.result.previews_enabled!==false)throw Error("Staging endpoint isolation missing");' "$response"
           node -e 'const fs=require("fs");const keys=["NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY","SERA_ACCOUNT_REGISTRATION","SERA_SEO_INDEXING"];fs.writeFileSync(process.argv[1],JSON.stringify(Object.fromEntries(keys.map(k=>[k,process.env[k]]))));' "$runtime_env"
           # Verify the exact GitHub credential without displaying its value.
           verify_status="$(curl --silent --show-error --max-time 30 -o "$response" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/user/tokens/verify")"
@@ -130,4 +135,5 @@ jobs:
           curl --fail --silent --show-error --max-time 30 -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$endpoint" -o "$response"
           curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$endpoint" -o "$response"
           node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!j.success||j.result.enabled!==false||j.result.previews_enabled!==false)throw Error("Staging public endpoint isolation not verified");' "$response"
+          node scripts/audit-cloudflare-staging.mjs
           echo "Isolated staging Worker deployed; public endpoints disabled. Remote protected runtime acceptance still required." >> "$GITHUB_STEP_SUMMARY"
