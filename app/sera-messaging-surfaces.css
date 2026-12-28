@@ -1,25 +1,25 @@
 /* Messaging presentation tokens, mirrored by SeraChatDesign.kt on Android. */
 .sera-chat-page {
-  --chat-bg: #f4f7f6;
-  --chat-surface: #fff;
-  --chat-in: #fff;
-  --chat-own: #dff1ed;
-  --chat-ink: #20363a;
-  --chat-muted: #5b7073;
-  --chat-accent: #0D7C86;
-  --chat-line: #dce7e3;
-  --chat-quote: #edf3f1;
-  --chat-selected: #d4eae4;
-  --chat-own-ink: #16443f;
-  --chat-own-meta: #476c64;
-  --chat-own-link: #095e59;
-  --chat-own-quote: #cce6e1;
-  --chat-own-line: #c6e2db;
-  --chat-read: #096a5b;
-  --chat-button: #0D7C86;
-  --chat-on-button: #fff;
+  --chat-bg: var(--sera-bg);
+  --chat-surface: var(--sera-surface);
+  --chat-in: var(--sera-surface);
+  --chat-own: var(--sera-selected);
+  --chat-ink: var(--sera-text);
+  --chat-muted: var(--sera-text-secondary);
+  --chat-accent: var(--sera-accent);
+  --chat-line: var(--sera-border);
+  --chat-quote: var(--sera-surface-soft);
+  --chat-selected: var(--sera-selected);
+  --chat-own-ink: var(--sera-selected-ink);
+  --chat-own-meta: var(--sera-text-secondary);
+  --chat-own-link: var(--sera-accent);
+  --chat-own-quote: var(--sera-surface);
+  --chat-own-line: var(--sera-border);
+  --chat-read: var(--sera-accent);
+  --chat-button: var(--sera-accent);
+  --chat-on-button: var(--sera-on-accent);
   --chat-danger: #ae3041;
-  --chat-shadow: 0 12px 40px #183c3810;
+  --chat-shadow: var(--sera-shadow);
   --chat-bubble-shadow: 0 2px 5px #183c3805;
   font-family: "Plus Jakarta Sans Variable", "Noto Sans Ethiopic Variable", system-ui, sans-serif;
   font-size: 14px;
@@ -29,26 +29,26 @@
 }
 
 html[data-sera-theme=dark] .sera-chat-page {
-  --chat-bg: #111b1e;
-  --chat-surface: #192629;
-  --chat-in: #233337;
-  --chat-own: #174d4b;
-  --chat-ink: #e8f1ef;
-  --chat-muted: #a9bdbb;
-  --chat-accent: #8ad7ca;
-  --chat-line: #364b4e;
-  --chat-quote: #1b2b2e;
-  --chat-selected: #244b48;
-  --chat-own-ink: #effbf8;
-  --chat-own-meta: #b7d6ce;
-  --chat-own-link: #a4f0dc;
-  --chat-own-quote: #123f3e;
-  --chat-own-line: #2f635f;
-  --chat-read: #99ecd6;
-  --chat-button: #83d7ca;
-  --chat-on-button: #103633;
+  --chat-bg: var(--sera-bg);
+  --chat-surface: var(--sera-surface);
+  --chat-in: var(--sera-surface);
+  --chat-own: var(--sera-selected);
+  --chat-ink: var(--sera-text);
+  --chat-muted: var(--sera-text-secondary);
+  --chat-accent: var(--sera-accent);
+  --chat-line: var(--sera-border);
+  --chat-quote: var(--sera-surface-soft);
+  --chat-selected: var(--sera-selected);
+  --chat-own-ink: var(--sera-selected-ink);
+  --chat-own-meta: var(--sera-text-secondary);
+  --chat-own-link: var(--sera-accent);
+  --chat-own-quote: var(--sera-surface);
+  --chat-own-line: var(--sera-border);
+  --chat-read: var(--sera-accent);
+  --chat-button: var(--sera-accent);
+  --chat-on-button: var(--sera-on-accent);
   --chat-danger: #ffb3b9;
-  --chat-shadow: 0 12px 40px #0003;
+  --chat-shadow: var(--sera-shadow);
   --chat-bubble-shadow: none;
   color-scheme: dark;
 }
@@ -87,7 +87,7 @@ html[data-sera-theme=dark] .sera-chat-page {
   letter-spacing: 0;
   box-shadow: var(--chat-bubble-shadow);
 }
-.sera-chat-page .sera-chat-bubble.is-own { background: var(--chat-own); color: var(--chat-own-ink); border-color: var(--chat-own-line); border-radius: 22px 22px 9px 22px; }
+.sera-chat-page .sera-chat-bubble.is-own { background: var(--chat-own); color: var(--chat-own-ink); border-color: var(--chat-own-line); border-radius: 20px 20px 5px 20px; }
 .sera-chat-page .sera-chat-bubble p { font: inherit; line-height: 1.6; color: inherit; }
 .sera-chat-page .sera-chat-bubble mark { background: var(--chat-selected); color: var(--chat-ink); border-radius: 3px; font-weight: 650; }
 .sera-chat-page .sera-chat-bubble.is-unsent { color: var(--chat-muted); background: var(--chat-quote); border: 1px dashed var(--chat-line); box-shadow: none; font-size: 13px; opacity: 1; }
